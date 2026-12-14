@@ -105,16 +105,13 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.maestro/bin:$PATH"
-          # Maestro confines takeScreenshot paths to the flow's takeScreenshot
-          # artifact folder, so point SHOTS_DIR there. --flatten-debug-output
-          # keeps that path stable (no per-run timestamp folder).
-          SHOTS_DIR="$(pwd -P)/artifacts/screenshots/dark/smoke/takeScreenshot"
-          mkdir -p "$SHOTS_DIR"
+          # The flow uses plain screenshot names; Maestro writes them into its
+          # own debug output folder, which is uploaded with the artifacts.
+          mkdir -p artifacts/screenshots/dark
           xcrun simctl ui booted appearance dark
           maestro test \
             --debug-output artifacts/screenshots/dark \
             --flatten-debug-output \
-            -e "SHOTS_DIR=$SHOTS_DIR" \
             .maestro/smoke.yaml
 
       - name: Collect simulator system log

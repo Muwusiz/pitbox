@@ -6,9 +6,10 @@ name: smoke
 - assertVisible: "Garage"
 - assertVisible: "No cars yet"
 - assertVisible: "Add car"
-- takeScreenshot: ${SHOTS_DIR}/01-garage
+# Plain names: Maestro saves screenshots inside its own debug output folder.
+- takeScreenshot: 01-garage
 - tapOn: "Settings"
 - assertVisible: "Version"
-- takeScreenshot: ${SHOTS_DIR}/02-settings
+- takeScreenshot: 02-settings
 - tapOn: "Garage"
-- takeScreenshot: ${SHOTS_DIR}/03-garage-again
+- takeScreenshot: 03-garage-again
