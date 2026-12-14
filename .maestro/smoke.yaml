@@ -1,0 +1,14 @@
+appId: com.muwusiz.pitbox
+name: smoke
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Garage"
+- assertVisible: "No cars yet"
+- assertVisible: "Add car"
+- takeScreenshot: ${SHOTS_DIR}/01-garage
+- tapOn: "Settings"
+- assertVisible: "Version"
+- takeScreenshot: ${SHOTS_DIR}/02-settings
+- tapOn: "Garage"
+- takeScreenshot: ${SHOTS_DIR}/03-garage-again

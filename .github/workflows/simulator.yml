@@ -1,0 +1,144 @@
+name: Simulator smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simulator-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Build and smoke test in the iOS 26 simulator
+    # macos-26 ships Xcode 26. If that label is not available on the account,
+    # fall back to macos-latest (which may not have Xcode 26).
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Select Xcode 26
+        run: bash .github/scripts/select-xcode.sh
+
+      - name: Prebuild iOS project
+        run: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+
+      - name: Build app for the simulator
+        run: |
+          set -euo pipefail
+          WORKSPACE=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          if [ -z "$WORKSPACE" ]; then
+            echo "::error::No .xcworkspace found in ios/ after expo prebuild."
+            exit 1
+          fi
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          echo "Workspace: $WORKSPACE"
+          echo "Scheme: $SCHEME"
+
+          build_cmd=(
+            xcodebuild
+            -workspace "$WORKSPACE"
+            -scheme "$SCHEME"
+            -configuration Release
+            -sdk iphonesimulator
+            -destination 'generic/platform=iOS Simulator'
+            -derivedDataPath build
+            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGN_IDENTITY=""
+            build
+          )
+
+          if command -v xcbeautify >/dev/null 2>&1; then
+            "${build_cmd[@]}" | xcbeautify
+          else
+            "${build_cmd[@]}"
+          fi
+
+          APP_PATH=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' -print -quit)
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "::error::Built .app not found in build/Build/Products/Release-iphonesimulator."
+            ls -la build/Build/Products/Release-iphonesimulator || true
+            exit 1
+          fi
+          echo "SIM_APP_PATH=$APP_PATH" >> "$GITHUB_ENV"
+          echo "Built app: $APP_PATH"
+
+      - name: Boot iOS 26 simulator
+        run: bash .github/scripts/boot-simulator.sh
+
+      - name: Install app on simulator
+        run: |
+          set -euo pipefail
+          xcrun simctl install booted "$SIM_APP_PATH"
+
+      - name: Install Maestro
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.maestro/bin:$PATH"
+          maestro --version
+
+      - name: Smoke test in light mode
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.maestro/bin:$PATH"
+          # Maestro confines takeScreenshot paths to the flow's takeScreenshot
+          # artifact folder, so point SHOTS_DIR there. --flatten-debug-output
+          # keeps that path stable (no per-run timestamp folder).
+          SHOTS_DIR="$(pwd -P)/artifacts/screenshots/light/smoke/takeScreenshot"
+          mkdir -p "$SHOTS_DIR"
+          xcrun simctl ui booted appearance light
+          maestro test \
+            --debug-output artifacts/screenshots/light \
+            --flatten-debug-output \
+            -e "SHOTS_DIR=$SHOTS_DIR" \
+            .maestro/smoke.yaml
+
+      - name: Smoke test in dark mode
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.maestro/bin:$PATH"
+          SHOTS_DIR="$(pwd -P)/artifacts/screenshots/dark/smoke/takeScreenshot"
+          mkdir -p "$SHOTS_DIR"
+          xcrun simctl ui booted appearance dark
+          maestro test \
+            --debug-output artifacts/screenshots/dark \
+            --flatten-debug-output \
+            -e "SHOTS_DIR=$SHOTS_DIR" \
+            .maestro/smoke.yaml
+
+      - name: Collect simulator system log
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          xcrun simctl spawn booted log show --last 10m --predicate 'process == "Pitbox"' > artifacts/system.log || true
+
+      - name: Upload simulator results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-results
+          path: artifacts/
+          if-no-files-found: warn
