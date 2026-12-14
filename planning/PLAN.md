@@ -10,6 +10,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 |---|---|
 | Users | You, your dad and a couple of friends, each on their own iPhone. Maybe the App Store later, so it's built to App Store polish: anyone must understand it without help. |
 | Platform | iPhone, iOS 26 minimum |
+| Appearance | Dark mode only. No light mode. |
 | Framework | Expo + TypeScript + Expo Router, using native iOS components for everything visible (see STYLE.md §11) |
 | Development machine | Windows PC. No Mac. |
 | Builds | GitHub Actions macOS runner builds an unsigned `.ipa` |
@@ -198,7 +199,7 @@ Four layers, each closer to the real phone:
 |---|---|---|---|
 | Unit tests (Jest) | Windows PC | Every task | Calculations, database migrations, revision history and undo, import/export |
 | Web preview | Expo web in Claude's built-in browser | During UI tasks | Flows and logic: does adding, editing, reordering work. Native parts show plain stand-ins, so not the look. |
-| iOS Simulator | GitHub Actions macOS runner, iOS 26 simulator, Maestro flows | Before every install on your phone | Real rendering (Liquid Glass, fonts, lists), crashes, launch. Screenshots in light and dark mode are checked against STYLE.md. |
+| iOS Simulator | GitHub Actions macOS runner, iOS 26 simulator, Maestro flows | Before every install on your phone | Real rendering (Liquid Glass, fonts, lists), crashes, launch. Dark-mode screenshots are checked against STYLE.md. |
 | Your iPhone | SideStore install | End of each milestone | Touch feel, real photos, performance with 50+ cars |
 
 - Mac minutes are limited on a private repo (about 200 a month on the free plan), so the simulator job runs on demand and on version tags, not on every push.

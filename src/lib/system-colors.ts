@@ -3,15 +3,16 @@ import { Platform, PlatformColor, type ColorValue } from 'react-native';
 const isIOS = Platform.OS === 'ios';
 
 /**
- * System colors on iOS. Web gets CSS system colors so the web preview still
- * renders in light and dark mode without hard-coded hex values.
+ * System colors. Pitbox is dark only (app.json forces the dark appearance),
+ * so on iOS these resolve to Apple's dark system colors. The web preview has
+ * no forced appearance, so it uses Apple's published dark values directly.
  */
 export const systemColors = {
-  label: (isIOS ? PlatformColor('label') : 'CanvasText') as ColorValue,
-  secondaryLabel: (isIOS ? PlatformColor('secondaryLabel') : 'GrayText') as ColorValue,
-  systemBackground: (isIOS ? PlatformColor('systemBackground') : 'Canvas') as ColorValue,
+  label: (isIOS ? PlatformColor('label') : '#FFFFFF') as ColorValue,
+  secondaryLabel: (isIOS ? PlatformColor('secondaryLabel') : 'rgba(235, 235, 245, 0.6)') as ColorValue,
+  systemBackground: (isIOS ? PlatformColor('systemBackground') : '#000000') as ColorValue,
   systemGroupedBackground: (isIOS
     ? PlatformColor('systemGroupedBackground')
-    : 'Canvas') as ColorValue,
-  separator: (isIOS ? PlatformColor('separator') : 'ButtonBorder') as ColorValue,
+    : '#000000') as ColorValue,
+  separator: (isIOS ? PlatformColor('separator') : 'rgba(84, 84, 88, 0.65)') as ColorValue,
 };

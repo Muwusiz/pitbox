@@ -99,26 +99,15 @@ jobs:
           export PATH="$HOME/.maestro/bin:$PATH"
           maestro --version
 
-      - name: Smoke test in light mode
+      # Pitbox is dark only (app.json forces it), so one run covers the app.
+      # The simulator is also set to dark so system UI around the app matches.
+      - name: Smoke test
         run: |
           set -euo pipefail
           export PATH="$HOME/.maestro/bin:$PATH"
           # Maestro confines takeScreenshot paths to the flow's takeScreenshot
           # artifact folder, so point SHOTS_DIR there. --flatten-debug-output
           # keeps that path stable (no per-run timestamp folder).
-          SHOTS_DIR="$(pwd -P)/artifacts/screenshots/light/smoke/takeScreenshot"
-          mkdir -p "$SHOTS_DIR"
-          xcrun simctl ui booted appearance light
-          maestro test \
-            --debug-output artifacts/screenshots/light \
-            --flatten-debug-output \
-            -e "SHOTS_DIR=$SHOTS_DIR" \
-            .maestro/smoke.yaml
-
-      - name: Smoke test in dark mode
-        run: |
-          set -euo pipefail
-          export PATH="$HOME/.maestro/bin:$PATH"
           SHOTS_DIR="$(pwd -P)/artifacts/screenshots/dark/smoke/takeScreenshot"
           mkdir -p "$SHOTS_DIR"
           xcrun simctl ui booted appearance dark

@@ -7,7 +7,7 @@ These rules adapt the principles of [unslop](https://github.com/heydamir/unslop)
 ## 1. Look like iOS, not a website
 - Use the system font (San Francisco) at Apple's text styles: Large Title, Title, Headline, Body, Subheadline, Footnote. Support Dynamic Type.
 - Use native building blocks: navigation bar with a large title, grouped inset lists, native switches, pickers and action sheets, swipe actions on list rows.
-- Support light and dark mode with system colors (background, secondary background, label, secondary label, separator).
+- **Dark mode only.** The app always uses iOS's dark appearance, whatever the phone is set to. There is no light mode. Use system colors (background, secondary background, label, secondary label, separator), which resolve to Apple's dark values.
 - Respect safe areas. Tap targets are at least 44×44 pt.
 - Target iOS 26 and Apple's Liquid Glass design (section 11).
 
@@ -59,7 +59,7 @@ These rules adapt the principles of [unslop](https://github.com/heydamir/unslop)
 - Everything else stays plain so the photos and the numbers stand out.
 
 ## 11. Liquid Glass: Apple's real material only
-The app requires iOS 26. Every glass surface must be Apple's own Liquid Glass rendered by UIKit or SwiftUI, so it refracts, reacts to touch, and adapts to light and dark exactly like Apple's apps. A screen passes only if it is indistinguishable from a first-party app.
+The app requires iOS 26. Every glass surface must be Apple's own Liquid Glass rendered by UIKit or SwiftUI, so it refracts, reacts to touch, and adapts to what's behind it exactly like Apple's apps in dark mode. A screen passes only if it is indistinguishable from a first-party app.
 
 **Where glass goes:** only the navigation layer that floats over content: tab bar, navigation bar and its buttons, toolbars, search field, sheets, menus, and one floating "Add car" button. Content (the garage list, car sections, values, photos) is never on glass.
 
@@ -88,7 +88,7 @@ The app requires iOS 26. Every glass surface must be Apple's own Liquid Glass re
 
 **Accessibility:** with Reduce Transparency or Increase Contrast on, native glass becomes solid on its own. Custom glass must check the same settings and do the same.
 
-**How we verify:** every screen is checked on a real iPhone on iOS 26, side by side with Apple's own apps (Settings, Music, Files), in light mode, dark mode and with Reduce Transparency on. If anything looks different from Apple's version, it fails. Library support is confirmed against the current Expo SDK when the project is set up; if a native component isn't available yet, we write a small native Swift module rather than fake it.
+**How we verify:** every screen is checked on a real iPhone on iOS 26, side by side with Apple's own apps (Settings, Music, Files) in dark mode, and with Reduce Transparency on. If anything looks different from Apple's version, it fails. Library support is confirmed against the current Expo SDK when the project is set up; if a native component isn't available yet, we write a small native Swift module rather than fake it.
 
 ## Review checklist for every screen
 - [ ] System font and text styles, Dynamic Type works
@@ -98,7 +98,7 @@ The app requires iOS 26. Every glass surface must be Apple's own Liquid Glass re
 - [ ] Sentence case, no exclamation marks or hype words
 - [ ] Numbers use tabular digits with units in secondary color
 - [ ] Empty fields hidden, not shown as blanks
-- [ ] Works in light and dark mode
+- [ ] Dark appearance everywhere, including sheets, menus and pickers
 - [ ] Only native motion
 - [ ] All glass is native (no blur views, no JS-drawn bars); glass only on the navigation layer, never on content
-- [ ] Matches Apple's own apps side by side on a real iOS 26 iPhone, light, dark and Reduce Transparency
+- [ ] Matches Apple's own apps side by side on a real iOS 26 iPhone, in dark mode and with Reduce Transparency
