@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RC vehicle field planner</title>
+<meta name="claude:search" content="A form designer for planning what information an RC car garage app stores about each vehicle. You add sections and fields, choose field types such as text, number with unit, dropdown, yes/no, photo or voice note, and see a live phone preview of the resulting form. Similar to a form builder or app schema planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ecebe6,#131416);--panel:light-dark(#fff,#1e2022);--ink:light-dark(#16181b,#ececea);--mute:light-dark(#5d6168,#a3a7ad);--line:light-dark(#d6d4cd,#34373b);--acc:light-dark(#d2232a,#ff5157);--soft:light-dark(#f5f4f0,#26292c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:#1d2024;color:#f2f2ef;padding-bottom:28px;position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:repeating-conic-gradient(#f2f2ef 0 25%,#1d2024 0 50%) 0 0/24px 24px}
+.hd{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between}
+h1{font:700 clamp(34px,5vw,50px)/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0 0 8px}
+.sub{margin:0;max-width:60ch;color:#c9cbcf}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:14px;color:#c9cbcf;margin-right:6px}
+button{font:600 15px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.top button{background:#2c3035;color:#f2f2ef;border-color:#454a50}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.ico{min-width:44px;padding:0 10px;font-size:15px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:16px Barlow,sans-serif;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 10px;width:100%}
+textarea{resize:vertical;min-height:88px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,1fr) 340px}.pv{position:sticky;top:16px;align-self:start}}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:18px;overflow:hidden}
+.sh{display:flex;gap:8px;align-items:center;padding:12px;background:var(--soft);border-bottom:1px solid var(--line)}
+.sh input{font:700 22px "Barlow Condensed",sans-serif;background:transparent;border-color:transparent}
+.sh input:hover,.sh input:focus{border-color:var(--line);background:var(--panel)}
+.fl{padding:6px 12px 12px}
+.fld{border-bottom:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
+.r1{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px);gap:8px}
+.r2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.r2>input{flex:1 1 200px}
+.r2 .unit{flex:0 1 120px}
+.chk{display:flex;gap:6px;align-items:center;font-size:15px;min-height:44px;padding-right:6px;cursor:pointer}
+.chk input{width:20px;min-height:20px;height:20px;accent-color:var(--acc)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.acts button{min-height:36px;font-size:14px;padding:0 10px;font-weight:500}
+.acts .del{color:var(--acc)}
+.add{margin-top:12px}
+.empty{background:var(--panel);border:2px dashed var(--line);border-radius:14px;padding:clamp(20px,4vw,40px);text-align:center}
+.empty h2{font:700 30px/1.1 "Barlow Condensed",sans-serif;margin:0 0 8px}
+.empty p{color:var(--mute);margin:0 auto 18px;max-width:46ch}
+.empty .tools{justify-content:center}
+.hint{font-size:14px;color:var(--mute);margin:0 0 14px}
+.h2{display:block;font:700 26px "Barlow Condensed",sans-serif;margin:8px 0}
+.notes{margin-top:8px}
+.phone{width:300px;max-width:100%;margin:0 auto;border:11px solid #121315;border-radius:44px;background:#121315;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+.screen{height:600px;overflow-y:auto;border-radius:33px;background:#f6f6f3;color:#16181b;padding:42px 14px 20px;font-size:15px;color-scheme:light}
+.screen h3{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
+.screen h4{font:600 13px Barlow,sans-serif;color:#d2232a;margin:18px 0 6px}
+.pc{background:#fff;border-radius:12px;padding:4px 12px;border:1px solid #e3e2dc}
+.pf{padding:8px 0;border-bottom:1px solid #eeede8}
+.pf:last-child{border:0}
+.pl{font-size:13px;color:#5d6168;margin-bottom:3px}
+.pl b{color:#d2232a;font-weight:600}
+.pi{border:1px solid #dcdbd4;border-radius:8px;padding:6px 9px;color:#9a9da3;background:#fbfbf9;min-height:34px;display:flex;justify-content:space-between;gap:6px;font-size:14px}
+.pi.big{min-height:60px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid #dcdbd4;border-radius:99px;padding:2px 10px;font-size:13px;color:#5d6168}
+.tog{width:40px;height:24px;border-radius:12px;background:#dcdbd4;position:relative;flex:none}
+.tog::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:2px;left:2px}
+.yn{display:flex;justify-content:space-between;align-items:center}
+.ph{border:2px dashed #cfcec6;border-radius:10px;height:70px;display:grid;place-items:center;color:#8b8e94;font-size:13px}
+.mic{display:flex;align-items:center;gap:10px;background:#d2232a;color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;font-size:14px}
+.mic i{width:22px;height:22px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.mic i::after{content:"";width:8px;height:8px;border-radius:50%;background:#d2232a}
+.cap{text-align:center;font-size:14px;color:var(--mute);margin:10px 0 0}
+.pe{color:#8b8e94;text-align:center;margin-top:120px}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap hd">
+    <div>
+      <h1>Vehicle info planner</h1>
+      <p class="sub">Design the info card the app keeps for each RC car. Add sections and fields, pick what kind of answer each one takes, and watch the form on the phone as you go.</p>
+    </div>
+    <div class="tools">
+      <span id="status" class="status" role="status">Loading…</span>
+      <button id="undo" disabled>Undo</button>
+      <button id="copy">Copy as text</button>
+    </div>
+  </div>
+</header>
+<main class="band">
+  <div class="wrap grid">
+    <section id="editor" aria-label="Sections and fields"></section>
+    <aside class="pv" aria-label="Phone preview">
+      <div class="phone"><div class="screen" id="preview"></div></div>
+      <p class="cap">Live preview of one car's info screen</p>
+    </aside>
+  </div>
+  <div class="wrap notes">
+    <label for="notes" class="h2">Notes and open questions</label>
+    <textarea id="notes" rows="5" placeholder="Ideas, what the garage list should show, things you're unsure about…"></textarea>
+  </div>
+</main>
+<script>
+{
+const TYPES=[["text","Short text"],["long","Long text"],["number","Number"],["select","Dropdown (pick one)"],["multi","Pick several"],["yesno","Yes / no"],["date","Date"],["photo","Photo"],["voice","Voice note"]];
+const K="rcgarage-vehicle-plan";
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const F=(label,type="text",o={})=>({id:uid(),label,type,unit:o.unit||"",options:o.options||[],req:!!o.req,note:o.note||""});
+const S=(name,fields)=>({id:uid(),name,fields});
+const starter=()=>[
+  S("Basics",[F("Name / nickname","text",{req:true,note:"What you call it, e.g. Blue Rustler"}),F("Brand","select",{options:["Traxxas","Arrma","Losi","Team Associated","Tamiya","Axial","Element RC","Kyosho","Other"]}),F("Model","text"),F("Scale","select",{options:["1/5","1/8","1/10","1/12","1/16","1/18","1/24"]}),F("Vehicle type","select",{options:["Buggy","Truggy","Short course","Monster truck","Basher","Crawler","Touring car","Drift"]}),F("Drive","select",{options:["2WD","4WD"]}),F("Bought on","date"),F("Price paid","number",{unit:"$"}),F("Main photo","photo")]),
+  S("Power",[F("Motor","text",{note:"e.g. Velineon 3500 brushless"}),F("Motor kV","number",{unit:"kV"}),F("ESC","text"),F("Battery type","select",{options:["LiPo","NiMH","Li-ion"]}),F("Cell count","select",{options:["2S","3S","4S","6S"]}),F("Pinion","number",{unit:"T"}),F("Spur","number",{unit:"T"})]),
+  S("Suspension",[F("Front shock oil","number",{unit:"cSt"}),F("Rear shock oil","number",{unit:"cSt"}),F("Front springs","text"),F("Rear springs","text"),F("Ride height","number",{unit:"mm"})]),
+  S("Tires and wheels",[F("Front tires","text"),F("Rear tires","text"),F("Compound","select",{options:["Soft","Medium","Hard"]}),F("Foam inserts","yesno")]),
+  S("Radio and electronics",[F("Transmitter","text"),F("Receiver","text"),F("Steering servo","text"),F("Gyro / stability","yesno")]),
+  S("Notes",[F("Upgrades installed","multi",{options:["Aluminum arms","Steel driveshafts","Bigger servo","Upgraded shocks","Bearings"]}),F("Voice notes","voice"),F("General notes","long")])
+];
+
+let state={sections:[],notes:""};
+let hist=[],lastKey="",lastT=0;
+let db=null,ref=null,loaded=false,edited=false,adopted=false;
+const $=id=>document.getElementById(id);
+const ed=$("editor"),pv=$("preview"),st=$("status");
+const setStatus=t=>{st.textContent=t};
+
+function snap(key){
+  const now=Date.now();
+  if(key&&key===lastKey&&now-lastT<1500){lastT=now;return}
+  lastKey=key||"";lastT=now;
+  hist.push(JSON.stringify(state));if(hist.length>80)hist.shift();
+  $("undo").disabled=false;
+}
+
+function typeOpts(t){return TYPES.map(([v,l])=>`<option value="${v}"${v===t?" selected":""}>${l}</option>`).join("")}
+function fieldHTML(f,si,fi,n){
+  const extra=f.type==="number"?`<input class="unit" id="u-${f.id}" data-k="unit" value="${esc(f.unit)}" placeholder="Unit, e.g. mm" aria-label="Unit">`
+    :(f.type==="select"||f.type==="multi")?`<input id="o-${f.id}" data-k="options" value="${esc(f.options.join(", "))}" placeholder="Choices, separated by commas" aria-label="Choices">`:"";
+  return `<div class="fld" data-s="${si}" data-f="${fi}">
+    <div class="r1"><input id="l-${f.id}" data-k="label" value="${esc(f.label)}" placeholder="Field name" aria-label="Field name">
+    <select id="t-${f.id}" data-k="type" aria-label="Answer type">${typeOpts(f.type)}</select></div>
+    <div class="r2">${extra}<label class="chk"><input type="checkbox" id="r-${f.id}" data-k="req"${f.req?" checked":""}>Required</label></div>
+    <input id="n-${f.id}" data-k="note" value="${esc(f.note)}" placeholder="Note: why it matters or an example" aria-label="Note">
+    <div class="acts"><button class="ico" data-a="fup" aria-label="Move field up"${fi===0?" disabled":""}>↑</button><button class="ico" data-a="fdn" aria-label="Move field down"${fi===n-1?" disabled":""}>↓</button><button data-a="fdup">Duplicate</button><button class="del" data-a="fdel">Delete</button></div>
+  </div>`;
+}
+function render(){
+  const a=document.activeElement,aid=a&&a.id,ss=a&&a.selectionStart,se=a&&a.selectionEnd;
+  const ss_=state.sections;
+  if(!ss_.length){
+    ed.innerHTML=`<div class="empty"><h2>No sections yet</h2><p>Start from a set of suggested RC fields and trim it down, or build your own list from scratch.</p><div class="tools"><button class="pri" data-a="starter">Use suggested RC fields</button><button data-a="addsec">Start blank</button></div></div>`;
+  }else{
+    ed.innerHTML=`<p class="hint">Changes save automatically. Suggested fields are a starting point: edit or delete anything.</p>`+ss_.map((s,si)=>`<div class="sec" data-s="${si}">
+      <div class="sh"><input id="s-${s.id}" data-k="name" value="${esc(s.name)}" placeholder="Section name" aria-label="Section name">
+      <button class="ico" data-a="sup" aria-label="Move section up"${si===0?" disabled":""}>↑</button><button class="ico" data-a="sdn" aria-label="Move section down"${si===ss_.length-1?" disabled":""}>↓</button><button class="del" data-a="sdel" style="color:var(--acc)">Delete</button></div>
+      <div class="fl">${s.fields.map((f,fi)=>fieldHTML(f,si,fi,s.fields.length)).join("")}<button class="add" data-a="addf">+ Add field</button></div></div>`).join("")+`<button class="pri" data-a="addsec">+ Add section</button>`;
+  }
+  $("notes").value=state.notes||"";
+  if(aid){const e=$(aid);if(e){e.focus();try{if(ss!=null)e.setSelectionRange(ss,se)}catch(_){}}}
+  preview();
+}
+function pfield(f){
+  const unit=f.unit?`<span>${esc(f.unit)}</span>`:"";
+  let c;
+  switch(f.type){
+    case "long":c=`<div class="pi big">Tap to write…</div>`;break;
+    case "number":c=`<div class="pi"><span>0</span>${unit}</div>`;break;
+    case "select":c=`<div class="pi"><span>${esc(f.options[0]||"Choose…")}</span><span>▾</span></div>`;break;
+    case "multi":c=`<div class="chips">${f.options.map(o=>`<span class="chip">${esc(o)}</span>`).join("")||'<span class="chip">No choices yet</span>'}</div>`;break;
+    case "yesno":return `<div class="pf yn"><div class="pl">${esc(f.label||"Untitled")}${f.req?" <b>*</b>":""}</div><span class="tog"></span></div>`;
+    case "date":c=`<div class="pi"><span>Pick a date</span><span>▾</span></div>`;break;
+    case "photo":c=`<div class="ph">+ Add photo</div>`;break;
+    case "voice":c=`<div class="mic"><i></i>Hold to record</div>`;break;
+    default:c=`<div class="pi">${esc(f.note||"Type here")}</div>`;
+  }
+  return `<div class="pf"><div class="pl">${esc(f.label||"Untitled")}${f.req?" <b>*</b>":""}</div>${c}</div>`;
+}
+function preview(){
+  const s=state.sections;
+  if(!s.length){pv.innerHTML=`<p class="pe">Your form will appear here.</p>`;return}
+  const first=s[0].fields.find(f=>f.type==="text");
+  pv.innerHTML=`<h3>${esc(first?first.label:"New vehicle")}</h3>`+s.map(x=>`<h4>${esc(x.name||"Untitled section")}</h4><div class="pc">${x.fields.map(pfield).join("")||'<div class="pf pl">No fields yet</div>'}</div>`).join("");
+}
+
+let timer=null,writing=false,again=false;
+function save(){
+  if(!loaded)return;
+  edited=true;
+  setStatus("Saving…");
+  clearTimeout(timer);timer=setTimeout(flush,700);
+}
+async function flush(){
+  if(writing){again=true;return}
+  writing=true;
+  const data={sections:state.sections,notes:state.notes,updated:new Date().toLocaleString()};
+  try{localStorage.setItem(K,JSON.stringify(data))}catch(_){}
+  if(ref){try{await ref.set(data);setStatus("Saved")}catch(_){setStatus("Saved on this device only")}}
+  else setStatus("Saved on this device only");
+  writing=false;
+  if(again){again=false;flush()}
+}
+function local(){try{const d=JSON.parse(localStorage.getItem(K)||"null");if(d&&Array.isArray(d.sections))return d}catch(_){}return null}
+function adopt(d){state={sections:Array.isArray(d.sections)?d.sections:[],notes:d.notes||""};render()}
+
+ed.addEventListener("input",e=>{
+  const t=e.target,k=t.dataset.k;if(!k||k==="type"||k==="req")return;
+  const sec=t.closest(".sec"),fld=t.closest(".fld");
+  snap(t.id);
+  const s=state.sections[+sec.dataset.s];
+  if(k==="name")s.name=t.value;
+  else{const f=s.fields[+fld.dataset.f];if(k==="options")f.options=t.value.split(",").map(x=>x.trim()).filter(Boolean);else f[k]=t.value}
+  preview();save();
+});
+ed.addEventListener("change",e=>{
+  const t=e.target,k=t.dataset.k;if(k!=="type"&&k!=="req")return;
+  const fld=t.closest(".fld");snap();
+  const f=state.sections[+fld.dataset.s].fields[+fld.dataset.f];
+  if(k==="type")f.type=t.value;else f.req=t.checked;
+  render();save();
+});
+ed.addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]");if(!b)return;
+  const a=b.dataset.a,secEl=b.closest(".sec"),fldEl=b.closest(".fld");
+  const si=secEl?+secEl.dataset.s:-1,fi=fldEl?+fldEl.dataset.f:-1;
+  const S_=state.sections,sec=S_[si];
+  snap();
+  const swap=(arr,i,j)=>{if(j<0||j>=arr.length)return;[arr[i],arr[j]]=[arr[j],arr[i]]};
+  let focus=null;
+  switch(a){
+    case "starter":state.sections=starter();break;
+    case "addsec":{const n=S("New section",[F("","text")]);S_.push(n);focus="s-"+n.id;break}
+    case "sup":swap(S_,si,si-1);break;
+    case "sdn":swap(S_,si,si+1);break;
+    case "sdel":S_.splice(si,1);break;
+    case "addf":{const n=F("","text");sec.fields.push(n);focus="l-"+n.id;break}
+    case "fup":swap(sec.fields,fi,fi-1);break;
+    case "fdn":swap(sec.fields,fi,fi+1);break;
+    case "fdup":{const c={...sec.fields[fi],id:uid(),options:[...sec.fields[fi].options],label:sec.fields[fi].label+" (copy)"};sec.fields.splice(fi+1,0,c);focus="l-"+c.id;break}
+    case "fdel":sec.fields.splice(fi,1);break;
+  }
+  render();save();
+  if(focus&&$(focus))$(focus).focus();
+});
+$("notes").addEventListener("input",e=>{snap("notes");state.notes=e.target.value;save()});
+$("undo").addEventListener("click",()=>{
+  if(!hist.length)return;
+  state=JSON.parse(hist.pop());lastKey="";
+  $("undo").disabled=!hist.length;
+  render();save();
+});
+$("copy").addEventListener("click",async()=>{
+  const name=v=>TYPES.find(t=>t[0]===v)?.[1]||v;
+  const txt="Vehicle info plan\n\n"+state.sections.map(s=>`## ${s.name}\n`+s.fields.map(f=>`- ${f.label||"Untitled"} — ${name(f.type)}${f.unit?` (${f.unit})`:""}${f.options.length&&(f.type==="select"||f.type==="multi")?`: ${f.options.join(", ")}`:""}${f.req?" [required]":""}${f.note?` — ${f.note}`:""}`).join("\n")).join("\n\n")+(state.notes?`\n\n## Notes\n${state.notes}`:"");
+  try{await navigator.clipboard.writeText(txt);setStatus("Copied")}catch(_){setStatus("Copy was blocked")}
+});
+
+async function connect(){
+  const to=setTimeout(()=>{if(!loaded){const d=local();if(d)adopt(d);loaded=true;setStatus("Saved on this device only")}},10000);
+  let d=null;
+  try{d=window.claude&&window.claude.use?await window.claude.use("db"):null}catch(_){}
+  if(!d){clearTimeout(to);if(!loaded){const l=local();if(l)adopt(l);loaded=true;setStatus(l?"Saved on this device only":"Not signed in: saving on this device only")}return}
+  db=d;ref=db.doc("plans/vehicle");
+  ref.onSnapshot(s=>{
+    if(adopted)return;
+    if(!s.exists&&s.metadata&&s.metadata.fromCache)return;
+    clearTimeout(to);adopted=true;
+    if(s.exists&&!edited)adopt(s.data());
+    else if(!s.exists&&!edited){const l=local();if(l)adopt(l)}
+    const was=loaded;loaded=true;
+    if(edited||(!was&&!s.exists&&state.sections.length))flush();else setStatus(s.exists?"Saved":"Ready");
+  },()=>{clearTimeout(to);if(!loaded){const l=local();if(l)adopt(l);loaded=true}setStatus("Saved on this device only")});
+}
+
+function start(h){
+  if(h&&Array.isArray(h.sections))state={sections:h.sections,notes:h.notes||""};
+  render();connect();
+}
+window.claude?.hot?.snapshot?.(()=>state);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

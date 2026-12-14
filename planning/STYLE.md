@@ -1,0 +1,104 @@
+# Pitbox UI style rules
+
+The goal is a minimal, native-feeling iPhone app with nothing decorative. When in doubt, leave it out.
+
+These rules adapt the principles of [unslop](https://github.com/heydamir/unslop) (Damir Sokolovsky, CC BY 4.0), which was written for web UI, to an iOS app. The rest follows Apple's Human Interface Guidelines.
+
+## 1. Look like iOS, not a website
+- Use the system font (San Francisco) at Apple's text styles: Large Title, Title, Headline, Body, Subheadline, Footnote. Support Dynamic Type.
+- Use native building blocks: navigation bar with a large title, grouped inset lists, native switches, pickers and action sheets, swipe actions on list rows.
+- Support light and dark mode with system colors (background, secondary background, label, secondary label, separator).
+- Respect safe areas. Tap targets are at least 44×44 pt.
+- Target iOS 26 and Apple's Liquid Glass design (section 11).
+
+## 2. Spacing
+- Everything sits on a 4 pt grid (4, 8, 12, 16, 24, 32).
+- The same kind of thing always gets the same size and spacing.
+- Spacing inside a group is tighter than spacing between groups.
+
+## 3. Color
+- Neutral system surfaces, plus one accent color for interactive elements and selected states.
+- No gradients, gradient text, glows, colored shadows, blurred blobs or decorative backgrounds. The system's own Liquid Glass material is the one exception, used only as section 11 says.
+- Color carries meaning only: the accent for actions, red for destructive actions.
+
+## 4. Icons
+- One icon set: SF Symbols, at one weight and size per context.
+- Icons only where they help you scan or act, never as decoration next to every label.
+- No emoji in the UI.
+
+## 5. Type
+- Regular, medium and semibold weights only. No heavy or ultra-light text.
+- Sentence case everywhere ("Pinion", "Top speed", "Add car"), no all-caps labels.
+- Numbers use tabular (fixed-width) digits so stats line up: `fontVariant: ['tabular-nums']`.
+- Units are shown next to values in secondary color ("17 T", "2200 kV", "54.2 mph").
+
+## 6. Copy
+- Short, plain labels. Buttons are a verb plus an object: "Add car", "Copy from…", "Export data".
+- No exclamation marks, no greetings, no hype words ("powerful", "seamless", "supercharge"), no cute empty-state jokes.
+- Empty states say what goes there and offer one action: "No cars yet" + "Add car".
+- No made-up numbers or claims anywhere in the app.
+
+## 7. Layout
+- Data first. The car screen is a list of sections with label-value rows, like the iOS Settings app.
+- Empty fields don't show as a wall of blanks. A section shows only filled values, with one quiet "Add details" row to fill in the rest.
+- No cards inside cards, no badges or pills unless they carry information.
+- Calculated values (gear ratio, top speed) look the same as entered values, marked only with a small secondary label such as "calculated".
+
+## 8. Details
+- One corner radius family (system list insets); no custom borders around everything.
+- Separators come from the native list, not from added lines.
+- Destructive actions confirm with a native action sheet and can be undone through revision history.
+
+## 9. Motion
+- Only native transitions: navigation push and pop, sheet present, list row insert and delete.
+- No bouncing, looping, pulsing or decorative animation.
+- Respect Reduce Motion.
+
+## 10. Where visual richness goes
+- The car photo is the only "picture" in the app: shown large at the top of a car's screen and as a thumbnail in the garage list.
+- Everything else stays plain so the photos and the numbers stand out.
+
+## 11. Liquid Glass: Apple's real material only
+The app requires iOS 26. Every glass surface must be Apple's own Liquid Glass rendered by UIKit or SwiftUI, so it refracts, reacts to touch, and adapts to light and dark exactly like Apple's apps. A screen passes only if it is indistinguishable from a first-party app.
+
+**Where glass goes:** only the navigation layer that floats over content: tab bar, navigation bar and its buttons, toolbars, search field, sheets, menus, and one floating "Add car" button. Content (the garage list, car sections, values, photos) is never on glass.
+
+**Allowed, because they are the real native components:**
+| Need | Use | Why it's real |
+|---|---|---|
+| Tabs | Expo Router native tabs (`NativeTabs`) | Is a `UITabBarController` |
+| Screens and nav bar | Native stack (`react-native-screens`) with large titles and native header buttons | Is a `UINavigationController` |
+| Sheets | Native form sheets (`presentation: 'formSheet'`) with detents | Is a native sheet |
+| Lists and forms | SwiftUI `Form`/`List`/`Toggle`/`Picker`/`Menu` through `@expo/ui` | Are SwiftUI views |
+| Custom floating button | `expo-glass-effect` `GlassView` / `GlassContainer` | Wraps Apple's `UIGlassEffect` |
+| Context and pull-down menus | Native menus (SwiftUI `Menu` / native context menu) | Are native menus |
+
+**Banned, because it's imitation glass:**
+- JavaScript-drawn tab bars or headers (for example the default `@react-navigation/bottom-tabs` bar).
+- `expo-blur` `BlurView`, `backdrop-filter`, or semi-transparent views pretending to be glass.
+- Custom-drawn switches, segmented controls, pickers, buttons or menus where a native one exists.
+- Gradients, highlights, borders or shadows added to look glassy.
+- Glass cards, glass list rows, glass panels behind text.
+- Stacking glass on glass.
+
+**Rules for the few custom glass controls:**
+- Group neighbouring glass buttons in one `GlassContainer` so they merge and morph like Apple's.
+- Untinted by default. Only the one primary action may use the accent tint.
+- Labels and icons on glass are SF Symbols and system text; let the system handle their contrast.
+
+**Accessibility:** with Reduce Transparency or Increase Contrast on, native glass becomes solid on its own. Custom glass must check the same settings and do the same.
+
+**How we verify:** every screen is checked on a real iPhone on iOS 26, side by side with Apple's own apps (Settings, Music, Files), in light mode, dark mode and with Reduce Transparency on. If anything looks different from Apple's version, it fails. Library support is confirmed against the current Expo SDK when the project is set up; if a native component isn't available yet, we write a small native Swift module rather than fake it.
+
+## Review checklist for every screen
+- [ ] System font and text styles, Dynamic Type works
+- [ ] Spacing on the 4 pt grid, equal things equal
+- [ ] One accent color, no gradients, glows or shadows for decoration
+- [ ] SF Symbols only, no emoji
+- [ ] Sentence case, no exclamation marks or hype words
+- [ ] Numbers use tabular digits with units in secondary color
+- [ ] Empty fields hidden, not shown as blanks
+- [ ] Works in light and dark mode
+- [ ] Only native motion
+- [ ] All glass is native (no blur views, no JS-drawn bars); glass only on the navigation layer, never on content
+- [ ] Matches Apple's own apps side by side on a real iOS 26 iPhone, light, dark and Reduce Transparency
