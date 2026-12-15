@@ -23,7 +23,7 @@ export function PhotoGallery({
 }) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
-  const height = Math.round((width * 3) / 4);
+  const height = Math.round(width / 2);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (width === 0) {

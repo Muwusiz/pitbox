@@ -30,22 +30,12 @@ export default function GarageLayout() {
       <Stack.Screen name="car/[id]" />
       <Stack.Screen name="car/[id]/history" options={{ title: 'History' }} />
       <Stack.Screen
-        name="car/[id]/edit/[field]"
+        name="car/[id]/copy/[field]"
         options={{
-          title: 'Edit field',
+          title: 'Copy value',
           headerLargeTitle: false,
           presentation: 'formSheet',
-          sheetAllowedDetents: [0.5],
-          sheetExpandsWhenScrolledToEdge: false,
-        }}
-      />
-      <Stack.Screen
-        name="car/[id]/add/[section]"
-        options={{
-          title: 'Add details',
-          headerLargeTitle: false,
-          presentation: 'formSheet',
-          sheetAllowedDetents: [0.5],
+          sheetAllowedDetents: [0.5, 1.0],
           sheetExpandsWhenScrolledToEdge: false,
         }}
       />

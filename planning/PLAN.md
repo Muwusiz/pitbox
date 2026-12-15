@@ -22,7 +22,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 ## 2. Version 1 features
 
 ### Garage list (home screen)
-- Scrolling list of cards, one per car: a large photo with the name and pending maintenance count beside it, and up to 4 key stats along the bottom.
+- Scrolling list of cards, one per car: a large photo, with the name, up to 4 key stats (two to a row) and the pending maintenance count beside it.
 - New cars go at the top by default. Drag and drop to arrange the list however you like; the order is kept.
 - Native iOS search field (Liquid Glass) to find a car by name, motor or ESC.
 - Cover photo: the car's first photo, or a different one of its photos each day (a Settings choice).
@@ -31,7 +31,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - A plus button in the accent color at the top right adds a car, beside Edit.
 
 ### Car screen
-- Photos at the top (none, one or many), then the car's name.
+- The car's name at the top, then its photos (none, one or many), half as tall as they are wide.
 - Sections in the order set in Settings (same order for every car).
 - Every field is optional. Empty fields are hidden; each section has one quiet "Add details" row to fill in the rest. No walls of blanks.
 
@@ -43,7 +43,6 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | Car | Photos | Any number of photos, or none |
 | Car | Weight | Number (g or lb, per units setting) |
 | Electronics | Motor | Text (model name) |
-| Electronics | Motor size | Text (for example 4274) |
 | Electronics | Motor kV | Number |
 | Electronics | ESC | Picked from the ESC library |
 | Electronics | Battery capacity | Number (mAh) |
@@ -69,15 +68,16 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 
 ### Servo library
 - A separate list of servo models: brand, model number, and for each voltage rating its speed (s/60°) and torque (oz-in or kg-cm, per units setting).
-- On a car you pick a servo from the library, or take the one another car uses. You never retype specs. The car doesn't record which voltage the servo runs at; the car screen shows the servo's ratings as listed.
+- On a car you pick a servo from the library, or take the one another car uses. You never retype specs. The car doesn't record which voltage the servo runs at; the car screen shows its speed and torque at the highest voltage listed, without the voltage.
 - Starts empty; you add servos as you go.
+- Typing a brand (for a servo or an ESC) offers matching names: the common RC brands and the ones already in the library. Tapping one fills it in and moves on to the model.
 
 ### ESC library
 - Pre-filled with Castle Creations and Hobbywing surface ESCs (brand + model). You can add your own.
 - Building this list is a research task (M3). It will be close to complete but needs occasional updates; models we miss can be added by hand.
 
 ### Copy from another car
-- Every field has a small "Copy from…" action. It shows which other cars have a value for that field (for example "Talion: 2050 kV") and copies the one you tap.
+- Every field except the cell count has a small link icon next to its name when another car has a value for it. It shows which other cars have a value for that field (for example "Talion: 2050 kV") and copies the one you tap.
 
 ### Revision history
 - Everything in the app's data is covered: car fields, photos, maintenance items, garage order, and the servo and ESC libraries. A library edit shows in the history of every car that uses that part.
@@ -86,7 +86,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - Deleting a car can be undone too: deleted cars stay in history and can be restored.
 
 ### Settings
-- **Section order:** drag to reorder; applies to every car. Stored as a personal device preference, not in the car database or the export.
+- **Car screen layout:** looks like the car screen, filled with a made-up car. Hold and drag a value to anywhere, or a section title to move the whole section (Maintenance too). Applies to every car. Stored as a personal device preference, not in the car database or the export.
 - **Garage list stats:** pick which 2–3 stats show on each car in the list.
 - **Units:** every unit is set on its own, so any mix of imperial and metric works. Defaults: mph, lb, oz-in.
 - **Accent color:** the tint used across the whole app (buttons, links, the Add car button). A short list of system colors; system blue by default.
@@ -139,7 +139,7 @@ servo_ratings   servo_id, voltage, speed_s60, torque_oz_in
 escs            id, brand, model, builtin, created_at
 meta            schema_version, last_export_at
 ```
-Device preferences (not in the database): section order, list stats, units, volts per cell.
+Device preferences (not in the database): car screen layout, list stats, units, volts per cell.
 The garage list order is part of the car data (`sort_order`), so it survives export and import.
 
 ## 5. Later versions
@@ -156,12 +156,12 @@ Duplicate car, dual motors / second ESC, tutorial or walkthrough screens, backup
 ## 7. Screens
 
 1. **Garage** — list of cars, with a plus button and Edit in the nav bar.
-2. **Car** — photo, name, sections in your order, "Copy from…" and history in the nav bar menu.
-3. **Edit field** — native sheet with the right control for the field type.
+2. **Car** — name with the calculated top speed beside it, photos, sections in your order, values edited in their rows, history in the nav bar menu.
+3. **Copy value** — native sheet with the other cars that have a value for a field.
 4. **Pick servo / Pick ESC** — searchable native list, "Add new" at the top.
-5. **Servo library** and **ESC library** — reachable from Settings.
+5. **Library** — its own tab between Garage and Settings, with a switch between ESCs and servos.
 6. **History** — a car's changes, newest first, each with Undo. Deleted cars are listed in a "Recently deleted" area to restore.
-7. **Settings** — section order, list stats, units, volts per cell, cover photo mode, photo quality, free up space, export, import, libraries.
+7. **Settings** — car screen layout, list stats, units, volts per cell, cover photo mode, photo quality, free up space, export, import.
 
 First launch shows an empty garage ("No cars yet" + "Add car"). No tutorial screens: clear empty states, plain labels and field hints do the explaining.
 

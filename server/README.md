@@ -9,9 +9,17 @@ Run every command here from the `server` folder.
 1. Run `npm install`.
 2. Run `npx wrangler login` and approve it in the browser.
 3. Run `npm run deploy`. It prints the server's address. If it isn't the one in `src/sync/api.ts`, change it there.
-4. Pick a setup code of at least 16 characters and store it with `npx wrangler secret put SETUP_CODE`. The app asks for it when someone starts a shared garage. People who are invited don't need it.
+4. Pick a setup code of at least 16 characters and store it with `npx wrangler secret put SETUP_CODE`. The app asks for it when someone starts a shared garage, or recovers theirs after losing their phone. People who are invited don't need it.
+
+Keep the code somewhere other than your phone, such as a password manager. Don't give it to anyone: it can take over every garage on the server.
 
 To keep the code for tests on your PC, put `SETUP_CODE=...` in a file called `.dev.vars`. Git ignores that file.
+
+## Getting back into your garage
+
+After deleting the app or losing the phone, install Pitbox, open Settings > Recover my garage and enter the setup code. You become the owner again, and the phone you used before is shut out. Changes that phone hadn't sent yet are lost.
+
+If you've lost the code too, store a new one with `npx wrangler secret put SETUP_CODE`. Garages that already exist keep working.
 
 ## Photos in R2 (optional)
 

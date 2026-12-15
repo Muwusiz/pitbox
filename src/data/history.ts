@@ -2,13 +2,12 @@
  * What a car's revision history shows: the car's own entries plus the library
  * entries for the servo and ESC it uses now, and the text for each change.
  */
+import { formatDay } from './dates';
 import type { Db } from './db';
 import { fieldLabel, formatFieldValue } from './display';
 import { escLabel, getEsc } from './escs';
 import { getHistoryEntry, HISTORY_COLUMNS, type HistoryEntry } from './repo';
 import { getServo, servoLabel } from './servos';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -18,7 +17,7 @@ function parseTime(value: string): Date | null {
   return Number.isFinite(time) ? new Date(time) : null;
 }
 
-/** A date as "12 Dec 2026" in the phone's local time. */
+/** The day in the phone's time zone. */
 export function formatHistoryDate(value: string): string {
   const date = parseTime(value);
 
@@ -26,7 +25,7 @@ export function formatHistoryDate(value: string): string {
     return value;
   }
 
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  return formatDay(date);
 }
 
 function localDayNumber(date: Date): number {
@@ -50,7 +49,7 @@ function dayTitle(value: string, now: Date): string {
     return 'Yesterday';
   }
 
-  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  return formatDay(date);
 }
 
 function dayKey(value: string): string {

@@ -8,7 +8,7 @@
  * each screen passing settings around.
  */
 import type { Db } from './db';
-import type { FieldSection } from './fields';
+import { completeLayout, parseLayout, type LayoutSection } from './layout';
 import { getPref, setPref, type PrefKey } from './prefs';
 import {
   LENGTH_UNITS,
@@ -49,15 +49,18 @@ export interface AppSettings {
   voltsPerCell: number;
   /** A system color name from ACCENT_COLORS. */
   accentColor: string;
-  /** Car screen section order. Sections missing from the list go last. */
-  sectionOrder: FieldSection[];
+  /** The car screen's sections and the rows in each. */
+  carLayout: LayoutSection[];
   /** Up to MAX_GARAGE_STATS stats shown on each garage card, in order. */
   garageStats: GarageStat[];
   coverPhoto: CoverPhotoMode;
   photoQuality: PhotoQuality;
 }
 
-/** Accent colors to pick from: iOS system colors in dark mode. */
+/**
+ * Accent colors to pick from: iOS system colors in dark mode, except pink. The
+ * system pink is hard to tell from red.
+ */
 export const ACCENT_COLORS: readonly { name: string; label: string; hex: string }[] = [
   { name: 'blue', label: 'Blue', hex: '#0A84FF' },
   { name: 'orange', label: 'Orange', hex: '#FF9F0A' },
@@ -66,7 +69,7 @@ export const ACCENT_COLORS: readonly { name: string; label: string; hex: string 
   { name: 'teal', label: 'Teal', hex: '#40CBE0' },
   { name: 'indigo', label: 'Indigo', hex: '#5E5CE6' },
   { name: 'purple', label: 'Purple', hex: '#BF5AF2' },
-  { name: 'pink', label: 'Pink', hex: '#FF375F' },
+  { name: 'pink', label: 'Pink', hex: '#FF6EB4' },
   { name: 'yellow', label: 'Yellow', hex: '#FFD60A' },
 ];
 
@@ -76,14 +79,6 @@ export const PHOTO_QUALITY_PX: Record<PhotoQuality, number> = {
   standard: 2048,
   best: 4096,
 };
-
-export const SECTION_KEYS: readonly FieldSection[] = [
-  'car',
-  'electronics',
-  'servo',
-  'gearing',
-  'performance',
-];
 
 export const GARAGE_STATS: readonly GarageStat[] = [
   'top_speed',
@@ -145,7 +140,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   units: { speed: 'mph', weight: 'lb', torque: 'oz-in', length: 'mm' },
   voltsPerCell: 3.7,
   accentColor: 'blue',
-  sectionOrder: [...SECTION_KEYS],
+  carLayout: completeLayout(null),
   garageStats: ['top_speed', 'voltage', 'motor_kv', 'fdr'],
   coverPhoto: 'first',
   photoQuality: 'standard',
@@ -187,7 +182,6 @@ function pickList<T extends string>(
 /** Every setting, from prefs with defaults filled in. Bad stored values fall back. */
 export function readSettings(db: Db): AppSettings {
   const volts = Number(getPref(db, 'volts_per_cell'));
-  const order = pickList(getPref(db, 'section_order'), SECTION_KEYS, DEFAULT_SETTINGS.sectionOrder);
 
   return {
     units: {
@@ -205,7 +199,7 @@ export function readSettings(db: Db): AppSettings {
       ACCENT_COLORS.map((color) => color.name),
       DEFAULT_SETTINGS.accentColor
     ),
-    sectionOrder: [...order, ...SECTION_KEYS.filter((key) => !order.includes(key))],
+    carLayout: parseLayout(getPref(db, 'car_layout'), getPref(db, 'section_order')),
     garageStats: pickList(getPref(db, 'garage_stats'), GARAGE_STATS, DEFAULT_SETTINGS.garageStats),
     coverPhoto: pick(getPref(db, 'cover_photo'), ['first', 'daily'], DEFAULT_SETTINGS.coverPhoto),
     photoQuality: pick(
@@ -238,7 +232,7 @@ export function applySettings(next: AppSettings): void {
   Object.assign(activeSettings.units, next.units);
   activeSettings.voltsPerCell = next.voltsPerCell;
   activeSettings.accentColor = next.accentColor;
-  activeSettings.sectionOrder = [...next.sectionOrder];
+  activeSettings.carLayout = next.carLayout;
   activeSettings.garageStats = [...next.garageStats];
   activeSettings.coverPhoto = next.coverPhoto;
   activeSettings.photoQuality = next.photoQuality;
@@ -259,7 +253,7 @@ function structuredCloneSettings(settings: AppSettings): AppSettings {
   return {
     ...settings,
     units: { ...settings.units },
-    sectionOrder: [...settings.sectionOrder],
+    carLayout: completeLayout(settings.carLayout),
     garageStats: [...settings.garageStats],
   };
 }

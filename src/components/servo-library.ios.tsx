@@ -10,7 +10,7 @@ import {
   tint,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
-import { Alert, ScrollView, StyleSheet, Text as RNText } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
 import { DISPLAY_UNITS } from '@/data/display';
 import {
@@ -22,8 +22,8 @@ import {
 } from '@/data/servos';
 import { useMutate, useServos } from '@/data/store';
 import { torqueFromKgCm } from '@/data/units';
-import { useEmptyStatePadding } from '@/lib/empty-state-padding';
-import { systemColors } from '@/lib/system-colors';
+
+import { LibrarySwitch, type LibraryProps } from './library-switch';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 
@@ -64,9 +64,10 @@ function usedByMessage(count: number): string {
 }
 
 /** The servo library on the phone: a native SwiftUI list with swipe delete. */
-export function ServoLibrary() {
-  const emptyPadding = useEmptyStatePadding();
+export function ServoLibrary({ query, onSwitch }: LibraryProps) {
   const servos = useServos();
+  const text = query.trim().toLowerCase();
+  const visible = servos.filter((servo) => servoLabel(servo).toLowerCase().includes(text));
   const mutate = useMutate();
   const router = useRouter();
 
@@ -94,34 +95,22 @@ export function ServoLibrary() {
     mutate((db) => deleteServo(db, servo.id));
   };
 
-  const toolbar = (
-    <Stack.Toolbar placement="right">
-      <Stack.Toolbar.Button icon="plus" accessibilityLabel="Add servo" onPress={add}>
-        Add servo
-      </Stack.Toolbar.Button>
-    </Stack.Toolbar>
-  );
-
-  if (servos.length === 0) {
-    return (
-      <>
-        {toolbar}
-        <ScrollView
-          style={styles.emptyScreen}
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={[styles.emptyContent, emptyPadding]}>
-          <RNText style={styles.emptyText}>No servos yet. Add the ones your cars use.</RNText>
-        </ScrollView>
-      </>
-    );
-  }
-
   return (
     <>
-      {toolbar}
+      <Stack.Toolbar placement="right">
+        <Stack.Toolbar.Button icon="plus" accessibilityLabel="Add servo" onPress={add}>
+          Add servo
+        </Stack.Toolbar.Button>
+      </Stack.Toolbar>
       <Host style={styles.host} useViewportSizeMeasurement>
         <List>
-          <List.ForEach data={servos} keyExtractor={(servo) => servo.id} recycling={false}>
+          <LibrarySwitch kind="servos" onSwitch={onSwitch} />
+          {servos.length === 0 ? (
+            <Text modifiers={[foregroundStyle(secondary)]}>
+              No servos yet. Add the ones your cars use.
+            </Text>
+          ) : null}
+          <List.ForEach data={visible} keyExtractor={(servo) => servo.id} recycling={false}>
             {({ item: servo }) => {
               const highest = highestRating(servo);
               const summary = highest ? ratingSummary(highest) : '';
@@ -173,19 +162,5 @@ export function ServoLibrary() {
 const styles = StyleSheet.create({
   host: {
     flex: 1,
-  },
-  emptyScreen: {
-    flex: 1,
-  },
-  emptyContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  emptyText: {
-    fontSize: 17,
-    color: systemColors.secondaryLabel,
-    textAlign: 'center',
   },
 });

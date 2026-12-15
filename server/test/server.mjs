@@ -18,9 +18,9 @@ const garageData = { tables: { note: 'é'.repeat(700_000) } };
 const newMember = (name) => ({ id: randomUUID(), name, key: randomBytes(32).toString('base64url') });
 const auth = (member) => ({ Authorization: `Bearer ${member.id}.${member.key}` });
 
-async function call(method, path, { body, headers, id = garage } = {}) {
+async function call(method, action, { body, headers, path = `/garage/${garage}${action}` } = {}) {
   const raw = body instanceof Uint8Array;
-  const response = await fetch(`${base}/garage/${id}${path}`, {
+  const response = await fetch(`${base}${path}`, {
     method,
     headers,
     body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
@@ -67,6 +67,11 @@ async function connect(member, after = 0) {
   return { ...phone, welcome: await phone.next('welcome') };
 }
 
+const listed = async () =>
+  (await call('GET', '', { path: '/garages', headers: { 'X-Setup-Code': setupCode } })).body.garages.find(
+    (item) => item.id === garage
+  );
+
 const change = (more = {}) => ({
   id: randomUUID(),
   car_id: 'car',
@@ -89,6 +94,12 @@ const bob = newMember('Bob');
 // Starting a garage
 assert.equal((await call('POST', '', { body: {} })).status, 403);
 assert.equal((await call('POST', '', { headers: { 'X-Setup-Code': 'wrong' }, body: {} })).status, 403);
+for (const spelling of ['/', '//', '//join']) {
+  const sneaky = await call('POST', spelling, { body: { member: bob, base: {} } });
+  assert.equal(sneaky.body.error, 'setup-code');
+}
+assert.equal((await call('GET', '', { path: '/garages' })).status, 403);
+assert.equal(await listed(), undefined);
 assert.equal((await call('GET', '/photos/x', { headers: auth(owner) })).status, 404);
 const start = { headers: { 'X-Setup-Code': setupCode }, body: { member: owner, base: garageData } };
 assert.equal((await call('POST', '', start)).status, 201);
@@ -235,19 +246,49 @@ for (let i = 0; i < 20; i += 1) {
 times.sort((x, y) => x - y);
 console.log(`ok  one way: median ${times[10].toFixed(0)} ms, slowest ${times[19].toFixed(0)} ms`);
 
+// Recovering
+const lostPhone = await connect(owner, 24);
+const owner2 = newMember('Ann');
+const recover = (headers, member = owner2, spelling = '/owner') =>
+  call('POST', spelling, { headers, body: { member } });
+for (const spelling of ['/owner', '/owner/', '/owner/x']) {
+  assert.equal((await recover({}, owner2, spelling)).status, 403);
+}
+assert.equal((await recover(auth(bob))).status, 403);
+const code = { 'X-Setup-Code': setupCode };
+assert.equal((await recover(code, bob)).body.error, 'exists');
+assert.equal((await recover(code, { ...owner, key: owner2.key })).body.error, 'exists');
+assert.deepEqual((await listed()).people.slice(0, 2), ['Ann', 'Bob']);
+assert.ok(Date.parse((await listed()).changedAt) > Date.now() - 600_000);
+const recovered = await recover(code);
+assert.deepEqual(recovered.body.base, garageData);
+assert.equal(recovered.body.changes.length, 24);
+assert.equal((await recover(code)).status, 200);
+assert.equal(await lostPhone.closed, 4001);
+assert.equal(await a.closed, 4001);
+assert.equal((await call('POST', '/invites', { headers: auth(owner) })).status, 401);
+assert.equal((await call('POST', '/invites', { headers: auth(owner2) })).status, 201);
+const a2 = await connect(owner2, 24);
+assert.equal(a2.welcome.people.filter((person) => person.role === 'owner').length, 1);
+const after = change({ new_value: 'recovered' });
+a2.send({ type: 'push', changes: [after] });
+assert.equal((await reader.next('changes')).changes[0].change.id, after.id);
+console.log('ok  the setup code lets an owner back in, and shuts the old phone out');
+
 // Removing, leaving and stopping
 assert.equal(
-  (await call('DELETE', `/people/${owner.id}`, { headers: auth(bob) })).body.error,
+  (await call('DELETE', `/people/${owner2.id}`, { headers: auth(bob) })).body.error,
   'owner-only'
 );
-assert.equal((await call('DELETE', `/people/${bob.id}`, { headers: auth(owner) })).status, 200);
+assert.equal((await call('DELETE', `/people/${bob.id}`, { headers: auth(owner2) })).status, 200);
 assert.equal(await reader.closed, 4001);
 assert.equal((await call('GET', '/photos/p1', { headers: auth(bob) })).status, 401);
 const other = racers[results.findIndex((result) => result.status === 200)];
 assert.equal((await call('DELETE', '', { headers: auth(other) })).body.error, 'owner-only');
 assert.equal((await call('DELETE', `/people/${other.id}`, { headers: auth(other) })).status, 200);
-assert.equal((await call('DELETE', '', { headers: auth(owner) })).status, 200);
-assert.equal(await a.closed, 4004);
-assert.equal((await call('GET', '/photos/p1', { headers: auth(owner) })).body.error, 'no-garage');
+assert.equal((await call('DELETE', '', { headers: auth(owner2) })).status, 200);
+assert.equal(await a2.closed, 4004);
+assert.equal((await call('GET', '/photos/p1', { headers: auth(owner2) })).body.error, 'no-garage');
+assert.equal(await listed(), undefined);
 console.log('ok  removed people are cut off at once, and stopping deletes the garage');
 lurker.close();

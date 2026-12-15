@@ -6,7 +6,7 @@ These rules adapt the principles of [unslop](https://github.com/heydamir/unslop)
 
 ## 1. Look like iOS, not a website
 - Use the system font (San Francisco) at Apple's text styles: Large Title, Title, Headline, Body, Subheadline, Footnote. Support Dynamic Type.
-- Use native building blocks: navigation bar with a large title, grouped inset lists, native switches, pickers and action sheets, swipe actions on list rows.
+- Use native building blocks: navigation bar with a large title (the car screen draws its own in the form, so the speed fits beside it), grouped inset lists, native switches, pickers and action sheets, swipe actions on list rows.
 - **Dark mode only.** The app always uses iOS's dark appearance, whatever the phone is set to. There is no light mode. Use system colors (background, secondary background, label, secondary label, separator), which resolve to Apple's dark values.
 - Respect safe areas. Tap targets are at least 44×44 pt.
 - Target iOS 26 and Apple's Liquid Glass design (section 11).
@@ -33,7 +33,7 @@ These rules adapt the principles of [unslop](https://github.com/heydamir/unslop)
 - Units are shown next to values in secondary color ("17 T", "2200 kV", "54.2 mph").
 
 ## 6. Copy
-- Short, plain labels. Buttons are a verb plus an object: "Add car", "Copy from…", "Export data".
+- Short, plain labels. Buttons are a verb plus an object: "Add car", "Add photo", "Export data".
 - No exclamation marks, no greetings, no hype words ("powerful", "seamless", "supercharge"), no cute empty-state jokes.
 - Empty states say what goes there and offer one action: "No cars yet" + "Add car".
 - No made-up numbers or claims anywhere in the app.
@@ -50,10 +50,10 @@ The same rules (from unslop's copy signs) apply to everything other people read:
 
 ## 7. Layout
 - Data first. The car screen is a list of sections with label-value rows, like the iOS Settings app.
-- Empty fields don't show as a wall of blanks. A section shows only filled values, with one quiet "Add details" row to fill in the rest.
+- Empty fields don't show as a wall of blanks. A section shows only filled values, with one "Add details" row in the accent color that opens the empty ones in place.
 - No cards inside cards, no badges or pills unless they carry information.
 - Calculated values (gear ratio, top speed) look the same as entered values, marked only with a small secondary label such as "calculated".
-- Edit in place when you can. If a value doesn't need a sheet or menu to change, its controls sit in its row: a − / + stepper for counts that move in small steps (cell count, pinion, spur), a toggle for on/off, an inline picker for a few fixed choices. Tapping the label still opens the full editor for typing a value or clearing it. Sheets are for typing text and for edits that need more room.
+- Edit in place when you can. If a value doesn't need a sheet or menu to change, its controls sit in its row: a − / + stepper for counts that move in small steps (cell count, pinion, spur), a toggle for on/off, an inline picker for a few fixed choices. Text and numbers are typed in the row itself, at the trailing edge, and saved when the keyboard closes; emptying the row clears the value, and an invalid one goes back to what it was. Swiping a row also clears it. Sheets are for picking from a list and for forms with several fields.
 
 ## 8. Details
 - One corner radius family (system list insets); no custom borders around everything.

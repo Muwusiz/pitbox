@@ -46,8 +46,10 @@ export interface SyncStatus {
   connection: 'connecting' | 'online' | 'offline' | 'refused';
   /** Changes the server doesn't have yet. */
   waiting: number;
-  /** Photos still to send or fetch. */
+  /** Photos still to send or fetch, the failed ones included. */
   photos: number;
+  /** Photos that failed and will be tried again. */
+  failedPhotos: number;
   people: Person[];
   backup: BackupStatus | null;
 }
@@ -67,6 +69,8 @@ export interface SyncClientOptions {
 const PING_MS = 25_000;
 const ANSWER_MS = 10_000;
 const MAX_RETRY_MS = 30_000;
+const PHOTO_RETRY_MS = 30_000;
+const MAX_PHOTO_RETRY_MS = 300_000;
 
 export class SyncClient {
   private socket: Socket | null = null;
@@ -74,6 +78,7 @@ export class SyncClient {
     connection: 'offline',
     waiting: 0,
     photos: 0,
+    failedPhotos: 0,
     people: [],
     backup: null,
   };
@@ -81,6 +86,8 @@ export class SyncClient {
   private attempts = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private pingTimer: ReturnType<typeof setTimeout> | undefined;
+  private photoTimer: ReturnType<typeof setTimeout> | undefined;
+  private photoAttempts = 0;
   private sent = new Set<string>();
   private onServer = new Set<string>();
   private failedPhotos = new Set<string>();
@@ -168,6 +175,7 @@ export class SyncClient {
         this.attempts = 0;
         this.sent.clear();
         this.failedPhotos.clear();
+        this.photoAttempts = 0;
         this.onServer = new Set(message.photos);
         this.report({ connection: 'online', people: message.people, backup: message.backup });
         this.push();
@@ -242,6 +250,8 @@ export class SyncClient {
 
     clearTimeout(this.retryTimer);
     clearTimeout(this.pingTimer);
+    clearTimeout(this.photoTimer);
+    this.photoTimer = undefined;
     this.socket = null;
     this.sent.clear();
     socket?.close();
@@ -262,11 +272,14 @@ export class SyncClient {
   }
 
   private report(change: Partial<SyncStatus>): void {
+    const photos = this.photosToMove();
+
     this.status = {
       ...this.status,
       ...change,
       waiting: countPendingChanges(this.options.db),
-      photos: this.photosToMove().length,
+      photos: photos.length,
+      failedPhotos: photos.filter((photo) => this.failedPhotos.has(photo.id)).length,
     };
     this.options.onStatus(this.status);
   }
@@ -279,7 +292,6 @@ export class SyncClient {
       .all<{ id: string; file_path: string }>(
         'SELECT id, file_path FROM photos WHERE deleted_at IS NULL ORDER BY created_at ASC, id ASC'
       )
-      .filter((photo) => !this.failedPhotos.has(photo.id))
       .map((photo) => ({ ...photo, up: this.options.files.has(photo.file_path) }))
       .filter((photo) => photo.up !== this.onServer.has(photo.id));
   }
@@ -293,7 +305,7 @@ export class SyncClient {
 
     try {
       while (this.status.connection === 'online') {
-        const photo = this.photosToMove()[0];
+        const photo = this.photosToMove().find(({ id }) => !this.failedPhotos.has(id));
 
         if (!photo) {
           break;
@@ -309,7 +321,6 @@ export class SyncClient {
             this.options.mutate(() => undefined);
           }
         } catch {
-          // Tried again after the next connection.
           this.failedPhotos.add(photo.id);
         }
 
@@ -318,5 +329,27 @@ export class SyncClient {
     } finally {
       this.movingPhotos = false;
     }
+
+    this.retryPhotosLater();
+  }
+
+  /** A photo can fail while the connection stays up, so waiting for a new one isn't enough. */
+  private retryPhotosLater(): void {
+    if (
+      this.photoTimer !== undefined ||
+      this.status.connection !== 'online' ||
+      this.status.failedPhotos === 0
+    ) {
+      return;
+    }
+
+    const wait = Math.min(MAX_PHOTO_RETRY_MS, PHOTO_RETRY_MS * 2 ** this.photoAttempts);
+
+    this.photoAttempts += 1;
+    this.photoTimer = setTimeout(() => {
+      this.photoTimer = undefined;
+      this.failedPhotos.clear();
+      void this.movePhotos();
+    }, wait);
   }
 }

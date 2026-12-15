@@ -5,8 +5,10 @@
  * mm), but screens show the units chosen in Settings (`DISPLAY_UNITS`) and use
  * the volts-per-cell setting for voltages and top speed.
  */
+import { formatDay } from './dates';
 import { DEFAULT_VOLTS_PER_CELL, calcForCar } from './calc';
-import { fieldsInSection, getField, parseNumber, type FieldSection } from './fields';
+import { getField, parseNumber } from './fields';
+import type { CalculatedKey, LayoutSectionKey } from './layout';
 import type { ServoRating } from './servos';
 import { DISPLAY_UNITS, activeSettings, activeVoltsPerCell, type GarageStat } from './settings';
 import {
@@ -32,37 +34,27 @@ export interface FormattedFieldValue {
   detail?: string;
 }
 
-/** A filled-in field as one label-value row. */
-export interface FieldRow extends FormattedFieldValue {
-  key: string;
-  label: string;
-}
-
-/** One of the Performance rows worked out from the other fields. */
+/** One of the rows worked out from the other fields. */
 export interface CalculatedRow {
-  key: 'fdr' | 'rollout' | 'top_speed';
+  key: CalculatedKey;
   label: string;
   value: string;
   unit?: string;
 }
 
-export interface FieldSectionInfo {
-  key: FieldSection;
-  title: string;
-}
-
-/** Sections in the order the car screen shows them. */
-export const FIELD_SECTIONS: readonly FieldSectionInfo[] = [
-  { key: 'car', title: 'Car' },
-  { key: 'electronics', title: 'Electronics' },
-  { key: 'servo', title: 'Servo' },
-  { key: 'gearing', title: 'Gearing' },
-  { key: 'performance', title: 'Performance' },
-];
+export const SECTION_TITLES: Record<LayoutSectionKey, string> = {
+  car: 'Car',
+  electronics: 'Electronics',
+  servo: 'Servo',
+  gearing: 'Gearing',
+  performance: 'Performance',
+  maintenance: 'Maintenance',
+};
 
 const FIELD_LABELS: Record<string, string> = {
   weight_g: 'Weight',
   motor: 'Motor',
+  // Merged into the motor in 0.2.1; older history still names it.
   motor_size: 'Motor size',
   motor_kv: 'Motor kV',
   esc_id: 'ESC',
@@ -81,8 +73,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 const FIELD_HINTS: Record<string, string> = {
   weight_g: 'The car ready to run, with a battery.',
-  motor: 'The motor model name or number.',
-  motor_size: 'The can size, for example 4274.',
+  motor: 'The motor model and size.',
   motor_kv: 'kV is the motor speed for each volt.',
   battery_mah: 'The capacity of the pack you run.',
   cells: 'The total cell count, so two 3S packs in series is 6S.',
@@ -93,8 +84,6 @@ const FIELD_HINTS: Record<string, string> = {
   best_speed_kmh: 'Your best run, as measured.',
   best_speed_date: 'The day you set it.',
 };
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Fixed decimals, so weights and speeds always show their one decimal place. */
 function withDecimals(value: number, places: number): string {
@@ -117,17 +106,10 @@ function formatDate(raw: string): string {
 
   const date = new Date(time);
 
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  return formatDay(date, 'UTC');
 }
 
 /** Label for a field key, in sentence case. */
-/** The car screen's sections in the order chosen in Settings. */
-export function orderedSections(): FieldSectionInfo[] {
-  const order = activeSettings.sectionOrder;
-
-  return [...FIELD_SECTIONS].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
-}
-
 export function fieldLabel(fieldKey: string): string {
   return FIELD_LABELS[fieldKey] ?? fieldKey;
 }
@@ -221,7 +203,7 @@ export function formatFieldValue(
   }
 }
 
-/** The Performance rows that can be worked out from a car's values. */
+/** The values that can be worked out from a car's other values. */
 export function calculatedRows(
   values: Record<string, string | undefined> | null | undefined
 ): CalculatedRow[] {
@@ -265,6 +247,21 @@ export interface CarStat {
   unit?: string;
 }
 
+/** The calculated top speed, if the car has every value it needs. */
+export function topSpeedStat(values: Record<string, string | undefined>): CarStat | null {
+  const { topSpeedKmh } = calcForCar(values, activeVoltsPerCell());
+  const speed = speedFromKmh(topSpeedKmh, DISPLAY_UNITS.speed);
+
+  return speed === null
+    ? null
+    : {
+        key: 'top_speed',
+        label: 'Calc. speed',
+        value: withDecimals(speed, 1),
+        unit: DISPLAY_UNITS.speed,
+      };
+}
+
 /**
  * The garage card stats chosen in Settings, in their chosen order. Stats a car
  * has no value for are skipped.
@@ -279,15 +276,10 @@ export function carStats(
   for (const stat of activeSettings.garageStats) {
     switch (stat) {
       case 'top_speed': {
-        const speed = speedFromKmh(calculation.topSpeedKmh, DISPLAY_UNITS.speed);
+        const speed = topSpeedStat(source);
 
-        if (speed !== null) {
-          stats.push({
-            key: stat,
-            label: 'Calc. speed',
-            value: withDecimals(speed, 1),
-            unit: DISPLAY_UNITS.speed,
-          });
+        if (speed) {
+          stats.push(speed);
         }
         break;
       }
@@ -359,48 +351,6 @@ export function carStats(
   return stats;
 }
 
-export interface FieldRefLabels {
-  esc_id?: string;
-  servo_id?: string;
-}
-
-/**
- * The filled-in rows of one section. ESC and servo references show the label
- * supplied by the library when the car points at one; deleted parts still
- * render because `getEsc` / `getServo` return them.
- */
-export function fieldRows(
-  values: Record<string, string | undefined> | null | undefined,
-  section: FieldSection,
-  refLabels?: FieldRefLabels
-): FieldRow[] {
-  const source = values ?? {};
-
-  return fieldsInSection(section).flatMap((field) => {
-    const stored = source[field.key];
-
-    if (stored === undefined || stored.trim() === '') {
-      return [];
-    }
-
-    if (field.key === 'esc_id' || field.key === 'servo_id') {
-      const label = refLabels?.[field.key]?.trim();
-
-      return label ? [{ key: field.key, label: fieldLabel(field.key), value: label }] : [];
-    }
-
-    return [{ key: field.key, label: fieldLabel(field.key), ...formatFieldValue(field.key, stored) }];
-  });
-}
-
-export interface ServoRatingRow {
-  key: string;
-  /** The voltage rating, e.g. "6.0 V". */
-  label: string;
-  /** The speed and torque, e.g. "0.10 s · 278 oz-in". */
-  value: string;
-}
-
 /** One servo rating as a car-screen row, in the display torque unit. */
 export function formatServoRating(rating: ServoRating): { label: string; value: string } {
   const parts: string[] = [];
@@ -425,24 +375,24 @@ export function formatServoRating(rating: ServoRating): { label: string; value: 
   return { label: `${voltage} V`, value: parts.join(' · ') };
 }
 
-/** Every rating of a servo as car-screen rows, lowest voltage first. */
-export function servoRatingRows(ratings: readonly ServoRating[]): ServoRatingRow[] {
-  return ratings.map((rating) => ({
-    key: `servo-rating-${rating.voltage}`,
-    ...formatServoRating(rating),
-  }));
-}
+/** What a servo does at its highest voltage, as one car-screen row. */
+export function servoSpecs(
+  ratings: readonly ServoRating[]
+): { label: string; value: string } | null {
+  if (ratings.length === 0) {
+    return null;
+  }
 
-/** Whether any field in the section has a value, shown or not. */
-export function sectionHasValues(
-  values: Record<string, string | undefined> | null | undefined,
-  section: FieldSection
-): boolean {
-  const source = values ?? {};
+  const best = ratings.reduce((top, rating) => (rating.voltage > top.voltage ? rating : top));
+  const speed = best.speed_s60 !== null;
+  const torque = best.torque_kgcm !== null;
 
-  return fieldsInSection(section).some((field) => {
-    const stored = source[field.key];
+  if (!speed && !torque) {
+    return null;
+  }
 
-    return stored !== undefined && stored.trim() !== '';
-  });
+  return {
+    label: speed && torque ? 'Speed and torque' : speed ? 'Speed' : 'Torque',
+    value: formatServoRating(best).value,
+  };
 }

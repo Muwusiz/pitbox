@@ -22,7 +22,7 @@ import {
   readSettings,
   writeSetting,
 } from '@/data/settings';
-import { useDb, useEscs, useMutate, usePref, useServos } from '@/data/store';
+import { useDb, useMutate, usePref } from '@/data/store';
 import {
   exportBackup,
   pickBackup,
@@ -113,8 +113,6 @@ export function SettingsForm() {
   const router = useRouter();
   const mutate = useMutate();
   const db = useDb();
-  const servos = useServos();
-  const escs = useEscs();
   const { garage, status, leave } = useSync();
   const isOwner = garage?.role === 'owner';
   const savedAt = savedGarageDate(db);
@@ -122,6 +120,9 @@ export function SettingsForm() {
     ? [
         { label: `People (${status.people.length})`, onPress: () => router.push('/people') },
         ...(isOwner ? [{ label: 'Invite someone', onPress: () => router.push('/invite') }] : []),
+        ...(isOwner && status.connection === 'refused'
+          ? [{ label: 'Recover my garage', onPress: () => router.push('/recover') }]
+          : []),
         {
           label: isOwner ? 'Stop sharing' : 'Leave garage',
           onPress: () => {
@@ -134,6 +135,7 @@ export function SettingsForm() {
     : [
         { label: 'Share this garage', onPress: () => router.push('/share') },
         { label: 'Join a garage', onPress: () => router.push('/join') },
+        { label: 'Recover my garage', onPress: () => router.push('/recover') },
         ...(savedAt
           ? [
               {
@@ -287,7 +289,7 @@ export function SettingsForm() {
             </Pressable>
           ))}
         </View>
-        {garage ? <Text style={styles.footer}>{garageFooter(status)}</Text> : null}
+        {garage ? <Text style={styles.footer}>{garageFooter(status, isOwner)}</Text> : null}
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Units</Text>
@@ -388,9 +390,9 @@ export function SettingsForm() {
         <View style={styles.group}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.push('/section-order')}
+            onPress={() => router.push('/car-layout')}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>Section order</Text>
+            <Text style={styles.label}>Car screen layout</Text>
             <View style={styles.trailing}>
               <Text style={styles.chevron}>›</Text>
             </View>
@@ -439,32 +441,6 @@ export function SettingsForm() {
         <Text style={styles.footer}>
           Applies to new photos. Originals stay in your Photos library.
         </Text>
-      </View>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Libraries</Text>
-        <View style={styles.group}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/servos')}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>Servos</Text>
-            <View style={styles.trailing}>
-              <Text style={styles.value}>{String(servos.length)}</Text>
-              <Text style={styles.chevron}>›</Text>
-            </View>
-          </Pressable>
-          <View style={styles.separator} />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/escs')}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>ESCs</Text>
-            <View style={styles.trailing}>
-              <Text style={styles.value}>{String(escs.length)}</Text>
-              <Text style={styles.chevron}>›</Text>
-            </View>
-          </Pressable>
-        </View>
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Data</Text>

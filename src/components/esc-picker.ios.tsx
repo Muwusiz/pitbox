@@ -4,12 +4,10 @@ import {
   Host,
   Image,
   List,
-  NavigationStack,
   Section,
   Spacer,
   Text,
   VStack,
-  useNativeState,
 } from '@expo/ui/swift-ui';
 import {
   buttonStyle,
@@ -17,7 +15,7 @@ import {
   font,
   foregroundStyle,
   frame,
-  searchable,
+  lineLimit,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
@@ -85,7 +83,6 @@ export function EscPicker({ car }: { car: CarWithValues }) {
   const escs = useEscs();
   // Picked most recently on any car, so the usual ESCs are one tap away.
   const recent = useRecentEscs(5);
-  const searchState = useNativeState('');
   const [query, setQuery] = useState('');
   const [usedBy, setUsedBy] = useState<Map<string, string[]>>(() => new Map());
   const requested = useRef(new Set<string>());
@@ -150,7 +147,7 @@ export function EscPicker({ car }: { car: CarWithValues }) {
           <VStack alignment="leading" spacing={2}>
             <Text modifiers={[foregroundStyle(primary)]}>{label}</Text>
             {names.length > 0 ? (
-              <Text modifiers={secondaryLine}>{`Used by ${names.join(', ')}`}</Text>
+              <Text modifiers={[...secondaryLine, lineLimit(2)]}>{`Used by ${names.join(', ')}`}</Text>
             ) : null}
           </VStack>
           <Spacer />
@@ -164,21 +161,37 @@ export function EscPicker({ car }: { car: CarWithValues }) {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Pick ESC' }} />
+      <Stack.Screen
+        options={{
+          title: 'Pick ESC',
+          headerSearchBarOptions: {
+            placeholder: 'Search',
+            hideWhenScrolling: false,
+            onChangeText: (event) => setQuery(event.nativeEvent.text),
+          },
+        }}
+      />
       <Stack.Toolbar placement="left">
         <Stack.Toolbar.Button onPress={() => router.back()}>Cancel</Stack.Toolbar.Button>
       </Stack.Toolbar>
       <Host style={styles.host} useViewportSizeMeasurement>
-        <NavigationStack>
-          <List
-            modifiers={[
-              searchable(searchState, {
-                prompt: 'Search',
-                onChange: setQuery,
-              }),
-            ]}>
-            <Section>
-              <Button onPress={addNew} modifiers={[buttonStyle('plain')]}>
+        <List>
+          <Section>
+            <Button onPress={addNew} modifiers={[buttonStyle('plain')]}>
+              <HStack
+                spacing={12}
+                alignment="center"
+                modifiers={[
+                  frame({ maxWidth: Infinity, alignment: 'leading' }),
+                  contentShape(shapes.rectangle()),
+                ]}>
+                <Image systemName="plus" modifiers={[foregroundStyle(accent)]} />
+                <Text modifiers={[foregroundStyle(accent)]}>Add new…</Text>
+              </HStack>
+            </Button>
+            {/* At the top: below a long list it would be out of reach. */}
+            {currentId !== '' ? (
+              <Button role="destructive" onPress={remove} modifiers={[buttonStyle('plain')]}>
                 <HStack
                   spacing={12}
                   alignment="center"
@@ -186,39 +199,24 @@ export function EscPicker({ car }: { car: CarWithValues }) {
                     frame({ maxWidth: Infinity, alignment: 'leading' }),
                     contentShape(shapes.rectangle()),
                   ]}>
-                  <Image systemName="plus" modifiers={[foregroundStyle(accent)]} />
-                  <Text modifiers={[foregroundStyle(accent)]}>Add new…</Text>
+                  <Image
+                    systemName="minus.circle"
+                    modifiers={[foregroundStyle(destructiveRed)]}
+                  />
+                  <Text modifiers={[foregroundStyle(destructiveRed)]}>Remove from car</Text>
                 </HStack>
               </Button>
-              {/* At the top: below a long list it would be out of reach. */}
-              {currentId !== '' ? (
-                <Button role="destructive" onPress={remove} modifiers={[buttonStyle('plain')]}>
-                  <HStack
-                    spacing={12}
-                    alignment="center"
-                    modifiers={[
-                      frame({ maxWidth: Infinity, alignment: 'leading' }),
-                      contentShape(shapes.rectangle()),
-                    ]}>
-                    <Image
-                      systemName="minus.circle"
-                      modifiers={[foregroundStyle(destructiveRed)]}
-                    />
-                    <Text modifiers={[foregroundStyle(destructiveRed)]}>Remove from car</Text>
-                  </HStack>
-                </Button>
-              ) : null}
-            </Section>
-            {query.trim() === '' && recent.length > 0 ? (
-              <Section title="Recent">{recent.map((esc) => renderRow(esc, escLabel(esc)))}</Section>
             ) : null}
-            {groups.map((group) => (
-              <Section key={group.brand} title={group.brand}>
-                {group.escs.map((esc) => renderRow(esc, esc.model ?? escLabel(esc)))}
-              </Section>
-            ))}
-          </List>
-        </NavigationStack>
+          </Section>
+          {query.trim() === '' && recent.length > 0 ? (
+            <Section title="Recent">{recent.map((esc) => renderRow(esc, escLabel(esc)))}</Section>
+          ) : null}
+          {groups.map((group) => (
+            <Section key={group.brand} title={group.brand}>
+              {group.escs.map((esc) => renderRow(esc, esc.model ?? escLabel(esc)))}
+            </Section>
+          ))}
+        </List>
       </Host>
     </>
   );

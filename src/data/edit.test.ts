@@ -3,26 +3,13 @@
  */
 import {
   CUSTOM_PITCH,
-  PITCH_OPTIONS,
-  editKindForField,
-  editableFieldsInSection,
-  editorFieldKey,
-  emptyEditableFields,
-  evaluateBestSpeed,
-  evaluateCells,
   evaluateFieldInput,
-  evaluatePitch,
   evaluateRename,
-  formatCellCount,
   formatDateValue,
-  initialCells,
   initialDateObject,
-  initialDateString,
   initialFieldInput,
-  parseCellsValue,
   parseDateInput,
   parseFieldInput,
-  parsePitch,
   pitchSelection,
   stepFieldInfo,
   stepFieldValue,
@@ -31,63 +18,17 @@ import {
   unitForField,
 } from './edit';
 
-describe('editable field list', () => {
-  it('leaves out ESC, servo and the separate date row', () => {
-    expect(editKindForField('esc_id')).toBeNull();
-    expect(editKindForField('servo_id')).toBeNull();
-    expect(editKindForField('best_speed_date')).toBeNull();
-    expect(editKindForField('motor')).toBe('text');
-    expect(editKindForField('weight_g')).toBe('number');
-    expect(editKindForField('pinion')).toBe('integer');
-    expect(editKindForField('cells')).toBe('cells');
-    expect(editKindForField('pitch')).toBe('pitch');
-    expect(editKindForField('best_speed_kmh')).toBe('best_speed');
-  });
-
-  it('lists the editable fields of a section in registry order', () => {
-    expect(editableFieldsInSection('car').map((field) => field.key)).toEqual(['weight_g']);
-    expect(editableFieldsInSection('servo')).toEqual([]);
-    expect(editableFieldsInSection('performance').map((field) => field.key)).toEqual([
-      'best_speed_kmh',
-    ]);
-  });
-
-  it('lists only the empty fields of a section for Add details', () => {
-    expect(
-      emptyEditableFields({ motor: '1515', cells: '   ' }, 'electronics').map(
-        (field) => field.key
-      )
-    ).toEqual([
-      'motor_size',
-      'motor_kv',
-      'esc_id',
-      'battery_mah',
-      'cells',
-      'receiver',
-      'servo_id',
-    ]);
-    expect(emptyEditableFields({ weight_g: '2268' }, 'car')).toEqual([]);
-    expect(emptyEditableFields({ esc_id: 'esc-1' }, 'electronics')).toHaveLength(7);
-    expect(emptyEditableFields({}, 'servo').map((field) => field.key)).toEqual(['servo_id']);
-    expect(emptyEditableFields({ servo_id: 'servo-1' }, 'servo')).toEqual([]);
-  });
-
-  it('maps the date row to the best speed editor', () => {
-    expect(editorFieldKey('best_speed_date')).toBe('best_speed_kmh');
-    expect(editorFieldKey('best_speed_kmh')).toBe('best_speed_kmh');
-    expect(editorFieldKey('pinion')).toBe('pinion');
-    expect(unitForField('weight_g')).toBe('lb');
-    expect(unitForField('best_speed_kmh')).toBe('mph');
-    expect(unitForField('pinion')).toBe('T');
-    expect(unitForField('trans_ratio')).toBeUndefined();
-  });
+it('names the units shown next to an input', () => {
+  expect(unitForField('weight_g')).toBe('lb');
+  expect(unitForField('best_speed_kmh')).toBe('mph');
+  expect(unitForField('pinion')).toBe('T');
+  expect(unitForField('trans_ratio')).toBeUndefined();
 });
 
 describe('initial values and round trips', () => {
   const stored: Record<string, string> = {
     weight_g: '2268',
     motor: '1515 Sensored',
-    motor_size: '4274',
     motor_kv: '2050',
     battery_mah: '6500',
     cells: '6',
@@ -126,7 +67,7 @@ describe('initial values and round trips', () => {
     expect(initialFieldInput('pitch', '32P')).toBe('32P');
     expect(pitchSelection('32P')).toEqual({ option: '32P', custom: '' });
     expect(pitchSelection('Mod 1.25')).toEqual({ option: CUSTOM_PITCH, custom: 'Mod 1.25' });
-    expect(pitchSelection(null)).toEqual({ option: PITCH_OPTIONS[0], custom: '' });
+    expect(pitchSelection(null)).toEqual({ option: '', custom: '' });
     expect(initialFieldInput('pitch', 'Mod 1.25')).toBe('Mod 1.25');
   });
 
@@ -180,31 +121,13 @@ describe('validation', () => {
     expect(parseFieldInput('receiver', 'SR315')).toBe('SR315');
   });
 
-  it('validates pitch options and custom values', () => {
-    for (const option of PITCH_OPTIONS) {
-      expect(parsePitch(option, '')).toBe(option);
-    }
-    expect(parsePitch(CUSTOM_PITCH, 'Mod 1.25')).toBe('Mod 1.25');
-    expect(parsePitch(CUSTOM_PITCH, '   ')).toBeNull();
-    expect(parsePitch('Not a pitch', '')).toBeNull();
-  });
-
   it('keeps the cell count between 1 and 12', () => {
-    expect(parseCellsValue(1)).toBe('1');
-    expect(parseCellsValue(12)).toBe('12');
-    expect(parseCellsValue(0)).toBeNull();
-    expect(parseCellsValue(13)).toBeNull();
-    expect(parseCellsValue(1.5)).toBeNull();
     expect(parseFieldInput('cells', '6')).toBe('6');
     expect(parseFieldInput('cells', '0')).toBeNull();
     expect(parseFieldInput('cells', '13')).toBeNull();
     expect(parseFieldInput('cells', '6.5')).toBeNull();
-    expect(initialCells(null)).toBe(3);
-    expect(initialCells('6')).toBe(6);
-    expect(initialCells('13')).toBe(3);
     expect(storedCells('12')).toBe(12);
     expect(storedCells('0')).toBeNull();
-    expect(formatCellCount(6)).toEqual({ label: '6S', voltage: '22.2 V' });
   });
 });
 
@@ -265,8 +188,6 @@ describe('dates', () => {
   });
 
   it('prefills the stored date or defaults to today', () => {
-    expect(initialDateString('2026-05-01', new Date(2026, 11, 14))).toBe('2026-05-01');
-    expect(initialDateString(null, new Date(2026, 11, 14))).toBe('2026-12-14');
     const date = initialDateObject('2026-05-01');
     expect(formatDateValue(date)).toBe('2026-05-01');
     const today = initialDateObject(undefined, new Date(2026, 11, 14));
@@ -320,65 +241,6 @@ describe('evaluation and change detection', () => {
       valid: true,
       changed: true,
       value: 'Kraton',
-    });
-  });
-
-  it('evaluates cells against the stored count', () => {
-    expect(evaluateCells('6', 6)).toEqual({ valid: true, changed: false, value: '6' });
-    expect(evaluateCells('6', 7)).toEqual({ valid: true, changed: true, value: '7' });
-    expect(evaluateCells(null, 3)).toEqual({ valid: true, changed: true, value: '3' });
-    expect(evaluateCells(null, 13).valid).toBe(false);
-  });
-
-  it('evaluates pitch options and custom values', () => {
-    expect(evaluatePitch('32P', '32P', '')).toEqual({
-      valid: true,
-      changed: false,
-      value: '32P',
-    });
-    expect(evaluatePitch('32P', '48P', '').changed).toBe(true);
-    expect(evaluatePitch(null, CUSTOM_PITCH, 'Mod 1.25')).toEqual({
-      valid: true,
-      changed: true,
-      value: 'Mod 1.25',
-    });
-    expect(evaluatePitch('Mod 1', CUSTOM_PITCH, '   ').valid).toBe(false);
-    expect(evaluatePitch('Mod 1.25', CUSTOM_PITCH, 'Mod 1.25').changed).toBe(false);
-  });
-
-  it('saves the best speed and date together', () => {
-    expect(evaluateBestSpeed(null, null, '', '2026-12-14').valid).toBe(false);
-    expect(evaluateBestSpeed(null, null, '54.2', 'not a date').valid).toBe(false);
-    expect(evaluateBestSpeed(null, null, '54.2', '2026-12-14')).toEqual({
-      valid: true,
-      changed: true,
-      speed: '87.23',
-      date: '2026-12-14',
-    });
-  });
-
-  it('keeps the stored speed when only the date changes', () => {
-    expect(evaluateBestSpeed('87.2', '2026-05-01', '54.2', '2026-05-01')).toEqual({
-      valid: true,
-      changed: false,
-      speed: '87.2',
-      date: '2026-05-01',
-    });
-    expect(evaluateBestSpeed('87.2', '2026-05-01', '54.2', '2026-05-02')).toEqual({
-      valid: true,
-      changed: true,
-      speed: '87.2',
-      date: '2026-05-02',
-    });
-    expect(evaluateBestSpeed('87.2', '2026-05-01', '60', '2026-05-01').speed).toBe('96.56');
-  });
-
-  it('treats a missing date on an existing speed as a change to save today', () => {
-    expect(evaluateBestSpeed('87.2', null, '54.2', '2026-12-14')).toEqual({
-      valid: true,
-      changed: true,
-      speed: '87.2',
-      date: '2026-12-14',
     });
   });
 });

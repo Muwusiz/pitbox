@@ -82,6 +82,24 @@ export interface JoinResponse {
   changes: WireNumberedChange[];
 }
 
+/** An owner taking their place again on a phone that lost its key. */
+export interface RecoverRequest {
+  /** With the old owner's name. */
+  member: NewMember;
+}
+
+/** One garage in the list that the setup code opens. */
+export interface GarageSummary {
+  id: string;
+  /** Everyone's name, the owner first. */
+  people: string[];
+  changedAt: string;
+}
+
+export interface GarageList {
+  garages: GarageSummary[];
+}
+
 export interface InviteResponse {
   code: string;
   expiresAt: string;

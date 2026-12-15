@@ -332,13 +332,13 @@ describe('day grouping', () => {
     expect(groups.map((group) => group.title)).toEqual([
       'Today',
       'Yesterday',
-      '12 Dec 2026',
+      expect.stringMatching(/^(12 Dec|Dec 12,) 2026$/),
     ]);
     expect(groups.map((group) => group.entries[0].id)).toEqual([
       'today',
       'yesterday',
       'older',
     ]);
-    expect(formatHistoryDate(entries[2].changed_at)).toBe('12 Dec 2026');
+    expect(formatHistoryDate(entries[2].changed_at)).toMatch(/^(12 Dec|Dec 12,) 2026$/);
   });
 });

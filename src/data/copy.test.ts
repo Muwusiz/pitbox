@@ -8,6 +8,7 @@ import { migrate } from './migrate';
 import {
   createCar,
   deleteCar,
+  listCars,
   resetRepoDeps,
   setRepoDeps,
   setValue,
@@ -54,7 +55,7 @@ describe('copySources', () => {
     setValue(db, Alpha.id, 'motor_kv', '1800');
     setValue(db, bravo.id, 'motor_kv', '2200');
 
-    expect(copySources(db, target.id, 'motor_kv')).toEqual([
+    expect(copySources(listCars(db), target.id, 'motor_kv')).toEqual([
       { carId: Alpha.id, carName: 'Alpha', value: '1800' },
       { carId: bravo.id, carName: 'bravo', value: '2200' },
       { carId: zed.id, carName: 'zed', value: '2050' },
@@ -71,7 +72,7 @@ describe('copySources', () => {
     setValue(db, deleted.id, 'motor', 'Old motor');
     deleteCar(db, deleted.id);
 
-    expect(copySources(db, target.id, 'motor')).toEqual([
+    expect(copySources(listCars(db), target.id, 'motor')).toEqual([
       { carId: active.id, carName: 'Active', value: 'Firma 3660' },
     ]);
   });
@@ -84,7 +85,7 @@ describe('copySources', () => {
     setValue(db, target.id, 'motor', 'Mine');
     setValue(db, other.id, 'motor', 'Theirs');
 
-    expect(copySources(db, target.id, 'motor')).toEqual([
+    expect(copySources(listCars(db), target.id, 'motor')).toEqual([
       { carId: other.id, carName: 'Other', value: 'Theirs' },
     ]);
   });
@@ -100,7 +101,7 @@ describe('copySources', () => {
     setValue(db, blank.id, 'pinion', '   ');
     void none;
 
-    expect(copySources(db, target.id, 'pinion')).toEqual([
+    expect(copySources(listCars(db), target.id, 'pinion')).toEqual([
       { carId: filled.id, carName: 'Filled', value: '18' },
     ]);
   });
@@ -112,7 +113,7 @@ describe('copySources', () => {
 
     setValue(db, other.id, 'best_speed_date', '2026-01-02');
 
-    expect(copySources(db, target.id, 'best_speed_date')).toEqual([]);
+    expect(copySources(listCars(db), target.id, 'best_speed_date')).toEqual([]);
   });
 
   it('returns nothing for calculated or unknown field keys', () => {
@@ -122,8 +123,8 @@ describe('copySources', () => {
 
     setValue(db, other.id, 'motor_kv', '2050');
 
-    expect(copySources(db, target.id, 'fdr' as FieldKey)).toEqual([]);
-    expect(copySources(db, target.id, 'top_speed' as FieldKey)).toEqual([]);
+    expect(copySources(listCars(db), target.id, 'fdr' as FieldKey)).toEqual([]);
+    expect(copySources(listCars(db), target.id, 'top_speed' as FieldKey)).toEqual([]);
   });
 
   it('includes the date for best speed when the other car has one', () => {
@@ -136,7 +137,7 @@ describe('copySources', () => {
     setValue(db, withDate.id, 'best_speed_date', '2026-03-14');
     setValue(db, withoutDate.id, 'best_speed_kmh', '65');
 
-    expect(copySources(db, target.id, 'best_speed_kmh')).toEqual([
+    expect(copySources(listCars(db), target.id, 'best_speed_kmh')).toEqual([
       { carId: withDate.id, carName: 'With date', value: '80', date: '2026-03-14' },
       { carId: withoutDate.id, carName: 'Without date', value: '65' },
     ]);

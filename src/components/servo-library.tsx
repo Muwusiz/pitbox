@@ -13,6 +13,8 @@ import { useMutate, useServos } from '@/data/store';
 import { torqueFromKgCm } from '@/data/units';
 import { systemColors } from '@/lib/system-colors';
 
+import { LibrarySwitch, type LibraryProps } from './library-switch';
+
 function highestRating(servo: Servo): ServoRating | null {
   let highest: ServoRating | null = null;
 
@@ -50,7 +52,7 @@ function usedByMessage(count: number): string {
 }
 
 /** The servo library in the web preview. iOS gets the native SwiftUI list instead. */
-export function ServoLibrary() {
+export function ServoLibrary({ onSwitch }: LibraryProps) {
   const servos = useServos();
   const mutate = useMutate();
   const router = useRouter();
@@ -74,6 +76,7 @@ export function ServoLibrary() {
   if (servos.length === 0) {
     return (
       <View style={[styles.screen, styles.emptyScreen]}>
+        <LibrarySwitch kind="servos" onSwitch={onSwitch} />
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/servo/new')}
@@ -92,6 +95,7 @@ export function ServoLibrary() {
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}>
+      <LibrarySwitch kind="servos" onSwitch={onSwitch} />
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push('/servo/new')}

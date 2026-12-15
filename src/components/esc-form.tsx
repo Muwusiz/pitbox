@@ -1,7 +1,8 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { PartNameFields } from '@/components/part-name-fields';
 import {
   addEsc,
   deleteEsc,
@@ -165,30 +166,16 @@ export function EscForm({
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>ESC</Text>
-        <View style={styles.group}>
-          <TextInput
-            accessibilityLabel="Brand"
-            autoFocus={!escId}
-            autoCorrect={false}
-            editable={!readOnly}
-            placeholder="Brand"
-            placeholderTextColor={systemColors.secondaryLabel}
-            value={brand}
-            onChangeText={changeBrand}
-            style={[styles.input, readOnly && styles.readOnlyInput]}
-          />
-          <View style={styles.separator} />
-          <TextInput
-            accessibilityLabel="Model"
-            autoCorrect={false}
-            editable={!readOnly}
-            placeholder="Model"
-            placeholderTextColor={systemColors.secondaryLabel}
-            value={model}
-            onChangeText={changeModel}
-            style={[styles.input, readOnly && styles.readOnlyInput]}
-          />
-        </View>
+        <PartNameFields
+          kind="esc"
+          brand={brand}
+          model={model}
+          onBrandChange={changeBrand}
+          onModelChange={changeModel}
+          library={escs.map((item) => item.brand)}
+          autoFocus={!escId}
+          readOnly={readOnly}
+        />
       </View>
       {escId && !readOnly && usedBy.length > 0 ? (
         <View style={styles.usedByRow}>
@@ -237,28 +224,6 @@ const styles = StyleSheet.create({
     marginLeft: 16,
     fontSize: 13,
     color: systemColors.secondaryLabel,
-  },
-  group: {
-    overflow: 'hidden',
-    borderRadius: 10,
-    backgroundColor: systemColors.systemBackground,
-  },
-  input: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
-    fontSize: 17,
-    color: systemColors.label,
-    backgroundColor: 'rgba(118, 118, 128, 0.24)',
-  },
-  readOnlyInput: {
-    opacity: 0.6,
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 12,
-    backgroundColor: systemColors.separator,
   },
   usedByRow: {
     flexDirection: 'row',

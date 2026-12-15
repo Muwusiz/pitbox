@@ -11,6 +11,7 @@ import { startSharing, buildBase } from '../data/shared-garage';
 import { countPendingChanges, getSharedGarage } from '../data/sync';
 import { openTestDb } from '../data/test-db';
 import { SyncClient, type Socket, type SyncStatus } from './client';
+import { garageFooter, statusText } from './text';
 import { CLOSE, type ClientMessage, type ServerMessage, type WireChange } from './protocol';
 
 class FakeSocket implements Socket {
@@ -248,4 +249,36 @@ it('skips a photo that fails and tries it again after reconnecting', async () =>
   socket().welcome([two.id]);
   await flush();
   expect(uploads).toEqual([two.id, 'good']);
+});
+
+it('counts a photo that fails and keeps trying it on the same connection', async () => {
+  addPhoto(db, carId, 'photos/one.jpg');
+  db.run("UPDATE photos SET id = 'bad'");
+  files.add('photos/one.jpg');
+  client.setActive(true);
+  socket().welcome();
+  socket().say(number(socket().pushes()[0]));
+  await flush();
+  expect(status).toMatchObject({ connection: 'online', waiting: 0, photos: 1, failedPhotos: 1 });
+  expect(statusText(status)).toBe('1 photo not synced');
+  expect(garageFooter(status, true)).toContain('keeps trying');
+
+  const wait = async (ms: number) => {
+    for (let passed = 0; passed < ms; passed += 5_000) {
+      jest.advanceTimersByTime(5_000);
+      socket().say('pong');
+    }
+
+    await flush();
+  };
+
+  await wait(30_000);
+  expect(status.failedPhotos).toBe(1);
+  db.run("UPDATE photos SET id = 'good'");
+  await wait(55_000);
+  expect(uploads).toEqual([]);
+  await wait(5_000);
+  expect(uploads).toEqual(['good']);
+  expect(statusText(status)).toBe('Up to date');
+  expect(sockets).toHaveLength(1);
 });

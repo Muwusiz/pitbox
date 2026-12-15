@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { PartNameFields } from '@/components/part-name-fields';
 import { DISPLAY_UNITS } from '@/data/display';
 import {
   addServo,
@@ -12,7 +13,7 @@ import {
   type ServoInput,
   type ServoRating,
 } from '@/data/servos';
-import { useCars, useMutate, useServo } from '@/data/store';
+import { useCars, useMutate, useServo, useServos } from '@/data/store';
 import { torqueFromKgCm, torqueToKgCm } from '@/data/units';
 import { systemColors } from '@/lib/system-colors';
 
@@ -246,6 +247,7 @@ export function ServoForm({
   onDone: (servoId: string | null) => void;
 }) {
   const existing = useServo(servoId);
+  const servos = useServos();
   const cars = useCars();
   const mutate = useMutate();
   const [initial] = useState(() => buildInitialState(existing));
@@ -351,28 +353,15 @@ export function ServoForm({
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Servo</Text>
-        <View style={styles.group}>
-          <TextInput
-            accessibilityLabel="Brand"
-            autoFocus={!servoId}
-            autoCorrect={false}
-            placeholder="Brand"
-            placeholderTextColor={systemColors.secondaryLabel}
-            value={brand}
-            onChangeText={setBrand}
-            style={styles.input}
-          />
-          <View style={styles.separator} />
-          <TextInput
-            accessibilityLabel="Model"
-            autoCorrect={false}
-            placeholder="Model"
-            placeholderTextColor={systemColors.secondaryLabel}
-            value={model}
-            onChangeText={setModel}
-            style={styles.input}
-          />
-        </View>
+        <PartNameFields
+          kind="servo"
+          brand={brand}
+          model={model}
+          onBrandChange={setBrand}
+          onModelChange={setModel}
+          library={servos.map((item) => item.brand)}
+          autoFocus={!servoId}
+        />
       </View>
       {servoId && usedBy.length > 0 ? (
         <View style={styles.usedByRow}>
@@ -481,11 +470,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: systemColors.secondaryLabel,
   },
-  group: {
-    overflow: 'hidden',
-    borderRadius: 10,
-    backgroundColor: systemColors.systemBackground,
-  },
   input: {
     minHeight: 44,
     paddingHorizontal: 12,
@@ -494,11 +478,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: systemColors.label,
     backgroundColor: 'rgba(118, 118, 128, 0.24)',
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 12,
-    backgroundColor: systemColors.separator,
   },
   usedByRow: {
     flexDirection: 'row',

@@ -1,13 +1,12 @@
 import { Button, HStack, Host, List, Section, SwipeActions, Text } from '@expo/ui/swift-ui';
 import { buttonStyle, contentShape, font, frame, shapes, tint } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text as RNText } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
 import { carsUsingEsc, deleteEsc, escLabel, type Esc } from '@/data/escs';
 import { useEscs, useMutate } from '@/data/store';
-import { useEmptyStatePadding } from '@/lib/empty-state-padding';
-import { systemColors } from '@/lib/system-colors';
+
+import { LibrarySwitch, type LibraryProps } from './library-switch';
 
 const BRAND_ORDER = ['Castle Creations', 'Hobbywing'];
 
@@ -80,12 +79,10 @@ function usedByMessage(count: number): string {
 }
 
 /** The ESC library on the phone: grouped by brand, with native search. */
-export function EscLibrary() {
-  const emptyPadding = useEmptyStatePadding();
+export function EscLibrary({ query, onSwitch }: LibraryProps) {
   const escs = useEscs();
   const mutate = useMutate();
   const router = useRouter();
-  const [query, setQuery] = useState('');
 
   const text = query.trim().toLowerCase();
   const visible =
@@ -126,46 +123,16 @@ export function EscLibrary() {
     mutate((db) => deleteEsc(db, esc.id));
   };
 
-  // The native header search field. SwiftUI's searchable needs a SwiftUI
-  // NavigationStack, which this pushed React Navigation screen doesn't have.
-  const toolbar = (
+  return (
     <>
-      <Stack.Screen
-        options={{
-          headerSearchBarOptions: {
-            placeholder: 'Search',
-            hideWhenScrolling: false,
-            onChangeText: (event) => setQuery(event.nativeEvent.text),
-          },
-        }}
-      />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button icon="plus" accessibilityLabel="Add ESC" onPress={add}>
           Add ESC
         </Stack.Toolbar.Button>
       </Stack.Toolbar>
-    </>
-  );
-
-  if (escs.length === 0) {
-    return (
-      <>
-        {toolbar}
-        <ScrollView
-          style={styles.emptyScreen}
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={[styles.emptyContent, emptyPadding]}>
-          <RNText style={styles.emptyText}>No ESCs yet. Add the ones your cars use.</RNText>
-        </ScrollView>
-      </>
-    );
-  }
-
-  return (
-    <>
-      {toolbar}
       <Host style={styles.host} useViewportSizeMeasurement>
         <List>
+          <LibrarySwitch kind="escs" onSwitch={onSwitch} />
           {sections.map((section) => (
             <Section key={section.title} title={section.title}>
               {section.items.map((esc) => {
@@ -215,19 +182,5 @@ export function EscLibrary() {
 const styles = StyleSheet.create({
   host: {
     flex: 1,
-  },
-  emptyScreen: {
-    flex: 1,
-  },
-  emptyContent: {
-    flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  emptyText: {
-    fontSize: 17,
-    color: systemColors.secondaryLabel,
-    textAlign: 'center',
   },
 });

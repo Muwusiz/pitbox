@@ -43,7 +43,14 @@ describe('settings', () => {
     expect(settings.units).toEqual({ speed: 'km/h', weight: 'lb', torque: 'oz-in', length: 'mm' });
     expect(settings.voltsPerCell).toBe(4.2);
     expect(settings.garageStats).toEqual(['best_speed', 'motor_kv']);
-    expect(settings.sectionOrder).toEqual(['gearing', 'car', 'electronics', 'servo', 'performance']);
+    expect(settings.carLayout.map((section) => section.key)).toEqual([
+      'gearing',
+      'car',
+      'electronics',
+      'servo',
+      'performance',
+      'maintenance',
+    ]);
     expect(settings.accentColor).toBe('orange');
 
     setPref(db, 'volts_per_cell', '-1');

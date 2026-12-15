@@ -5,13 +5,9 @@ import {
   LabeledContent,
   Section,
   Text,
-  TextField,
-  useNativeState,
 } from '@expo/ui/swift-ui';
 import {
-  autocorrectionDisabled,
   buttonStyle,
-  disabled,
   font,
   foregroundStyle,
   frame,
@@ -20,6 +16,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
+import { PartNameFields } from '@/components/part-name-fields';
 import {
   addEsc,
   deleteEsc,
@@ -85,9 +82,6 @@ export function EscForm({
   const [brand, setBrand] = useState(initial.brand);
   const [model, setModel] = useState(initial.model);
   const [saveError, setSaveError] = useState<string | null>(null);
-
-  const brandState = useNativeState(initial.brand);
-  const modelState = useNativeState(initial.model);
 
   const readOnly = existing?.builtin === true;
 
@@ -184,20 +178,18 @@ export function EscForm({
         <Form>
           <Section
             footer={
-              error ? <Text modifiers={errorStyle}>{error}</Text> : undefined
+              // Always here: a footer that comes and goes closes the keyboard.
+              <Text modifiers={errorStyle}>{error ?? ''}</Text>
             }>
-            <TextField
-              text={brandState}
+            <PartNameFields
+              kind="esc"
+              brand={brand}
+              model={model}
+              onBrandChange={changeBrand}
+              onModelChange={changeModel}
+              library={escs.map((item) => item.brand)}
               autoFocus={!escId}
-              placeholder="Brand"
-              onTextChange={changeBrand}
-              modifiers={[autocorrectionDisabled(), disabled(readOnly)]}
-            />
-            <TextField
-              text={modelState}
-              placeholder="Model"
-              onTextChange={changeModel}
-              modifiers={[autocorrectionDisabled(), disabled(readOnly)]}
+              readOnly={readOnly}
             />
           </Section>
           {escId && !readOnly && usedBy.length > 0 ? (

@@ -5,7 +5,8 @@
 import { requireOptionalNativeModule } from 'expo';
 import { File, Paths } from 'expo-file-system';
 
-const NAME = 'shared-garage-key';
+// Both apps share one Keychain, so a test garage needs its own name in it.
+const NAME = __DEV__ ? 'shared-garage-key-dev' : 'shared-garage-key';
 
 function secureStore(): typeof import('expo-secure-store') | null {
   // Loading the package throws in a dev build from before it was added.
@@ -19,7 +20,7 @@ function devFile(): File {
     throw new Error('The Keychain is missing.');
   }
 
-  return new File(Paths.document, `${NAME}.dev`);
+  return new File(Paths.document, 'shared-garage-key.dev');
 }
 
 export function readKey(): string | null {

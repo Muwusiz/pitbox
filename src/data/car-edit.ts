@@ -1,0 +1,85 @@
+/** Saving what was typed, picked or copied on the car screen. */
+import type { Db } from './db';
+import {
+  BEST_SPEED_DATE_KEY,
+  DEFAULT_CELLS,
+  evaluateFieldInput,
+  initialFieldInput,
+  stepFieldValue,
+  todayDateString,
+} from './edit';
+import type { FieldKey } from './fields';
+import { getCar, setValue } from './repo';
+
+/**
+ * Set or clear one value. The best speed's date goes with the speed: a first
+ * speed gets today's, and clearing the speed clears it.
+ */
+export function setCarField(
+  db: Db,
+  carId: string,
+  fieldKey: FieldKey,
+  value: string | null,
+  date?: string
+): void {
+  setValue(db, carId, fieldKey, value);
+
+  if (fieldKey !== 'best_speed_kmh') {
+    return;
+  }
+
+  const current = getCar(db, carId)?.values[BEST_SPEED_DATE_KEY];
+
+  setValue(
+    db,
+    carId,
+    BEST_SPEED_DATE_KEY,
+    value === null ? null : (date ?? current ?? todayDateString())
+  );
+}
+
+/**
+ * Save the text typed into a row and return the text the row should show now.
+ * Emptying the row clears the value. Text that isn't a valid value is dropped,
+ * so the row goes back to what it was.
+ */
+export function saveFieldInput(db: Db, carId: string, fieldKey: FieldKey, input: string): string {
+  const car = getCar(db, carId);
+
+  // The car can be deleted, here or on another phone, while its row is open.
+  if (!car || car.deleted_at !== null) {
+    return input;
+  }
+
+  const stored = car.values[fieldKey];
+
+  if (input.trim() === '') {
+    if (stored !== undefined) {
+      setCarField(db, carId, fieldKey, null);
+    }
+  } else {
+    const { changed, value } = evaluateFieldInput(fieldKey, stored, input);
+
+    if (changed) {
+      setCarField(db, carId, fieldKey, value);
+    }
+  }
+
+  return initialFieldInput(fieldKey, getCar(db, carId)?.values[fieldKey]);
+}
+
+/**
+ * Step a count by one. Reads the stored value here, not from the screen, so
+ * quick taps each count. The first step on an empty cell count sets 3S.
+ */
+export function stepField(db: Db, carId: string, fieldKey: FieldKey, delta: number): void {
+  const stored = getCar(db, carId)?.values[fieldKey];
+  const next =
+    fieldKey === 'cells' && (stored ?? '').trim() === ''
+      ? String(DEFAULT_CELLS)
+      : stepFieldValue(fieldKey, stored, delta);
+
+  if (next !== null) {
+    setValue(db, carId, fieldKey, next);
+  }
+}

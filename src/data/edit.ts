@@ -2,29 +2,22 @@
  * Editing logic for car fields: display text to canonical stored text, stored
  * text back to prefilled display text, validation and change detection.
  *
- * Screens only call these helpers. The database still stores canonical units
+ * Screens only call these helpers, plus `car-edit.ts` to save. The database still stores canonical units
  * (weight in grams, speed in km/h, length in mm), while number inputs use the
  * display units from `DISPLAY_UNITS`.
  */
-import { activeVoltsPerCell } from './settings';
 import { DISPLAY_UNITS } from './display';
 import {
-  fieldsInSection,
   getField,
   parseNumber,
-  type FieldDef,
-  type FieldKey,
-  type FieldSection,
 } from './fields';
 import {
-  formatCells,
   lengthFromMm,
   lengthToMm,
   speedFromKmh,
   speedToKmh,
   weightFromGrams,
   weightToGrams,
-  type CellsLabel,
 } from './units';
 
 export const PITCH_OPTIONS = [
@@ -43,97 +36,15 @@ export const CUSTOM_PITCH = 'Custom';
 
 export const CELLS_MIN = 1;
 export const CELLS_MAX = 12;
+/** The first tap on an empty cell count's stepper. */
 export const DEFAULT_CELLS = 3;
 
 /** Pinion and spur are positive integers with no editor maximum; row steppers cap at 200. */
 export const TEETH_MIN = 1;
 export const TEETH_MAX = 200;
 
-/** The date part of the best measured speed is edited with the speed itself. */
+/** The date sits on its own row under the best measured speed. */
 export const BEST_SPEED_DATE_KEY = 'best_speed_date';
-
-/** Fields that have an editor. ESC and servo arrive with the libraries in M3. */
-export type EditFieldKey = Exclude<FieldKey, 'esc_id' | 'servo_id' | 'best_speed_date'>;
-
-export type EditKind = 'text' | 'number' | 'integer' | 'cells' | 'pitch' | 'best_speed';
-
-const NON_EDITABLE_KEYS = new Set<string>(['esc_id', 'servo_id', BEST_SPEED_DATE_KEY]);
-
-export function isEditableFieldKey(key: string): key is EditFieldKey {
-  const field = getField(key);
-
-  if (!field || NON_EDITABLE_KEYS.has(key) || field.kind === 'ref' || field.kind === 'date-number') {
-    return false;
-  }
-
-  return true;
-}
-
-/** The control kind an edit sheet uses, or null when the field is not editable in M2. */
-export function editKindForField(fieldKey: string): EditKind | null {
-  if (!isEditableFieldKey(fieldKey)) {
-    return null;
-  }
-
-  if (fieldKey === 'best_speed_kmh') {
-    return 'best_speed';
-  }
-
-  const kind = getField(fieldKey)?.kind;
-
-  switch (kind) {
-    case 'text':
-      return 'text';
-    case 'number':
-      return 'number';
-    case 'integer':
-      return 'integer';
-    case 'cells':
-      return 'cells';
-    case 'pitch':
-      return 'pitch';
-    default:
-      return null;
-  }
-}
-
-/** Editable fields in registry order, leaving out library references and the date. */
-export function editableFieldsInSection(section: FieldSection): FieldDef[] {
-  return fieldsInSection(section).filter((field) => isEditableFieldKey(field.key));
-}
-
-/**
- * Fields offered under "Add details" that do not have a value yet. Includes
- * the library reference fields (ESC, steering servo) so they can be picked;
- * the normal editor still leaves them out. Electronics also offers the servo
- * while it is empty, because the Servo section is hidden until it has one.
- */
-export function emptyEditableFields(
-  values: Record<string, string | undefined> | null | undefined,
-  section: FieldSection
-): FieldDef[] {
-  const source = values ?? {};
-  const isEmpty = (key: string) => (source[key] ?? '').trim() === '';
-  const fields = fieldsInSection(section).filter(
-    (field) =>
-      (field.kind === 'ref' || isEditableFieldKey(field.key)) && isEmpty(field.key)
-  );
-
-  if (section === 'electronics' && isEmpty('servo_id')) {
-    const servoField = getField('servo_id');
-
-    if (servoField && !fields.some((field) => field.key === 'servo_id')) {
-      fields.push(servoField);
-    }
-  }
-
-  return fields;
-}
-
-/** The editor that owns a car-screen row. The date row edits the best speed. */
-export function editorFieldKey(fieldKey: string): string {
-  return fieldKey === BEST_SPEED_DATE_KEY ? 'best_speed_kmh' : fieldKey;
-}
 
 /** The unit shown at the trailing edge of a number input. */
 export function unitForField(fieldKey: string): string | undefined {
@@ -260,14 +171,6 @@ export function parseStoredDate(stored: string | null | undefined): Date | null 
 
 export function todayDateString(now: Date = new Date()): string {
   return formatDateValue(now);
-}
-
-/** Stored date if valid, otherwise today in local storage format. */
-export function initialDateString(
-  stored: string | null | undefined,
-  now: Date = new Date()
-): string {
-  return parseDateInput(stored) ?? todayDateString(now);
 }
 
 /** Stored date if valid, otherwise today as a local Date for the date picker. */
@@ -451,14 +354,6 @@ export function evaluateFieldInput(
 /* Cells                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export function parseCellsValue(cells: number): string | null {
-  if (!Number.isInteger(cells) || cells < CELLS_MIN || cells > CELLS_MAX) {
-    return null;
-  }
-
-  return String(cells);
-}
-
 export function storedCells(stored: string | null | undefined): number | null {
   const raw = (stored ?? '').trim();
 
@@ -478,34 +373,6 @@ export function storedCells(stored: string | null | undefined): number | null {
   }
 
   return value;
-}
-
-/** Current cell count, or 3S for a new value. */
-export function initialCells(stored: string | null | undefined): number {
-  return storedCells(stored) ?? DEFAULT_CELLS;
-}
-
-export function formatCellCount(cells: number): CellsLabel {
-  return formatCells(cells, activeVoltsPerCell());
-}
-
-export function evaluateCells(
-  stored: string | null | undefined,
-  cells: number
-): FieldEvaluation {
-  const value = parseCellsValue(cells);
-
-  if (value === null) {
-    return { valid: false, changed: false, value: null };
-  }
-
-  const baseline = storedCells(stored);
-
-  return {
-    valid: true,
-    changed: baseline === null || value !== String(baseline),
-    value,
-  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -576,15 +443,16 @@ export function stepFieldValue(
 /* -------------------------------------------------------------------------- */
 
 export interface PitchSelection {
-  option: PitchOption | typeof CUSTOM_PITCH;
+  option: PitchOption | typeof CUSTOM_PITCH | '';
   custom: string;
 }
 
+/** The picker's choice for a stored pitch; an empty option means none. */
 export function pitchSelection(stored: string | null | undefined): PitchSelection {
   const raw = (stored ?? '').trim();
 
   if (raw === '') {
-    return { option: PITCH_OPTIONS[0], custom: '' };
+    return { option: '', custom: '' };
   }
 
   if ((PITCH_OPTIONS as readonly string[]).includes(raw)) {
@@ -592,32 +460,6 @@ export function pitchSelection(stored: string | null | undefined): PitchSelectio
   }
 
   return { option: CUSTOM_PITCH, custom: raw };
-}
-
-export function parsePitch(option: string, custom: string): string | null {
-  if (option === CUSTOM_PITCH) {
-    const text = custom.trim();
-
-    return text === '' ? null : text;
-  }
-
-  return (PITCH_OPTIONS as readonly string[]).includes(option) ? option : null;
-}
-
-export function evaluatePitch(
-  stored: string | null | undefined,
-  option: string,
-  custom: string
-): FieldEvaluation {
-  const value = parsePitch(option, custom);
-
-  if (value === null) {
-    return { valid: false, changed: false, value: null };
-  }
-
-  const baseline = (stored ?? '').trim() || null;
-
-  return { valid: true, changed: value !== baseline, value };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -633,54 +475,4 @@ export function evaluateRename(currentName: string, input: string): FieldEvaluat
   }
 
   return { valid: true, changed: value !== currentName.trim(), value };
-}
-
-/* -------------------------------------------------------------------------- */
-/* Best measured speed and date                                               */
-/* -------------------------------------------------------------------------- */
-
-export interface BestSpeedEvaluation {
-  valid: boolean;
-  changed: boolean;
-  speed: string | null;
-  date: string | null;
-}
-
-/**
- * Validate the speed and date together. When the speed text has not changed,
- * the stored canonical speed is kept so editing only the date does not rewrite
- * the speed with rounded values.
- */
-export function evaluateBestSpeed(
-  storedSpeed: string | null | undefined,
-  storedDate: string | null | undefined,
-  speedInput: string,
-  dateInput: string
-): BestSpeedEvaluation {
-  const parsedSpeed = parseFieldInput('best_speed_kmh', speedInput);
-  const parsedDate = parseDateInput(dateInput);
-
-  if (parsedSpeed === null || parsedDate === null) {
-    return { valid: false, changed: false, speed: parsedSpeed, date: parsedDate };
-  }
-
-  const storedSpeedTrimmed = (storedSpeed ?? '').trim();
-  const initialSpeed = initialFieldInput('best_speed_kmh', storedSpeedTrimmed);
-  const baselineSpeed = parseFieldInput('best_speed_kmh', initialSpeed);
-  const speedChanged =
-    parsedSpeed !== (baselineSpeed ?? (storedSpeedTrimmed || null));
-  const storedDateNormalised = parseDateInput(storedDate);
-  const dateChanged = parsedDate !== storedDateNormalised;
-
-  const speedValue =
-    !speedChanged && storedSpeedTrimmed !== '' && baselineSpeed !== null
-      ? storedSpeedTrimmed
-      : parsedSpeed;
-
-  return {
-    valid: true,
-    changed: speedChanged || dateChanged,
-    speed: speedValue,
-    date: parsedDate,
-  };
 }

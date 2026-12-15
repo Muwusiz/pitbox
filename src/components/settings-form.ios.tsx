@@ -20,6 +20,7 @@ import {
   frame,
   labelsHidden,
   monospacedDigit,
+  multilineTextAlignment,
   pickerStyle,
   shapes,
   tag,
@@ -49,7 +50,7 @@ import {
   readSettings,
   writeSetting,
 } from '@/data/settings';
-import { useDb, useEscs, useMutate, usePref, useServos } from '@/data/store';
+import { useDb, useMutate, usePref } from '@/data/store';
 import {
   exportBackup,
   pickBackup,
@@ -94,7 +95,7 @@ const PHOTO_QUALITY_OPTIONS = [
   { value: 'best', label: 'Best' },
 ] as const;
 
-function LibraryRow({
+function CountRow({
   label,
   count,
   onPress,
@@ -149,7 +150,14 @@ function LinkRow({
         <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(primary)]}>{label}</Text>
         <Spacer />
         {value ? (
-          <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(secondary)]}>{value}</Text>
+          <Text
+            modifiers={[
+              font({ textStyle: 'body' }),
+              foregroundStyle(secondary),
+              multilineTextAlignment('trailing'),
+            ]}>
+            {value}
+          </Text>
         ) : null}
         <Image systemName="chevron.right" size={13} modifiers={[foregroundStyle(tertiary)]} />
       </HStack>
@@ -211,8 +219,6 @@ export function SettingsForm() {
   const router = useRouter();
   const mutate = useMutate();
   const db = useDb();
-  const servos = useServos();
-  const escs = useEscs();
   const { garage, status, leave } = useSync();
   const isOwner = garage?.role === 'owner';
   const savedAt = savedGarageDate(db);
@@ -373,17 +379,20 @@ export function SettingsForm() {
         {garage ? (
           <Section
             title="Shared garage"
-            footer={<Text modifiers={footerStyle}>{garageFooter(status)}</Text>}>
+            footer={<Text modifiers={footerStyle}>{garageFooter(status, isOwner)}</Text>}>
             <LabeledContent label="Status">
               <Text>{statusText(status)}</Text>
             </LabeledContent>
-            <LibraryRow
+            <CountRow
               label="People"
               count={status.people.length}
               onPress={() => router.push('/people')}
             />
             {isOwner ? (
               <LinkRow label="Invite someone" onPress={() => router.push('/invite')} />
+            ) : null}
+            {isOwner && status.connection === 'refused' ? (
+              <LinkRow label="Recover my garage" onPress={() => router.push('/recover')} />
             ) : null}
             <ActionRow label={isOwner ? 'Stop sharing' : 'Leave garage'} onPress={askLeave} />
           </Section>
@@ -397,6 +406,7 @@ export function SettingsForm() {
             }>
             <LinkRow label="Share this garage" onPress={() => router.push('/share')} />
             <LinkRow label="Join a garage" onPress={() => router.push('/join')} />
+            <LinkRow label="Recover my garage" onPress={() => router.push('/recover')} />
             {savedAt ? (
               <ActionRow label="Restore earlier garage" onPress={askRestoreGarage} />
             ) : null}
@@ -438,25 +448,21 @@ export function SettingsForm() {
           }>
           <HStack spacing={8} alignment="center">
             <Button onPress={() => router.push('/volts')} modifiers={[buttonStyle('plain')]}>
-              <Text
-                modifiers={[
-                  font({ textStyle: 'body' }),
-                  foregroundStyle(primary),
-                  frame({ minHeight: 44, alignment: 'leading' }),
-                  contentShape(shapes.rectangle()),
-                ]}>
-                Volts per cell
-              </Text>
+              <HStack spacing={8} modifiers={[contentShape(shapes.rectangle())]}>
+                <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(primary)]}>
+                  Volts per cell
+                </Text>
+                <Spacer />
+                <Text
+                  modifiers={[
+                    font({ textStyle: 'body' }),
+                    foregroundStyle(secondary),
+                    monospacedDigit(),
+                  ]}>
+                  {`${String(settings.voltsPerCell)} V`}
+                </Text>
+              </HStack>
             </Button>
-            <Spacer />
-            <Text
-              modifiers={[
-                font({ textStyle: 'body' }),
-                foregroundStyle(secondary),
-                monospacedDigit(),
-              ]}>
-              {`${String(settings.voltsPerCell)} V`}
-            </Text>
             <Stepper
               label=""
               value={stepperValue}
@@ -476,7 +482,7 @@ export function SettingsForm() {
           />
         </Section>
         <Section title="Car screen">
-          <LinkRow label="Section order" onPress={() => router.push('/section-order')} />
+          <LinkRow label="Car screen layout" onPress={() => router.push('/car-layout')} />
         </Section>
         <Section title="Appearance">
           <PickerRow
@@ -509,18 +515,6 @@ export function SettingsForm() {
             <ActionRow label="Free up space" onPress={freeUpSpace} />
           )}
         </Section>
-        <Section title="Libraries">
-          <LibraryRow
-            label="Servos"
-            count={servos.length}
-            onPress={() => router.push('/servos')}
-          />
-          <LibraryRow
-            label="ESCs"
-            count={escs.length}
-            onPress={() => router.push('/escs')}
-          />
-        </Section>
         <Section title="Data" footer={<Text modifiers={footerStyle}>{footerText}</Text>}>
           <ActionRow
             label="Export data"
@@ -536,7 +530,7 @@ export function SettingsForm() {
               }}
             />
           )}
-          <LibraryRow
+          <CountRow
             label="Recently Deleted"
             count={deletedCount}
             onPress={() => router.push('/deleted')}

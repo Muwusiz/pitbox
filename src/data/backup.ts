@@ -11,8 +11,10 @@
  * match by brand + model instead of id and imported car values are pointed at
  * the local ESC id.
  */
+import { formatDay } from './dates';
 import type { Db, SqlValue } from './db';
 import { latestVersion } from './migrate';
+import { MOTOR_SIZE_MERGED, mergeMotorSize } from './motor-size';
 import { getRepoDeps } from './repo';
 
 export const BACKUP_FORMAT = 'pitbox-backup';
@@ -235,9 +237,7 @@ const DELETE_ORDER: readonly TableName[] = [
 const BAD_BACKUP = "This isn't a Pitbox backup.";
 const NEWER_BACKUP = 'This backup is from a newer version of Pitbox. Update the app first.';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** "15 Dec 2026", or the raw text when it isn't a date. */
+/** The day in the phone's time zone, or the raw text when it isn't a date. */
 export function formatBackupDate(raw: string): string {
   const time = Date.parse(raw);
 
@@ -247,7 +247,7 @@ export function formatBackupDate(raw: string): string {
 
   const date = new Date(time);
 
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  return formatDay(date);
 }
 
 /** Every row from the eight data tables, plus any photo file `readPhoto` can find. */
@@ -387,7 +387,11 @@ export function applyBackup(
     let photos = 0;
 
     for (const table of INSERT_ORDER) {
-      const rows = backup.tables[table] as unknown as BackupRow[];
+      let rows = backup.tables[table] as unknown as BackupRow[];
+
+      if (table === 'car_values' && backup.schemaVersion < MOTOR_SIZE_MERGED) {
+        rows = mergeMotorSize(rows);
+      }
 
       for (const originalRow of rows) {
         let row = originalRow;

@@ -855,6 +855,11 @@ function applyValueChange(
     throw new Error(`Cannot undo: history entry ${entry.id} has no field key.`);
   }
 
+  // Motor size is gone, and fields from a newer version can't be shown.
+  if (!isFieldKey(entry.field_key)) {
+    throw new Error(`Cannot undo: unknown car field key ${entry.field_key}.`);
+  }
+
   requireCar(db, carId);
 
   const row = db.get<{ value: string }>(

@@ -6,6 +6,8 @@ import { carsUsingEsc, deleteEsc, escLabel, type Esc } from '@/data/escs';
 import { useEscs, useMutate } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
 
+import { LibrarySwitch, type LibraryProps } from './library-switch';
+
 const BRAND_ORDER = ['Castle Creations', 'Hobbywing'];
 
 interface EscSection {
@@ -77,7 +79,7 @@ function usedByMessage(count: number): string {
 }
 
 /** The ESC library in the web preview. iOS gets the native SwiftUI list instead. */
-export function EscLibrary() {
+export function EscLibrary({ onSwitch }: LibraryProps) {
   const escs = useEscs();
   const mutate = useMutate();
   const router = useRouter();
@@ -117,6 +119,7 @@ export function EscLibrary() {
   if (escs.length === 0) {
     return (
       <View style={[styles.screen, styles.emptyScreen]}>
+        <LibrarySwitch kind="escs" onSwitch={onSwitch} />
         <Pressable
           accessibilityRole="button"
           onPress={() => router.push('/esc/new')}
@@ -135,6 +138,7 @@ export function EscLibrary() {
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}>
+      <LibrarySwitch kind="escs" onSwitch={onSwitch} />
       <View style={styles.headerRow}>
         <TextInput
           accessibilityLabel="Search"

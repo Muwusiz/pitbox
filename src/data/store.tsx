@@ -173,9 +173,7 @@ export function useEsc(id: string | null | undefined): Esc | undefined {
 
 /** Other cars with a value for one field, re-read after every mutation. */
 export function useCopySources(carId: string, fieldKey: FieldKey): CopySource[] {
-  const { db } = useStore();
-
-  return copySources(db, carId, fieldKey);
+  return copySources(useStore().cars, carId, fieldKey);
 }
 
 /** A preference's stored text, or null when unset. Change it with `mutate` + `setPref`. */

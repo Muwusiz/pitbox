@@ -42,7 +42,6 @@ export interface FieldDef {
 export const FIELDS = [
   { key: 'weight_g', section: 'car', kind: 'number', unit: 'g' },
   { key: 'motor', section: 'electronics', kind: 'text' },
-  { key: 'motor_size', section: 'electronics', kind: 'text' },
   { key: 'motor_kv', section: 'electronics', kind: 'number', unit: 'kV' },
   { key: 'esc_id', section: 'electronics', kind: 'ref' },
   { key: 'battery_mah', section: 'electronics', kind: 'number', unit: 'mAh' },

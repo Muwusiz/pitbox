@@ -13,6 +13,7 @@ import {
   PING,
   PONG,
   type BackupStatus,
+  type GarageSummary,
   type NewMember,
   type Person,
   type Role,
@@ -22,7 +23,7 @@ import {
 } from '../../src/sync/protocol';
 import { backUp, backupsAreSetUp } from './github';
 import { PhotoStore } from './photos';
-import { failure, hash, isRecord, sameText } from './util';
+import { actionOf, failure, hash, isRecord, sameText } from './util';
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
@@ -50,8 +51,8 @@ export class Garage extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
-    const [, , garageId, what, id] = pathname.split('/');
-    const action = `${request.method} ${what ?? ''}`.trim();
+    const garageId = pathname.split('/')[2];
+    const { action, id } = actionOf(request);
 
     if (action === 'POST') {
       return this.create(garageId, request);
@@ -64,6 +65,11 @@ export class Garage extends DurableObject<Env> {
 
     if (action === 'POST join') {
       return this.join(request);
+    }
+
+    if (action === 'POST owner') {
+      // The setup code was checked on the way in (index.ts).
+      return this.replaceOwner(request);
     }
 
     if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
@@ -82,11 +88,11 @@ export class Garage extends DurableObject<Env> {
       case 'POST backup':
         return person.role === 'owner' ? this.backupNow() : failure(403, 'owner-only');
       case 'GET photos':
-        return this.getPhoto(id ?? '');
+        return this.getPhoto(id);
       case 'PUT photos':
-        return this.putPhoto(id ?? '', request);
+        return this.putPhoto(id, request);
       case 'DELETE people':
-        return this.removePerson(person, id ?? '');
+        return this.removePerson(person, id);
       case 'DELETE':
         return person.role === 'owner' ? this.end() : failure(403, 'owner-only');
       default:
@@ -192,6 +198,67 @@ export class Garage extends DurableObject<Env> {
       this.broadcast({ type: 'people', people: this.people() });
     }
 
+    return this.everything();
+  }
+
+  /**
+   * The owner is back on a phone that lost its key. The new key takes the old
+   * one's place, so a lost phone can't get in any more.
+   */
+  private async replaceOwner(request: Request): Promise<Response> {
+    const body = await readJson(request, 10_000);
+    const member = isRecord(body) ? readMember(body.member) : null;
+
+    if (!member) {
+      return failure(400, 'bad-request');
+    }
+
+    const keyHash = await hash(member.key);
+    const known = this.person(member.id);
+
+    if (known && (known.role !== 'owner' || known.key_hash !== keyHash)) {
+      return failure(409, 'exists');
+    }
+
+    // Known already when the phone tries again because the answer got lost.
+    if (!known) {
+      const before = this.people().filter((person) => person.role === 'owner');
+
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec("DELETE FROM people WHERE role = 'owner'");
+        this.addPerson(member, keyHash, 'owner');
+      });
+
+      for (const person of before) {
+        this.disconnect(CLOSE.notMember, person.id);
+      }
+
+      this.broadcast({ type: 'people', people: this.people() });
+    }
+
+    return this.everything();
+  }
+
+  /** What tells this garage apart in a list, or null when it isn't shared. */
+  summary(id: string): GarageSummary | null {
+    if (!this.exists()) {
+      return null;
+    }
+
+    const { at } = this.sql
+      .exec<{ at: string }>(
+        `SELECT COALESCE(
+          (SELECT json_extract(body, '$.changed_at') FROM log ORDER BY seq DESC LIMIT 1),
+          (SELECT MAX(joined_at) FROM people)
+        ) AS at`
+      )
+      .one();
+
+    return { id, people: this.people().map((person) => person.name), changedAt: at };
+  }
+
+  /** The garage for a phone that has none of it yet. */
+  private everything(): Response {
     return new Response(`{"base":${this.base()},"changes":${JSON.stringify(this.changes(0))}}`, {
       headers: { 'Content-Type': 'application/json' },
     });
@@ -269,6 +336,7 @@ export class Garage extends DurableObject<Env> {
 
   /** Stop sharing. Everyone keeps the copy on their phone. */
   private async end(): Promise<Response> {
+    await this.env.DIRECTORY.getByName('all').remove(this.meta('garage') ?? '');
     this.disconnect(CLOSE.ended);
     await this.photos.removeAll();
     await this.ctx.storage.deleteAlarm();

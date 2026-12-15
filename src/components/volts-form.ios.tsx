@@ -56,9 +56,10 @@ export function VoltsForm() {
         <Form>
           <Section
             footer={
-              parsed === null ? (
-                <Text modifiers={errorStyle}>Enter a value from 1 to 10.</Text>
-              ) : undefined
+              // Always here: a footer that comes and goes closes the keyboard.
+              <Text modifiers={errorStyle}>
+                {parsed === null ? 'Enter a value from 1 to 10.' : ''}
+              </Text>
             }>
             <HStack spacing={8} alignment="center">
               <TextField

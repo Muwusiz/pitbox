@@ -342,6 +342,6 @@ describe('export and import', () => {
   });
 
   it('formats a backup date as a short day month year', () => {
-    expect(formatBackupDate('2026-12-15T09:00:00.000Z')).toBe('15 Dec 2026');
+    expect(formatBackupDate('2026-12-15T09:00:00.000Z')).toMatch(/^(15 Dec|Dec 15,) 2026$/);
   });
 });

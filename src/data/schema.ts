@@ -4,11 +4,14 @@
  * Rule: a migration may create tables, add columns or add indexes. It must
  * never drop or rename a table or column, and must never rewrite existing rows.
  * Older databases therefore always upgrade in place with nothing lost, which is
- * what `migrate.test.ts` (and every future migration test) checks.
+ * what `migrate.test.ts` (and every future migration test) checks. Version 4 is
+ * the one exception: it edits the motor, with a history row like any edit.
  *
  * Ids are UUID text from `expo-crypto`'s `randomUUID()`. Times are ISO-8601 UTC
  * text (`new Date().toISOString()`), so they sort lexicographically.
  */
+import { MERGE_MOTOR_SIZE_SQL } from './motor-size';
+
 export interface Migration {
   version: number;
   sql: string;
@@ -148,6 +151,11 @@ export const migrations: Migration[] = [
         body     TEXT NOT NULL
       );
     `,
+  },
+  {
+    // Motor size became part of Motor. The old rows stay, unused.
+    version: 4,
+    sql: MERGE_MOTOR_SIZE_SQL,
   },
 ];
 

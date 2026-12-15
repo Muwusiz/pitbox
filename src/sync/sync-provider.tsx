@@ -23,8 +23,10 @@ import {
   createGarage,
   findInviteCode,
   joinWithInvite,
+  listGarages,
   makeInvite,
   removePerson,
+  replaceOwner,
   socketUrl,
   stopSharing,
   SyncError,
@@ -33,7 +35,7 @@ import {
 import { SyncClient, type SyncStatus } from './client';
 import { forgetKey, readKey, saveKey } from './key-store';
 import { photoTransfer } from './photo-transfer';
-import type { InviteResponse, NewMember } from './protocol';
+import type { GarageSummary, InviteResponse, NewMember } from './protocol';
 
 interface SyncContextValue {
   /** Undefined while the garage is only on this phone. */
@@ -41,6 +43,10 @@ interface SyncContextValue {
   status: SyncStatus;
   share(name: string, setupCode: string): Promise<void>;
   join(code: string, name: string, addMine: boolean): Promise<void>;
+  /** The garages this setup code can recover. */
+  findGarages(setupCode: string): Promise<GarageSummary[]>;
+  /** Get the owner back in after the phone lost its key. */
+  recover(garage: GarageSummary, setupCode: string, addMine: boolean): Promise<void>;
   invite(): Promise<InviteResponse>;
   remove(memberId: string): Promise<void>;
   /** Leave, or stop sharing for everyone when this is the owner's phone. */
@@ -51,6 +57,7 @@ const OFFLINE: SyncStatus = {
   connection: 'offline',
   waiting: 0,
   photos: 0,
+  failedPhotos: 0,
   people: [],
   backup: null,
 };
@@ -83,7 +90,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const version = useDataVersion();
   const garage = getSharedGarage(db);
   const garageId = garage?.garage_id;
-  const key = useMemo(() => (garageId === undefined ? null : readKey()), [garageId]);
+  const memberId = garage?.member_id;
+  const key = useMemo(
+    // Recovering keeps the garage but makes a new member with a new key.
+    () => (garageId === undefined || memberId === undefined ? null : readKey()),
+    [garageId, memberId]
+  );
   const [status, setStatus] = useState<SyncStatus>(OFFLINE);
   const client = useRef<SyncClient | null>(null);
   // Kept between tries, so a lost answer doesn't make a second garage or person.
@@ -207,6 +219,26 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [mutate, newMember]
   );
 
+  const recover = useCallback(
+    async ({ id, people }: GarageSummary, setupCode: string, addMine: boolean) => {
+      const member = newMember(people[0] ?? '');
+      const { base, changes } = await replaceOwner(id, setupCode.trim(), member);
+
+      saveKey(member.key);
+      mutate((current) =>
+        joinGarage(
+          current,
+          { garage_id: id, member_id: member.id, member_name: member.name, role: 'owner' },
+          base,
+          changes as NumberedChange[],
+          addMine
+        )
+      );
+      attempt.current = null;
+    },
+    [mutate, newMember]
+  );
+
   const leave = useCallback(async () => {
     const who = credentials();
     const me = getSharedGarage(db);
@@ -231,11 +263,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       status: garage ? (key === null ? NO_KEY : status) : OFFLINE,
       share,
       join,
+      findGarages: (setupCode: string) => listGarages(setupCode.trim()),
+      recover,
       invite: async () => makeInvite(credentials()),
       remove: async (memberId: string) => removePerson(credentials(), memberId),
       leave,
     }),
-    [credentials, garage, join, key, leave, share, status]
+    [credentials, garage, join, key, leave, recover, share, status]
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

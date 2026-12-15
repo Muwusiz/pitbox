@@ -1,3 +1,13 @@
+/**
+ * What a request to a garage is for, such as "POST join". The setup code check
+ * and the garage both use this, so no spelling of the address gets past the check.
+ */
+export function actionOf(request: Request): { action: string; id: string } {
+  const [, , , what, id] = new URL(request.url).pathname.split('/');
+
+  return { action: `${request.method} ${what ?? ''}`.trim(), id: id ?? '' };
+}
+
 export function failure(status: number, error: string): Response {
   return Response.json({ error }, { status });
 }

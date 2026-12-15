@@ -16,8 +16,8 @@ function car(id: string, name: string, values: Record<string, string> = {}): Car
 }
 
 const cars = [
-  car('a', 'Slash 4x4', { motor: 'Vel neos', motor_size: '3660', esc_id: 'esc1' }),
-  car('b', 'Rustler', { motor: 'Mamba', motor_size: '3665', esc_id: 'esc2' }),
+  car('a', 'Slash 4x4', { motor: 'Vel neos 3660', esc_id: 'esc1' }),
+  car('b', 'Rustler', { motor: 'Mamba 3665', esc_id: 'esc2' }),
   car('c', 'Bandit'),
 ];
 
@@ -38,7 +38,7 @@ describe('filterCars', () => {
     expect(filterCars(cars, '  RUSTLER ', escLabelFor).map((item) => item.id)).toEqual(['b']);
   });
 
-  it('matches motor and motor size', () => {
+  it('matches the motor', () => {
     expect(filterCars(cars, 'mamba', escLabelFor).map((item) => item.id)).toEqual(['b']);
     expect(filterCars(cars, '3660', escLabelFor).map((item) => item.id)).toEqual(['a']);
   });

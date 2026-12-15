@@ -1,6 +1,6 @@
 # Shared garage plan
 
-Status: built (15 December 2026), not released yet. What's tested and what's left is in section 9.
+Status: released in 0.2.1 (15 December 2026). What's tested and what's left is in section 9.
 
 Several people keep one garage together. A change on one phone shows up on the others within about a second while the app is open. Every phone keeps a full copy and works offline.
 
@@ -13,8 +13,9 @@ Several people keep one garage together. A change on one phone shows up on the o
 - **Share this garage:** uploads your garage and shows an invite.
 - **Invite someone:** a QR code to scan with the iPhone's Camera app, plus a code to paste. It works once and expires after 24 hours.
 - **People:** everyone in the garage by name. The owner can remove someone.
+- **Recover my garage:** lets the owner back in after a reinstall, on a new iPhone, or when the Keychain key is missing. The setup code finds the garage. The old phone is shut out. Everyone else comes back with a new invite.
 - **Leave garage:** the cars stay on your phone as your own garage and stop syncing.
-- **Status:** "Up to date", "3 changes waiting" or "Offline", and the date of the last backup.
+- **Status:** "Up to date", "3 changes waiting", "2 photos not synced" or "Offline", and the date of the last backup.
 
 **One garage at a time.** Pitbox is either on your own garage or on a shared one, never both, and there is no switcher.
 - **Joining** replaces the garage on your phone. If you have cars, the app asks first: add them to the shared garage, or join without them. Either way it saves a backup of your old garage on the phone first, and Settings can restore it after you leave.
@@ -82,6 +83,7 @@ Database changes only add tables and columns, as always. `expo-secure-store` is 
 - **The server stores only a hash of each key.**
 - **Removing someone** disconnects them at once and stops their key. They keep whatever is already on their phone.
 - **Creating a garage needs a setup code** that only you have. The app and its code are public, so without one, strangers could fill your Cloudflare account.
+- **The setup code also recovers any garage on the server,** so it's as good as owning them all. The server keeps a list of garage IDs for this, and only shows it to someone with the code.
 - **Limits** on photo size, number of photos and changes per minute keep a bug from using up the free allowance.
 - The connection is encrypted. The data is readable to anyone who can get into your Cloudflare account or the backup repo.
 
@@ -149,11 +151,13 @@ Decided: one garage at a time, either your own or a shared one.
 
 **Works, tested in two browsers against a server on the PC:** starting a garage, a wrong setup code, inviting, joining with a pasted code, removing someone, offline edits on both sides, stopping.
 
-**Works, tested on the PC:** a backup to a stand-in for GitHub, and a garage restored from that backup alone.
+**Works, tested in the web preview against a server on the PC:** recovering a garage on a phone without it and on one that lost only its key. The old phone is shut out and keeps its cars.
+
+**Works, tested on the iPhone against a server on the PC:** starting a garage, reconnecting after a restart with the key from the Keychain, and stopping. Finding a garage to recover also works, but the last step wasn't run there.
+
+**Works, tested with a made-up garage:** a backup from the live server to the real GitHub repo, and the garage restored from that backup alone. The nightly timer itself has not run there yet.
 
 **Not tested yet:**
 - Scanning the QR code with the Camera app. The code itself reads correctly.
-- Starting a garage from an iPhone.
-- The key in the Keychain. The installed dev build is from before `expo-secure-store` was added, so it keeps the key in a file. Release builds only use the Keychain.
-- R2, and backups to a real GitHub repo.
+- R2.
 - Two iPhones, and a week of real use (S3).

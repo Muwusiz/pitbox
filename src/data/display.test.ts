@@ -7,11 +7,9 @@ import {
   carStats,
   fieldHint,
   fieldLabel,
-  fieldRows,
   formatFieldValue,
-  orderedSections,
-  sectionHasValues,
-  servoRatingRows,
+  servoSpecs,
+  topSpeedStat,
 } from './display';
 import { DEFAULT_SETTINGS, GARAGE_STATS, applySettings } from './settings';
 
@@ -68,7 +66,6 @@ describe('formatFieldValue', () => {
 
   it('shows text fields exactly as stored', () => {
     expect(formatFieldValue('motor', '1515 Sensored')).toEqual({ value: '1515 Sensored' });
-    expect(formatFieldValue('motor_size', '4274')).toEqual({ value: '4274' });
     expect(formatFieldValue('receiver', 'SR315')).toEqual({ value: 'SR315' });
   });
 
@@ -78,7 +75,9 @@ describe('formatFieldValue', () => {
   });
 
   it('formats the best speed date in plain words', () => {
-    expect(formatFieldValue('best_speed_date', '2026-05-01')).toEqual({ value: '1 May 2026' });
+    expect(formatFieldValue('best_speed_date', '2026-05-01')).toEqual({
+      value: expect.stringMatching(/^(1 May|May 1,) 2026$/),
+    });
   });
 
   it('returns nothing for a missing or blank value', () => {
@@ -236,90 +235,43 @@ describe('carStats', () => {
   });
 });
 
-describe('fieldRows', () => {
-  it('keeps only filled-in fields, in registry order', () => {
+describe('servoSpecs', () => {
+  it('shows the highest voltage without naming it', () => {
     expect(
-      fieldRows({ motor_kv: '2050', motor: '1515', weight_g: '2268' }, 'electronics').map(
-        (row) => row.label
-      )
-    ).toEqual(['Motor', 'Motor kV']);
-  });
-
-  it('leaves out the ESC and servo references in M2', () => {
-    expect(fieldRows({ esc_id: 'esc-1', servo_id: 'servo-1' }, 'electronics')).toEqual([]);
-    expect(fieldRows({ esc_id: 'esc-1', servo_id: 'servo-1' }, 'servo')).toEqual([]);
-  });
-
-  it('returns nothing for a car with no values', () => {
-    expect(fieldRows({}, 'gearing')).toEqual([]);
-  });
-
-  it('shows the ESC and servo labels when the car points at a part', () => {
-    expect(
-      fieldRows({ esc_id: 'esc-1', servo_id: 'servo-1' }, 'electronics', {
-        esc_id: 'Castle Creations Mamba X',
-      })
-    ).toEqual([{ key: 'esc_id', label: 'ESC', value: 'Castle Creations Mamba X' }]);
-    expect(
-      fieldRows({ servo_id: 'servo-1' }, 'servo', { servo_id: 'Savöx SB-2290SG' })
-    ).toEqual([{ key: 'servo_id', label: 'Steering servo', value: 'Savöx SB-2290SG' }]);
-  });
-});
-
-describe('servoRatingRows', () => {
-  it('formats voltage, speed and torque in the display units', () => {
-    expect(
-      servoRatingRows([
-        { voltage: 6, speed_s60: 0.1, torque_kgcm: 20 },
+      servoSpecs([
         { voltage: 7.4, speed_s60: 0.08, torque_kgcm: 35 },
+        { voltage: 6, speed_s60: 0.1, torque_kgcm: 20 },
       ])
-    ).toEqual([
-      { key: 'servo-rating-6', label: '6.0 V', value: '0.10 s · 278 oz-in' },
-      { key: 'servo-rating-7.4', label: '7.4 V', value: '0.08 s · 486 oz-in' },
-    ]);
+    ).toEqual({ label: 'Speed and torque', value: '0.08 s · 486 oz-in' });
   });
 
   it('leaves out missing speed or torque values', () => {
-    expect(servoRatingRows([{ voltage: 6, speed_s60: null, torque_kgcm: 20 }])).toEqual([
-      { key: 'servo-rating-6', label: '6.0 V', value: '278 oz-in' },
-    ]);
-    expect(servoRatingRows([{ voltage: 6, speed_s60: 0.1, torque_kgcm: null }])).toEqual([
-      { key: 'servo-rating-6', label: '6.0 V', value: '0.10 s' },
-    ]);
-  });
-});
-
-describe('sectionHasValues', () => {
-  it('counts hidden reference fields', () => {
-    expect(sectionHasValues({ servo_id: 'servo-1' }, 'servo')).toBe(true);
-    expect(sectionHasValues({ servo_id: '   ' }, 'servo')).toBe(false);
-    expect(sectionHasValues({}, 'servo')).toBe(false);
-  });
-});
-
-describe('orderedSections', () => {
-  afterEach(() => applySettings(DEFAULT_SETTINGS));
-
-  it('follows the section order setting', () => {
-    expect(orderedSections().map((section) => section.key)).toEqual([
-      'car',
-      'electronics',
-      'servo',
-      'gearing',
-      'performance',
-    ]);
-
-    applySettings({
-      ...DEFAULT_SETTINGS,
-      sectionOrder: ['gearing', 'performance', 'car', 'electronics', 'servo'],
+    expect(servoSpecs([{ voltage: 6, speed_s60: null, torque_kgcm: 20 }])).toEqual({
+      label: 'Torque',
+      value: '278 oz-in',
     });
+    expect(servoSpecs([{ voltage: 6, speed_s60: 0.1, torque_kgcm: null }])).toEqual({
+      label: 'Speed',
+      value: '0.10 s',
+    });
+    expect(servoSpecs([{ voltage: 6, speed_s60: null, torque_kgcm: null }])).toBeNull();
+    expect(servoSpecs([])).toBeNull();
+  });
+});
 
-    expect(orderedSections().map((section) => section.key)).toEqual([
-      'gearing',
-      'performance',
-      'car',
-      'electronics',
-      'servo',
-    ]);
+describe('topSpeedStat', () => {
+  const values = {
+    motor_kv: '2050',
+    cells: '6',
+    pinion: '16',
+    spur: '46',
+    trans_ratio: '2.85',
+    tire_od_mm: '140',
+  };
+
+  it('needs every value the calculation uses', () => {
+    expect(topSpeedStat(values)).toMatchObject({ label: 'Calc. speed', unit: 'mph' });
+    expect(topSpeedStat({ ...values, pinion: undefined })).toBeNull();
+    expect(topSpeedStat({})).toBeNull();
   });
 });

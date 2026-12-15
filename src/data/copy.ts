@@ -2,8 +2,11 @@
  * "Copy from another car": the other cars that can supply a value for a field.
  */
 import type { Db } from './db';
+import { formatFieldValue } from './display';
+import { escLabel, getEsc } from './escs';
 import { getField, type FieldKey } from './fields';
-import { listCars } from './repo';
+import type { CarWithValues } from './repo';
+import { getServo, servoLabel } from './servos';
 
 export interface CopySource {
   carId: string;
@@ -18,14 +21,19 @@ export interface CopySource {
  * by car name (case-insensitive). Calculated fields and `best_speed_date` have
  * no sources of their own.
  */
-export function copySources(db: Db, carId: string, fieldKey: FieldKey): CopySource[] {
-  if (!getField(fieldKey) || fieldKey === 'best_speed_date') {
+export function copySources(
+  cars: readonly CarWithValues[],
+  carId: string,
+  fieldKey: FieldKey
+): CopySource[] {
+  // The cell count has a stepper, which is as quick as copying it.
+  if (!getField(fieldKey) || fieldKey === 'best_speed_date' || fieldKey === 'cells') {
     return [];
   }
 
   const sources: CopySource[] = [];
 
-  for (const car of listCars(db)) {
+  for (const car of cars) {
     if (car.id === carId) {
       continue;
     }
@@ -62,4 +70,23 @@ export function copySources(db: Db, carId: string, fieldKey: FieldKey): CopySour
 
     return a.carId.localeCompare(b.carId);
   });
+}
+
+/** A copied value as the list shows it: with its unit, or the part's name. */
+export function copyValueText(db: Db, fieldKey: FieldKey, value: string): string {
+  if (fieldKey === 'esc_id') {
+    const esc = getEsc(db, value);
+
+    return esc ? escLabel(esc) : value;
+  }
+
+  if (fieldKey === 'servo_id') {
+    const servo = getServo(db, value);
+
+    return servo ? servoLabel(servo) : value;
+  }
+
+  const formatted = formatFieldValue(fieldKey, value);
+
+  return formatted.unit ? `${formatted.value} ${formatted.unit}` : formatted.value;
 }

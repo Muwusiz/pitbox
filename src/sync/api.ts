@@ -1,10 +1,13 @@
 /** The sync server's one-off requests. The live connection is in client.ts. */
 import type {
   CreateRequest,
+  GarageList,
+  GarageSummary,
   InviteResponse,
   JoinRequest,
   JoinResponse,
   NewMember,
+  RecoverRequest,
 } from './protocol';
 
 export const SERVER_URL =
@@ -109,6 +112,30 @@ export function joinWithInvite(invite: string, member: NewMember): Promise<JoinR
   const body: JoinRequest = { member, invite };
 
   return request('POST', `${garageUrl(invite.split('.')[0])}/join`, {
+    body,
+    timeout: LONG_TIMEOUT_MS,
+  });
+}
+
+/** Every garage on the server, for an owner looking for theirs. */
+export async function listGarages(setupCode: string): Promise<GarageSummary[]> {
+  const { garages } = await request<GarageList>('GET', `${SERVER_URL}/garages`, {
+    headers: { 'X-Setup-Code': setupCode },
+  });
+
+  return garages;
+}
+
+/** Take the owner's place. The owner's old key stops working. */
+export function replaceOwner(
+  garageId: string,
+  setupCode: string,
+  member: NewMember
+): Promise<JoinResponse> {
+  const body: RecoverRequest = { member };
+
+  return request('POST', `${garageUrl(garageId)}/owner`, {
+    headers: { 'X-Setup-Code': setupCode },
     body,
     timeout: LONG_TIMEOUT_MS,
   });

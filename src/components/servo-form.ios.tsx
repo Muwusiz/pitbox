@@ -13,7 +13,6 @@ import {
 } from '@expo/ui/swift-ui';
 import {
   accessibilityLabel,
-  autocorrectionDisabled,
   buttonStyle,
   contentShape,
   font,
@@ -26,6 +25,7 @@ import { Stack } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
+import { PartNameFields } from '@/components/part-name-fields';
 import { DISPLAY_UNITS } from '@/data/display';
 import {
   addServo,
@@ -36,7 +36,8 @@ import {
   type ServoInput,
   type ServoRating,
 } from '@/data/servos';
-import { useCars, useMutate, useServo } from '@/data/store';
+import { accentHex } from '@/data/settings';
+import { useCars, useMutate, useServo, useServos } from '@/data/store';
 import { torqueFromKgCm, torqueToKgCm } from '@/data/units';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
@@ -47,6 +48,7 @@ const fieldLabelStyle = [
   foregroundStyle(secondary),
   frame({ width: 64, alignment: 'leading' }),
 ];
+const ratingLineStyle = [frame({ minHeight: 44 })];
 const errorStyle = [font({ textStyle: 'footnote' }), foregroundStyle(RED)];
 
 interface RatingDraft {
@@ -296,9 +298,9 @@ function RatingRow({
     <SwipeActions>
       <VStack
         alignment="leading"
-        spacing={8}
+        spacing={0}
         modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
-        <HStack spacing={8} alignment="center">
+        <HStack spacing={8} alignment="center" modifiers={ratingLineStyle}>
           <Text modifiers={fieldLabelStyle}>Voltage</Text>
           <TextField
             text={voltageState}
@@ -312,7 +314,7 @@ function RatingRow({
           />
           <Text modifiers={unitStyle}>V</Text>
         </HStack>
-        <HStack spacing={8} alignment="center">
+        <HStack spacing={8} alignment="center" modifiers={ratingLineStyle}>
           <Text modifiers={fieldLabelStyle}>Speed</Text>
           <TextField
             text={speedState}
@@ -326,11 +328,11 @@ function RatingRow({
           />
           <Text modifiers={unitStyle}>s/60°</Text>
         </HStack>
-        <HStack spacing={8} alignment="center">
+        <HStack spacing={8} alignment="center" modifiers={ratingLineStyle}>
           <Text modifiers={fieldLabelStyle}>Torque</Text>
           <TextField
             text={torqueState}
-            placeholder="Torque"
+            placeholder={unit === 'oz-in' ? '400' : '30'}
             onTextChange={(text) => onChange({ torque: text })}
             modifiers={[
               accessibilityLabel('Torque'),
@@ -357,6 +359,7 @@ export function ServoForm({
   onDone: (servoId: string | null) => void;
 }) {
   const existing = useServo(servoId);
+  const servos = useServos();
   const cars = useCars();
   const mutate = useMutate();
   const [initial] = useState(() => buildInitialState(existing));
@@ -364,9 +367,6 @@ export function ServoForm({
   const [model, setModel] = useState(initial.model);
   const [ratings, setRatings] = useState<RatingDraft[]>(initial.ratings);
   const nextKey = useRef(0);
-
-  const brandState = useNativeState(initial.brand);
-  const modelState = useNativeState(initial.model);
 
   const usedBy = servoId
     ? cars
@@ -453,18 +453,14 @@ export function ServoForm({
       <Host style={styles.host} useViewportSizeMeasurement>
         <Form>
           <Section>
-            <TextField
-              text={brandState}
+            <PartNameFields
+              kind="servo"
+              brand={brand}
+              model={model}
+              onBrandChange={setBrand}
+              onModelChange={setModel}
+              library={servos.map((item) => item.brand)}
               autoFocus={!servoId}
-              placeholder="Brand"
-              onTextChange={setBrand}
-              modifiers={[autocorrectionDisabled(), accessibilityLabel('Brand')]}
-            />
-            <TextField
-              text={modelState}
-              placeholder="Model"
-              onTextChange={setModel}
-              modifiers={[autocorrectionDisabled(), accessibilityLabel('Model')]}
             />
           </Section>
           {servoId && usedBy.length > 0 ? (
@@ -478,10 +474,12 @@ export function ServoForm({
           ) : null}
           <Section
             title="Ratings"
+            // Always here, empty or not: adding or removing a footer makes
+            // SwiftUI rebuild the section, which closes the keyboard.
             footer={
-              evaluation.ok || !changed ? undefined : (
-                <Text modifiers={errorStyle}>{evaluation.error}</Text>
-              )
+              <Text modifiers={errorStyle}>
+                {evaluation.ok || !changed ? '' : evaluation.error}
+              </Text>
             }>
             {ratings.map((rating) => (
               <RatingRow
@@ -495,8 +493,8 @@ export function ServoForm({
             <Button onPress={addRating} modifiers={[buttonStyle('plain')]}>
               <Text
                 modifiers={[
-                  foregroundStyle(secondary),
-                  frame({ maxWidth: Infinity, minHeight: 44, alignment: 'leading' }),
+                  foregroundStyle(accentHex()),
+                  frame({ maxWidth: Infinity, alignment: 'leading' }),
                   contentShape(shapes.rectangle()),
                 ]}>
                 Add voltage

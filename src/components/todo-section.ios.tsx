@@ -20,6 +20,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { deleteTodo, setTodoDone, type CarWithValues, type Todo } from '@/data/repo';
+import { accentHex } from '@/data/settings';
 import { useMutate, useTodos } from '@/data/store';
 import { doneGroupLabel, groupTodos } from '@/data/todos';
 
@@ -127,8 +128,8 @@ export function TodoSection({ car }: { car: CarWithValues }) {
       <Button onPress={add} modifiers={[buttonStyle('plain')]}>
         <Text
           modifiers={[
-            foregroundStyle(secondary),
-            frame({ maxWidth: Infinity, minHeight: 44, alignment: 'leading' }),
+            foregroundStyle(accentHex()),
+            frame({ maxWidth: Infinity, alignment: 'leading' }),
             contentShape(shapes.rectangle()),
           ]}>
           Add to-do

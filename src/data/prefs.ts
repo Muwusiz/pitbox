@@ -9,7 +9,9 @@ import { getRepoDeps } from './repo';
 /** Every preference key. Add new ones here so the names stay in one place. */
 export type PrefKey =
   | 'last_export_at'
+  /** Versions up to 0.2.0; `car_layout` replaced it. */
   | 'section_order'
+  | 'car_layout'
   | 'garage_stats'
   | 'unit_speed'
   | 'unit_weight'

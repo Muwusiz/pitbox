@@ -16,7 +16,7 @@ export function filterCars(
   }
 
   return cars.filter((car) => {
-    const fields = [car.name, car.values.motor, car.values.motor_size];
+    const fields = [car.name, car.values.motor];
 
     if (fields.some((value) => (value ?? '').trim().toLowerCase().includes(text))) {
       return true;

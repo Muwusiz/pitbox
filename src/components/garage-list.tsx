@@ -64,28 +64,28 @@ export function GarageList({ cars }: GarageListProps) {
                   <Text style={styles.name} numberOfLines={2}>
                     {car.name}
                   </Text>
+                  {stats.length === 0 ? null : (
+                    <View style={styles.stats}>
+                      {stats.map((stat) => (
+                        <View key={stat.key} style={styles.stat}>
+                          <Text style={styles.value} numberOfLines={1}>
+                            {stat.value}
+                            {stat.unit ? <Text style={styles.small}> {stat.unit}</Text> : null}
+                          </Text>
+                          <Text style={styles.small} numberOfLines={1}>
+                            {stat.label}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                   {openTodos === 0 ? null : (
                     <Text style={styles.small}>
-                      <Text style={styles.name}>{openTodos}</Text> pending maintenance
+                      {openTodos} pending maintenance
                     </Text>
                   )}
                 </View>
               </View>
-              {stats.length === 0 ? null : (
-                <View style={styles.stats}>
-                  {stats.map((stat) => (
-                    <View key={stat.key} style={styles.stat}>
-                      <Text style={styles.value} numberOfLines={1}>
-                        {stat.value}
-                        {stat.unit ? <Text style={styles.small}> {stat.unit}</Text> : null}
-                      </Text>
-                      <Text style={styles.small} numberOfLines={1}>
-                        {stat.label}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              )}
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -133,20 +133,20 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   placeholder: {
-    width: 152,
-    height: 104,
+    width: 144,
+    height: 128,
     borderRadius: 16,
     backgroundColor: 'rgba(118, 118, 128, 0.36)',
   },
   cover: {
-    width: 152,
-    height: 104,
+    width: 144,
+    height: 128,
     borderRadius: 16,
     backgroundColor: 'rgba(118, 118, 128, 0.36)',
   },
   text: {
     flex: 1,
-    gap: 4,
+    gap: 8,
   },
   name: {
     fontSize: 20,
@@ -155,10 +155,11 @@ const styles = StyleSheet.create({
   },
   stats: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    rowGap: 8,
   },
   stat: {
-    flex: 1,
+    width: '50%',
   },
   value: {
     fontSize: 17,
