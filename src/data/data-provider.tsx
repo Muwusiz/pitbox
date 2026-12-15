@@ -8,10 +8,17 @@ import { useState, type ReactNode } from 'react';
 import { prepareDb } from './app-db';
 import type { Db } from './db';
 import { openAppDb } from './db.expo';
+import { seedBuiltinEscs } from './escs';
 import { StoreProvider } from './store';
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const [db] = useState<Db>(() => prepareDb(openAppDb));
+  const [db] = useState<Db>(() => {
+    const opened = prepareDb(openAppDb);
+
+    seedBuiltinEscs(opened);
+
+    return opened;
+  });
 
   return <StoreProvider db={db}>{children}</StoreProvider>;
 }

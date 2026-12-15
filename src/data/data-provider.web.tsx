@@ -19,6 +19,7 @@ import { systemColors } from '@/lib/system-colors';
 import { prepareDb } from './app-db';
 import type { Db } from './db';
 import { openAppDb } from './db.expo';
+import { seedBuiltinEscs } from './escs';
 import { StoreProvider } from './store';
 
 // Must match the file `db.expo.ts` opens; the preload has to warm up the same
@@ -39,6 +40,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         await warmUp.closeAsync();
 
         const opened = prepareDb(openAppDb);
+
+        seedBuiltinEscs(opened);
 
         if (!cancelled) {
           setDb(opened);
