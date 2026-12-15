@@ -19,7 +19,7 @@ import {
 } from 'react';
 
 import type { Db } from './db';
-import { getEsc, listEscs, type Esc } from './escs';
+import { getEsc, listEscs, recentEscIds, type Esc } from './escs';
 import { coverPhotos, listPhotos, type Photo } from './photos';
 import { getServo, listServos, type Servo } from './servos';
 import { listCars, listTodos, type CarWithValues, type Todo } from './repo';
@@ -137,6 +137,15 @@ export function useEscs(): Esc[] {
   const { db } = useStore();
 
   return listEscs(db);
+}
+
+/** The ESCs most recently picked for a car, newest first. */
+export function useRecentEscs(limit: number): Esc[] {
+  const { db } = useStore();
+
+  return recentEscIds(db, limit)
+    .map((id) => getEsc(db, id))
+    .filter((esc): esc is Esc => esc !== undefined);
 }
 
 /** One ESC by id (deleted ones included), or undefined. */

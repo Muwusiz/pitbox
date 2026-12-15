@@ -24,7 +24,7 @@ import { StyleSheet } from 'react-native';
 
 import { escLabel, type Esc } from '@/data/escs';
 import { setValue, type CarWithValues } from '@/data/repo';
-import { useEscs, useMutate } from '@/data/store';
+import { useEscs, useMutate, useRecentEscs } from '@/data/store';
 
 const primary = { type: 'hierarchical', style: 'primary' } as const;
 // iOS system blue in dark mode, the app's tint until the accent setting (M7).
@@ -79,6 +79,8 @@ export function EscPicker({ car }: { car: CarWithValues }) {
   const router = useRouter();
   const mutate = useMutate();
   const escs = useEscs();
+  // Picked most recently on any car, so the usual ESCs are one tap away.
+  const recent = useRecentEscs(5);
   const searchState = useNativeState('');
   const [query, setQuery] = useState('');
   const currentId = (car.values.esc_id ?? '').trim();
@@ -97,6 +99,24 @@ export function EscPicker({ car }: { car: CarWithValues }) {
     mutate((db) => setValue(db, car.id, 'esc_id', null));
     router.back();
   };
+
+  const renderRow = (esc: Esc, label: string) => (
+    <Button key={esc.id} onPress={() => choose(esc)} modifiers={[buttonStyle('plain')]}>
+      <HStack
+        spacing={8}
+        alignment="center"
+        modifiers={[
+          frame({ maxWidth: Infinity, alignment: 'leading' }),
+          contentShape(shapes.rectangle()),
+        ]}>
+        <Text modifiers={[foregroundStyle(primary)]}>{label}</Text>
+        <Spacer />
+        {esc.id === currentId ? (
+          <Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} />
+        ) : null}
+      </HStack>
+    </Button>
+  );
 
   return (
     <>
@@ -145,34 +165,12 @@ export function EscPicker({ car }: { car: CarWithValues }) {
                 </Button>
               ) : null}
             </Section>
+            {query.trim() === '' && recent.length > 0 ? (
+              <Section title="Recent">{recent.map((esc) => renderRow(esc, escLabel(esc)))}</Section>
+            ) : null}
             {groups.map((group) => (
               <Section key={group.brand} title={group.brand}>
-                {group.escs.map((esc) => {
-                  const current = esc.id === currentId;
-
-                  return (
-                    <Button
-                      key={esc.id}
-                      onPress={() => choose(esc)}
-                      modifiers={[buttonStyle('plain')]}>
-                      <HStack
-                        spacing={8}
-                        alignment="center"
-                        modifiers={[
-                          frame({ maxWidth: Infinity, alignment: 'leading' }),
-                          contentShape(shapes.rectangle()),
-                        ]}>
-                        <Text modifiers={[foregroundStyle(primary)]}>
-                          {esc.model ?? escLabel(esc)}
-                        </Text>
-                        <Spacer />
-                        {current ? (
-                          <Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} />
-                        ) : null}
-                      </HStack>
-                    </Button>
-                  );
-                })}
+                {group.escs.map((esc) => renderRow(esc, esc.model ?? escLabel(esc)))}
               </Section>
             ))}
           </List>

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 
 import { escLabel, type Esc } from '@/data/escs';
 import { setValue, type CarWithValues } from '@/data/repo';
-import { useEscs, useMutate } from '@/data/store';
+import { useEscs, useMutate, useRecentEscs } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
 
 const PRIORITY_BRANDS = ['castle creations', 'hobbywing'];
@@ -55,6 +55,8 @@ export function EscPicker({ car }: { car: CarWithValues }) {
   const router = useRouter();
   const mutate = useMutate();
   const escs = useEscs();
+  // Picked most recently on any car, so the usual ESCs are one tap away.
+  const recent = useRecentEscs(5);
   const [query, setQuery] = useState('');
   const currentId = (car.values.esc_id ?? '').trim();
   const groups = groupEscs(escs, query);
@@ -103,6 +105,24 @@ export function EscPicker({ car }: { car: CarWithValues }) {
           style={({ pressed }) => [styles.removeRow, pressed && styles.pressed]}>
           <Text style={styles.destructive}>Remove from car</Text>
         </Pressable>
+      ) : null}
+      {query.trim() === '' && recent.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Recent</Text>
+          <View style={styles.group}>
+            {recent.map((esc) => (
+              <Pressable
+                key={esc.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: esc.id === currentId }}
+                onPress={() => choose(esc)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <Text style={styles.label}>{escLabel(esc)}</Text>
+                {esc.id === currentId ? <Text style={styles.action}>✓</Text> : null}
+              </Pressable>
+            ))}
+          </View>
+        </View>
       ) : null}
       {groups.map((group) => (
         <View key={group.brand} style={styles.section}>

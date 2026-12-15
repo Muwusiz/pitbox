@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import type { Db } from './db';
-import { BUILTIN_ESCS } from './esc-catalog';
+import { BUILTIN_ESCS, FEATURED_ESCS } from './esc-catalog';
 import {
   addEsc,
   carsUsingEsc,
@@ -10,6 +10,7 @@ import {
   evaluateEscInput,
   getEsc,
   listEscs,
+  recentEscIds,
   seedBuiltinEscs,
   updateEsc,
 } from './escs';
@@ -291,5 +292,45 @@ describe('escs', () => {
       'ESC missing no longer exists.'
     );
     expect(() => deleteEsc(db, 'missing')).toThrow('ESC missing no longer exists.');
+  });
+
+  it('lists the featured ESCs first in their set order, then the rest alphabetically', () => {
+    const db = setup();
+
+    seedBuiltinEscs(db);
+    addEsc(db, { brand: 'Aardvark', model: 'One' });
+
+    const listed = listEscs(db).map((esc) => ({ brand: esc.brand, model: esc.model }));
+
+    expect(listed.slice(0, FEATURED_ESCS.length)).toEqual(FEATURED_ESCS.map((item) => ({ ...item })));
+    expect(listed[FEATURED_ESCS.length]).toEqual({ brand: 'Aardvark', model: 'One' });
+    expect(listed[FEATURED_ESCS.length + 1]).toEqual({ brand: 'Castle Creations', model: 'Copperhead 10' });
+    const ezrun = listed.filter((esc) => esc.model?.startsWith('EzRun MAX') && esc.model.includes('G2'));
+
+    // Numbers sort in order, not as text.
+    expect(ezrun.slice(1).map((esc) => esc.model)).toEqual(['EzRun MAX6 G2', 'EzRun MAX8 G2', 'EzRun MAX10 G2']);
+  });
+
+  it('lists recently picked ESCs across all cars, newest first, skipping deleted ones', () => {
+    const db = setup();
+    const a = addEsc(db, { brand: 'A', model: '1' });
+    const b = addEsc(db, { brand: 'B', model: '2' });
+    const c = addEsc(db, { brand: 'C', model: '3' });
+    const one = createCar(db, 'One');
+    const two = createCar(db, 'Two');
+
+    expect(recentEscIds(db, 5)).toEqual([]);
+
+    setValue(db, one.id, 'esc_id', a.id);
+    setValue(db, two.id, 'esc_id', b.id);
+    setValue(db, one.id, 'esc_id', c.id);
+    setValue(db, two.id, 'esc_id', a.id);
+
+    expect(recentEscIds(db, 5)).toEqual([a.id, c.id, b.id]);
+    expect(recentEscIds(db, 2)).toEqual([a.id, c.id]);
+
+    deleteEsc(db, c.id);
+
+    expect(recentEscIds(db, 5)).toEqual([a.id, b.id]);
   });
 });

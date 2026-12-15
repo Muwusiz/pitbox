@@ -57,11 +57,7 @@ function groupEscs(escs: Esc[]): EscSection[] {
 
   const sections = Array.from(groups.values());
 
-  for (const section of sections) {
-    section.items.sort((a, b) =>
-      rowLabel(a).localeCompare(rowLabel(b), undefined, { sensitivity: 'base' })
-    );
-  }
+  // Items keep listEscs order: featured ESCs first, then alphabetical.
 
   sections.sort((a, b) => {
     const priority = brandPriority(a.title) - brandPriority(b.title);
