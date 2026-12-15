@@ -1,6 +1,6 @@
 # Shared garage plan
 
-Status: draft, not agreed yet. No code until it is.
+Status: built (15 December 2026), not released yet. What's tested and what's left is in section 9.
 
 Several people keep one garage together. A change on one phone shows up on the others within about a second while the app is open. Every phone keeps a full copy and works offline.
 
@@ -33,13 +33,13 @@ Several people keep one garage together. A change on one phone shows up on the o
 ```
 iPhone  <── live connection ──>  Cloudflare Worker ──> one Durable Object per garage
 (full copy, SQLite)                     │                (members, change log, SQLite)
-                                        ├──> R2 (photo files)
+                                        ├──> R2 (photo files, optional)
                                         └──> nightly ──> private GitHub repo
 ```
 
 - **Worker:** the public address. Checks the phone's key and passes the request to the right garage.
 - **Durable Object:** one small program and database per garage. It puts changes in a single order and sends them to every connected phone.
-- **R2:** photo files, named by photo ID. A photo never changes after it's added.
+- **Photo files** are named by photo ID. A photo never changes after it's added. They're kept in the garage's Durable Object, which has room for about 850 MB, or in R2 if it's set up.
 - The server code lives in `server/` in this repo. It contains no keys or account IDs.
 
 ## 3. Syncing
@@ -101,13 +101,13 @@ Accounts and keys are yours to create.
 **Cloudflare, needed before S0 (about 10 minutes):**
 1. Create a free account at https://dash.cloudflare.com/sign-up and confirm the email. You don't need a domain or a paid plan.
 2. In the dashboard, open Workers & Pages and pick your workers.dev subdomain if it asks. It becomes part of the server's address, which can be seen in the app's public code, so don't use your full name.
-3. Open Storage & databases > R2 > Overview and complete the checkout to turn R2 on. It's free up to 10 GB; use beyond that is billed. It may ask for a card. This is only needed for photos (S4), so it can wait.
+3. Open Storage & databases > R2 > Overview and complete the checkout to turn R2 on. It's free up to 10 GB; use beyond that is billed. It may ask for a card. It's optional: without it, photos still sync, with less room.
 4. On this PC, in PowerShell, run `npx wrangler login` and approve it in the browser.
 5. Run `npx wrangler whoami`. It should show your account.
 
-**Later, with exact steps when needed:**
-- S3: choose a setup code and enter it as a Cloudflare secret.
-- S5: create a private GitHub repo for backups and a key that can only write to it, and enter the key as a Cloudflare secret.
+**Later, with exact steps in [server/README.md](../server/README.md):**
+- Backups: create a private GitHub repo and a key that can only write to it, and enter both as Cloudflare secrets.
+- R2, if you want room for more photos.
 
 Never paste keys or codes into chat or commit them.
 
@@ -137,3 +137,23 @@ Decided: one garage at a time, either your own or a shared one.
 
 1. **Can everyone invite people, or only the owner?** This plan says only the owner.
 2. **Should friends be able to create garages on your server?** This plan says no. They can join yours.
+
+## 9. Status (15 December 2026)
+
+**Works, tested on the iPhone against the live server with a separate test database:**
+- Joining from an invite link, with and without adding your own cars.
+- Edits in both directions, with the name in History.
+- Photos in both directions.
+- Catching up after the app was in the background.
+- Leaving, and the message when the owner stops sharing.
+
+**Works, tested in two browsers against a server on the PC:** starting a garage, a wrong setup code, inviting, joining with a pasted code, removing someone, offline edits on both sides, stopping.
+
+**Works, tested on the PC:** a backup to a stand-in for GitHub, and a garage restored from that backup alone.
+
+**Not tested yet:**
+- Scanning the QR code with the Camera app. The code itself reads correctly.
+- Starting a garage from an iPhone.
+- The key in the Keychain. The installed dev build is from before `expo-secure-store` was added, so it keeps the key in a file. Release builds only use the Keychain.
+- R2, and backups to a real GitHub repo.
+- Two iPhones, and a week of real use (S3).

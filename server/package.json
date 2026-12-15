@@ -7,10 +7,12 @@
     "typecheck": "wrangler types --include-env=false && tsc -p tsconfig.json",
     "test": "node test/server.mjs",
     "test:local": "sh test/run-local.sh",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "restore": "node restore/run.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "esbuild": "0.28.2",
     "typescript": "~6.0.3",
     "wrangler": "4.173.1"
   }
