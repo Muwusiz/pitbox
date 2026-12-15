@@ -14,6 +14,9 @@ import { systemColors } from '@/lib/system-colors';
 export const stackScreenOptions = {
   headerLargeTitle: true,
   headerShadowVisible: false,
+  // The header picks light or dark from React Navigation's theme, which
+  // defaults to light, so menus, back buttons and sheet titles drew light.
+  headerUserInterfaceStyle: 'dark' as const,
   headerTintColor: systemColors.label,
   headerTitleStyle: { color: systemColors.label },
   headerLargeTitleStyle: { color: systemColors.label },
