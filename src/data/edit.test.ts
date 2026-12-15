@@ -24,6 +24,8 @@ import {
   parseFieldInput,
   parsePitch,
   pitchSelection,
+  stepFieldInfo,
+  stepFieldValue,
   storedCells,
   todayDateString,
   unitForField,
@@ -193,6 +195,48 @@ describe('validation', () => {
     expect(storedCells('12')).toBe(12);
     expect(storedCells('0')).toBeNull();
     expect(formatCellCount(6)).toEqual({ label: '6S', voltage: '22.2 V' });
+  });
+});
+
+describe('inline row steppers', () => {
+  it('describes the current value and bounds for steppable fields', () => {
+    expect(stepFieldInfo('cells', '6')).toEqual({ value: 6, min: 1, max: 12 });
+    expect(stepFieldInfo('pinion', '17')).toEqual({ value: 17, min: 1, max: 200 });
+    expect(stepFieldInfo('spur', '40')).toEqual({ value: 40, min: 1, max: 200 });
+  });
+
+  it('has no stepper info for empty, invalid or other fields', () => {
+    expect(stepFieldInfo('cells', null)).toBeNull();
+    expect(stepFieldInfo('cells', '   ')).toBeNull();
+    expect(stepFieldInfo('cells', '0')).toBeNull();
+    expect(stepFieldInfo('pinion', '')).toBeNull();
+    expect(stepFieldInfo('spur', '40.5')).toBeNull();
+    expect(stepFieldInfo('battery_mah', '6500')).toBeNull();
+    expect(stepFieldInfo('motor', '1515')).toBeNull();
+  });
+
+  it('steps cells by one within 1 to 12', () => {
+    expect(stepFieldValue('cells', '6', 1)).toBe('7');
+    expect(stepFieldValue('cells', '6', -1)).toBe('5');
+    expect(stepFieldValue('cells', '1', -1)).toBeNull();
+    expect(stepFieldValue('cells', '12', 1)).toBeNull();
+    expect(stepFieldValue('cells', '6', 0)).toBe('6');
+  });
+
+  it('steps pinion and spur by one within 1 to 200', () => {
+    expect(stepFieldValue('pinion', '17', 1)).toBe('18');
+    expect(stepFieldValue('pinion', '17', -1)).toBe('16');
+    expect(stepFieldValue('pinion', '1', -1)).toBeNull();
+    expect(stepFieldValue('spur', '40', 1)).toBe('41');
+    expect(stepFieldValue('spur', '200', 1)).toBeNull();
+    expect(stepFieldValue('spur', '200', -1)).toBe('199');
+  });
+
+  it('rejects invalid stored values, non-steppable fields and fractional steps', () => {
+    expect(stepFieldValue('cells', '', 1)).toBeNull();
+    expect(stepFieldValue('pinion', 'abc', 1)).toBeNull();
+    expect(stepFieldValue('pinion', '17', 0.5)).toBeNull();
+    expect(stepFieldValue('battery_mah', '6500', 1)).toBeNull();
   });
 });
 

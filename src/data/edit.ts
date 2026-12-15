@@ -45,6 +45,10 @@ export const CELLS_MIN = 1;
 export const CELLS_MAX = 12;
 export const DEFAULT_CELLS = 3;
 
+/** Pinion and spur are positive integers with no editor maximum; row steppers cap at 200. */
+export const TEETH_MIN = 1;
+export const TEETH_MAX = 200;
+
 /** The date part of the best measured speed is edited with the speed itself. */
 export const BEST_SPEED_DATE_KEY = 'best_speed_date';
 
@@ -484,6 +488,69 @@ export function evaluateCells(
     changed: baseline === null || value !== String(baseline),
     value,
   };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Inline row steppers                                                        */
+/* -------------------------------------------------------------------------- */
+
+export interface StepFieldInfo {
+  value: number;
+  min: number;
+  max: number;
+}
+
+/** Current number and bounds for a field that has − / + controls on its row. */
+export function stepFieldInfo(
+  fieldKey: string,
+  stored: string | null | undefined
+): StepFieldInfo | null {
+  if (fieldKey === 'cells') {
+    const value = storedCells(stored);
+
+    return value === null
+      ? null
+      : { value, min: CELLS_MIN, max: CELLS_MAX };
+  }
+
+  if (fieldKey === 'pinion' || fieldKey === 'spur') {
+    const value = parsePositiveInteger((stored ?? '').trim());
+
+    return value === null
+      ? null
+      : { value, min: TEETH_MIN, max: TEETH_MAX };
+  }
+
+  return null;
+}
+
+/**
+ * Step a field's stored value by `delta`, validating it the same way the editor
+ * does. Returns the new stored string, or null when the field has no step
+ * controls, the stored value is missing/invalid, or the result is out of range.
+ */
+export function stepFieldValue(
+  fieldKey: string,
+  stored: string | null | undefined,
+  delta: number
+): string | null {
+  if (!Number.isSafeInteger(delta)) {
+    return null;
+  }
+
+  const info = stepFieldInfo(fieldKey, stored);
+
+  if (info === null) {
+    return null;
+  }
+
+  const next = info.value + delta;
+
+  if (next < info.min || next > info.max) {
+    return null;
+  }
+
+  return parseFieldInput(fieldKey, String(next));
 }
 
 /* -------------------------------------------------------------------------- */

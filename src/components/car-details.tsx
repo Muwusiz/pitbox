@@ -9,16 +9,26 @@ import {
   fieldRows,
   sectionHasValues,
 } from '@/data/display';
-import { editableFieldsInSection, editorFieldKey, emptyEditableFields } from '@/data/edit';
-import { deleteCar, type CarWithValues } from '@/data/repo';
-import { useMutate } from '@/data/store';
+import {
+  editableFieldsInSection,
+  editorFieldKey,
+  emptyEditableFields,
+  stepFieldInfo,
+  stepFieldValue,
+} from '@/data/edit';
+import { deleteCar, getCar, setValue, type CarWithValues } from '@/data/repo';
+import { useMutate, usePhotos } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
+import { addPhotosFromLibrary } from '@/lib/photo-picker';
 import { systemColors } from '@/lib/system-colors';
+
+import { PhotoGallery } from './photo-gallery';
 
 /** One car in the web preview. iOS gets the native SwiftUI form instead. */
 export function CarDetails({ car }: { car: CarWithValues }) {
   const router = useRouter();
   const mutate = useMutate();
+  const photos = usePhotos(car.id);
   const [pickerSection, setPickerSection] = useState<string | null>(null);
 
   const requestDelete = () => {
@@ -33,12 +43,35 @@ export function CarDetails({ car }: { car: CarWithValues }) {
     router.push(`/car/${car.id}/edit/${editorFieldKey(fieldKey)}`);
   };
 
+  const stepField = (fieldKey: string, delta: number) => {
+    // Read the stored value inside the mutation so quick taps each count.
+    mutate((db) => {
+      const stored = getCar(db, car.id)?.values[fieldKey];
+      const next = stepFieldValue(fieldKey, stored, delta);
+
+      if (next !== null) {
+        setValue(db, car.id, fieldKey, next);
+      }
+    });
+  };
+
   const rename = () => {
     router.push(`/car/${car.id}/rename`);
   };
 
+  const openPhoto = (photoId: string) => {
+    router.push(`/car/${car.id}/photo/${photoId}`);
+  };
+
+  const addPhoto = () => {
+    void addPhotosFromLibrary(mutate, car.id);
+  };
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      {photos.length > 0 ? (
+        <PhotoGallery photos={photos} onPressPhoto={openPhoto} />
+      ) : null}
       {FIELD_SECTIONS.map((section) => {
         if (section.key === 'servo' && !sectionHasValues(car.values, section.key)) {
           return null;
@@ -55,22 +88,79 @@ export function CarDetails({ car }: { car: CarWithValues }) {
           <View key={section.key} style={styles.section}>
             <Text style={styles.sectionTitle}>{section.title}</Text>
             <View style={styles.group}>
-              {rows.map((row) => (
-                <Pressable
-                  key={row.key}
-                  accessibilityRole="button"
-                  onPress={() => openField(row.key)}
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <Text style={styles.label}>{row.label}</Text>
-                  <View style={styles.values}>
-                    <View style={styles.valueLine}>
-                      <Text style={styles.value}>{row.value}</Text>
-                      {row.unit ? <Text style={styles.secondary}>{row.unit}</Text> : null}
+              {rows.map((row) => {
+                const stepInfo = stepFieldInfo(row.key, car.values[row.key]);
+
+                if (stepInfo !== null) {
+                  const atMin = stepInfo.value <= stepInfo.min;
+                  const atMax = stepInfo.value >= stepInfo.max;
+
+                  return (
+                    <View key={row.key} style={styles.row}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => openField(row.key)}
+                        style={({ pressed }) => [styles.rowLabelButton, pressed && styles.pressed]}>
+                        <Text style={styles.label}>{row.label}</Text>
+                      </Pressable>
+                      <View style={styles.inlineValues}>
+                        <View style={styles.values}>
+                          <View style={styles.valueLine}>
+                            <Text style={styles.value}>{row.value}</Text>
+                            {row.unit ? <Text style={styles.secondary}>{row.unit}</Text> : null}
+                          </View>
+                          {row.detail ? (
+                            <Text style={styles.secondary}>{row.detail}</Text>
+                          ) : null}
+                        </View>
+                        <View style={styles.stepperButtons}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Decrease ${row.label}`}
+                            disabled={atMin}
+                            onPress={() => stepField(row.key, -1)}
+                            style={({ pressed }) => [
+                              styles.stepButton,
+                              atMin && styles.stepButtonDisabled,
+                              pressed && styles.pressed,
+                            ]}>
+                            <Text style={styles.stepButtonLabel}>−</Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Increase ${row.label}`}
+                            disabled={atMax}
+                            onPress={() => stepField(row.key, 1)}
+                            style={({ pressed }) => [
+                              styles.stepButton,
+                              atMax && styles.stepButtonDisabled,
+                              pressed && styles.pressed,
+                            ]}>
+                            <Text style={styles.stepButtonLabel}>+</Text>
+                          </Pressable>
+                        </View>
+                      </View>
                     </View>
-                    {row.detail ? <Text style={styles.secondary}>{row.detail}</Text> : null}
-                  </View>
-                </Pressable>
-              ))}
+                  );
+                }
+
+                return (
+                  <Pressable
+                    key={row.key}
+                    accessibilityRole="button"
+                    onPress={() => openField(row.key)}
+                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                    <Text style={styles.label}>{row.label}</Text>
+                    <View style={styles.values}>
+                      <View style={styles.valueLine}>
+                        <Text style={styles.value}>{row.value}</Text>
+                        {row.unit ? <Text style={styles.secondary}>{row.unit}</Text> : null}
+                      </View>
+                      {row.detail ? <Text style={styles.secondary}>{row.detail}</Text> : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
               {calculated.map((row) => (
                 <View key={row.key} style={styles.row}>
                   <Text style={styles.label}>{row.label}</Text>
@@ -108,6 +198,12 @@ export function CarDetails({ car }: { car: CarWithValues }) {
         );
       })}
       <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={addPhoto}
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+          <Text style={styles.actionLabel}>Add photo</Text>
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           onPress={rename}
@@ -166,6 +262,35 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.6,
+  },
+  rowLabelButton: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  inlineValues: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stepperButtons: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  stepButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: 'rgba(118, 118, 128, 0.24)',
+  },
+  stepButtonDisabled: {
+    opacity: 0.35,
+  },
+  stepButtonLabel: {
+    fontSize: 20,
+    color: systemColors.label,
   },
   values: {
     alignItems: 'flex-end',
