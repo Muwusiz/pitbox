@@ -54,6 +54,26 @@ export default function GarageLayout() {
         }}
       />
       <Stack.Screen
+        name="car/[id]/todo/new"
+        options={{
+          title: 'New to-do',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="car/[id]/todo/[todoId]"
+        options={{
+          title: 'Edit to-do',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
         name="car/[id]/photo/[photoId]"
         options={{
           presentation: 'fullScreenModal',

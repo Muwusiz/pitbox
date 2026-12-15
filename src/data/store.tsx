@@ -20,7 +20,7 @@ import {
 
 import type { Db } from './db';
 import { coverPhotos, listPhotos, type Photo } from './photos';
-import { listCars, type CarWithValues } from './repo';
+import { listCars, listTodos, type CarWithValues, type Todo } from './repo';
 
 export type Mutate = <T>(fn: (db: Db) => T) => T;
 
@@ -107,4 +107,11 @@ export function useCoverPhotos(): Map<string, string> {
   const { db } = useStore();
 
   return coverPhotos(db);
+}
+
+/** One car's maintenance to-dos, open first then done, re-read after every mutation. */
+export function useTodos(carId: string): Todo[] {
+  const { db } = useStore();
+
+  return listTodos(db, carId);
 }

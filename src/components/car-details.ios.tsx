@@ -27,6 +27,8 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
+
+import { TodoSection } from '@/components/todo-section';
 import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 
 import {
@@ -269,6 +271,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
               </Section>
             );
           })}
+          <TodoSection car={car} />
         </Form>
       </Host>
     </>

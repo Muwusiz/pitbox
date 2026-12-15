@@ -23,6 +23,7 @@ import { addPhotosFromLibrary } from '@/lib/photo-picker';
 import { systemColors } from '@/lib/system-colors';
 
 import { PhotoGallery } from './photo-gallery';
+import { TodoSection } from './todo-section';
 
 /** One car in the web preview. iOS gets the native SwiftUI form instead. */
 export function CarDetails({ car }: { car: CarWithValues }) {
@@ -197,6 +198,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
           </View>
         );
       })}
+      <TodoSection car={car} />
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
