@@ -6,7 +6,7 @@
  * (weight in grams, speed in km/h, length in mm), while number inputs use the
  * display units from `DISPLAY_UNITS`.
  */
-import { DEFAULT_VOLTS_PER_CELL } from './calc';
+import { activeVoltsPerCell } from './settings';
 import { DISPLAY_UNITS } from './display';
 import {
   fieldsInSection,
@@ -486,7 +486,7 @@ export function initialCells(stored: string | null | undefined): number {
 }
 
 export function formatCellCount(cells: number): CellsLabel {
-  return formatCells(cells, DEFAULT_VOLTS_PER_CELL);
+  return formatCells(cells, activeVoltsPerCell());
 }
 
 export function evaluateCells(

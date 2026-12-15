@@ -2,38 +2,26 @@
  * How stored field values look on screen.
  *
  * The database stores canonical units (weight in g, speed in km/h, length in
- * mm), but screens show the units chosen in Settings. Settings arrive in M7, so
- * `DISPLAY_UNITS` holds the defaults for now.
+ * mm), but screens show the units chosen in Settings (`DISPLAY_UNITS`) and use
+ * the volts-per-cell setting for voltages and top speed.
  */
 import { DEFAULT_VOLTS_PER_CELL, KM_PER_MPH, calcForCar } from './calc';
 import { fieldsInSection, getField, parseNumber, type FieldSection } from './fields';
 import type { ServoRating } from './servos';
+import { DISPLAY_UNITS, activeVoltsPerCell } from './settings';
 import {
   formatCells,
   lengthFromMm,
   speedFromKmh,
   torqueFromKgCm,
   weightFromGrams,
-  type LengthUnit,
-  type SpeedUnit,
-  type TorqueUnit,
-  type WeightUnit,
 } from './units';
 
 export { DEFAULT_VOLTS_PER_CELL };
 
-/** The units screens show until Settings exist (M7). */
-export const DISPLAY_UNITS: {
-  speed: SpeedUnit;
-  weight: WeightUnit;
-  torque: TorqueUnit;
-  length: LengthUnit;
-} = {
-  speed: 'mph',
-  weight: 'lb',
-  torque: 'oz-in',
-  length: 'mm',
-};
+/** The units chosen in Settings, kept current by the store. */
+export { DISPLAY_UNITS };
+
 
 export interface FormattedFieldValue {
   /** The number or text as shown. Empty when there is nothing to show. */
@@ -170,7 +158,7 @@ export function formatFieldValue(
         return { value: raw };
       }
 
-      const formatted = formatCells(cells, DEFAULT_VOLTS_PER_CELL);
+      const formatted = formatCells(cells, activeVoltsPerCell());
 
       return formatted.voltage
         ? { value: formatted.label, detail: formatted.voltage }
@@ -230,7 +218,7 @@ export function formatFieldValue(
 export function calculatedRows(
   values: Record<string, string | undefined> | null | undefined
 ): CalculatedRow[] {
-  const calculation = calcForCar(values, DEFAULT_VOLTS_PER_CELL);
+  const calculation = calcForCar(values, activeVoltsPerCell());
   const rows: CalculatedRow[] = [];
 
   if (calculation.fdr !== null) {
@@ -255,7 +243,7 @@ export function calculatedRows(
  */
 export function carStats(values: Record<string, string | undefined> | null | undefined): string[] {
   const stats: string[] = [];
-  const calculation = calcForCar(values, DEFAULT_VOLTS_PER_CELL);
+  const calculation = calcForCar(values, activeVoltsPerCell());
 
   if (calculation.topSpeedKmh !== null) {
     stats.push(`${withDecimals(calculation.topSpeedKmh / KM_PER_MPH, 1)} mph calc`);
@@ -264,7 +252,7 @@ export function carStats(values: Record<string, string | undefined> | null | und
   const cells = parseNumber(values?.cells);
 
   if (cells !== null) {
-    const formatted = formatCells(cells, DEFAULT_VOLTS_PER_CELL);
+    const formatted = formatCells(cells, activeVoltsPerCell());
 
     if (formatted.label) {
       stats.push(

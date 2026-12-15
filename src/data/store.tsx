@@ -18,11 +18,14 @@ import {
   type ReactNode,
 } from 'react';
 
+import { copySources, type CopySource } from './copy';
 import type { Db } from './db';
 import { getEsc, listEscs, recentEscIds, type Esc } from './escs';
+import type { FieldKey } from './fields';
 import { coverPhotos, listPhotos, type Photo } from './photos';
 import { getPref, type PrefKey } from './prefs';
 import { getServo, listServos, type Servo } from './servos';
+import { applySettings, readSettings } from './settings';
 import { listCars, listTodos, type CarWithValues, type Todo } from './repo';
 
 export type Mutate = <T>(fn: (db: Db) => T) => T;
@@ -44,14 +47,18 @@ interface GarageSnapshot {
 }
 
 export function StoreProvider({ db, children }: { db: Db; children: ReactNode }) {
-  const [snapshot, setSnapshot] = useState<GarageSnapshot>(() => ({
-    revision: 0,
-    cars: listCars(db),
-  }));
+  const [snapshot, setSnapshot] = useState<GarageSnapshot>(() => {
+    // Settings first: display code reads them while the first screen renders.
+    applySettings(readSettings(db));
+
+    return { revision: 0, cars: listCars(db) };
+  });
 
   const mutate = useCallback<Mutate>(
     (fn) => {
       const result = fn(db);
+
+      applySettings(readSettings(db));
 
       setSnapshot((current) => ({ revision: current.revision + 1, cars: listCars(db) }));
 
@@ -81,6 +88,14 @@ function useStore(): StoreContextValue {
 /** Bumps every time something in the database changed. */
 export function useDataVersion(): number {
   return useStore().revision;
+}
+
+/**
+ * The database, for read-only queries during render. The component re-renders
+ * after every mutation, so reads stay current. Writes go through `useMutate`.
+ */
+export function useDb(): Db {
+  return useStore().db;
 }
 
 /** Run a repository function and refresh the screens that read the data. */
@@ -154,6 +169,13 @@ export function useEsc(id: string | null | undefined): Esc | undefined {
   const { db } = useStore();
 
   return id ? getEsc(db, id) : undefined;
+}
+
+/** Other cars with a value for one field, re-read after every mutation. */
+export function useCopySources(carId: string, fieldKey: FieldKey): CopySource[] {
+  const { db } = useStore();
+
+  return copySources(db, carId, fieldKey);
 }
 
 /** A preference's stored text, or null when unset. Change it with `mutate` + `setPref`. */

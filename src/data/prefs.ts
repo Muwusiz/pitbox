@@ -14,6 +14,7 @@ export type PrefKey =
   | 'unit_speed'
   | 'unit_weight'
   | 'unit_torque'
+  | 'unit_length'
   | 'volts_per_cell'
   | 'accent_color'
   | 'cover_photo'
