@@ -22,6 +22,7 @@ import {
 } from '@/data/servos';
 import { useMutate, useServos } from '@/data/store';
 import { torqueFromKgCm } from '@/data/units';
+import { useEmptyStatePadding } from '@/lib/empty-state-padding';
 import { systemColors } from '@/lib/system-colors';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
@@ -64,6 +65,7 @@ function usedByMessage(count: number): string {
 
 /** The servo library on the phone: a native SwiftUI list with swipe delete. */
 export function ServoLibrary() {
+  const emptyPadding = useEmptyStatePadding();
   const servos = useServos();
   const mutate = useMutate();
   const router = useRouter();
@@ -107,7 +109,7 @@ export function ServoLibrary() {
         <ScrollView
           style={styles.emptyScreen}
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={styles.emptyContent}>
+          contentContainerStyle={[styles.emptyContent, emptyPadding]}>
           <RNText style={styles.emptyText}>No servos yet. Add the ones your cars use.</RNText>
         </ScrollView>
       </>

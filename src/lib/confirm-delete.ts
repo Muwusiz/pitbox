@@ -5,7 +5,7 @@ import { Alert } from 'react-native';
  * resolves `confirm-delete.web.ts` instead.
  */
 export function confirmDeleteCar(name: string, onConfirm: () => void): void {
-  Alert.alert(`Delete ${name}?`, 'You can restore it from history later.', [
+  Alert.alert(`Delete ${name}?`, 'You can restore it from Recently Deleted in Settings.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Delete', style: 'destructive', onPress: onConfirm },
   ]);

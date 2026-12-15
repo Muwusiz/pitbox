@@ -18,12 +18,14 @@ import { Alert, ScrollView, StyleSheet, Text as RNText } from 'react-native';
 import { carTimeline, describeEntry, groupHistoryByDay } from '@/data/history';
 import { undo, type HistoryEntry } from '@/data/repo';
 import { useDataVersion, useDb, useMutate } from '@/data/store';
+import { useEmptyStatePadding } from '@/lib/empty-state-padding';
 import { systemColors } from '@/lib/system-colors';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 
 /** One car's revision history on the phone, grouped by day with swipe undo. */
 export function HistoryList({ carId }: { carId: string }) {
+  const emptyPadding = useEmptyStatePadding();
   useDataVersion();
   const db = useDb();
   const mutate = useMutate();
@@ -33,11 +35,9 @@ export function HistoryList({ carId }: { carId: string }) {
   const handleUndo = (entry: HistoryEntry) => {
     try {
       mutate((current) => undo(current, entry.id));
-    } catch (error) {
-      Alert.alert(
-        'Could not undo',
-        error instanceof Error ? error.message : String(error)
-      );
+    } catch {
+      // The errors name internal ids, so they aren't shown.
+      Alert.alert("Can't undo this change");
     }
   };
 
@@ -46,8 +46,8 @@ export function HistoryList({ carId }: { carId: string }) {
       <ScrollView
         style={styles.emptyScreen}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.emptyContent}>
-        <RNText style={styles.emptyText}>No changes yet.</RNText>
+        contentContainerStyle={[styles.emptyContent, emptyPadding]}>
+        <RNText style={styles.emptyText}>No changes yet</RNText>
       </ScrollView>
     );
   }

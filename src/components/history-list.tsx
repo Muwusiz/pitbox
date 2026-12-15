@@ -26,15 +26,16 @@ export function HistoryList({ carId }: { carId: string }) {
   const handleUndo = (entry: HistoryEntry) => {
     try {
       mutate((current) => undo(current, entry.id));
-    } catch (error) {
-      window.alert(error instanceof Error ? error.message : String(error));
+    } catch {
+      // The errors name internal ids, so they aren't shown.
+      window.alert("Can't undo this change");
     }
   };
 
   if (entries.length === 0) {
     return (
       <View style={[styles.screen, styles.emptyScreen]}>
-        <Text style={styles.emptyText}>No changes yet.</Text>
+        <Text style={styles.emptyText}>No changes yet</Text>
       </View>
     );
   }

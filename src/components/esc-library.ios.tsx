@@ -6,6 +6,7 @@ import { Alert, ScrollView, StyleSheet, Text as RNText } from 'react-native';
 
 import { carsUsingEsc, deleteEsc, escLabel, type Esc } from '@/data/escs';
 import { useEscs, useMutate } from '@/data/store';
+import { useEmptyStatePadding } from '@/lib/empty-state-padding';
 import { systemColors } from '@/lib/system-colors';
 
 const BRAND_ORDER = ['Castle Creations', 'Hobbywing'];
@@ -80,6 +81,7 @@ function usedByMessage(count: number): string {
 
 /** The ESC library on the phone: grouped by brand, with native search. */
 export function EscLibrary() {
+  const emptyPadding = useEmptyStatePadding();
   const escs = useEscs();
   const mutate = useMutate();
   const router = useRouter();
@@ -152,7 +154,7 @@ export function EscLibrary() {
         <ScrollView
           style={styles.emptyScreen}
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={styles.emptyContent}>
+          contentContainerStyle={[styles.emptyContent, emptyPadding]}>
           <RNText style={styles.emptyText}>No ESCs yet. Add the ones your cars use.</RNText>
         </ScrollView>
       </>

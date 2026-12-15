@@ -4,7 +4,7 @@
  */
 export function confirmDeleteCar(name: string, onConfirm: () => void): void {
   const confirmed = window.confirm(
-    `Delete ${name}?\n\nYou can restore it from history later.`
+    `Delete ${name}?\n\nYou can restore it from Recently Deleted in Settings.`
   );
 
   if (confirmed) {

@@ -27,7 +27,7 @@ export function DeletedCars() {
   if (deleted.length === 0) {
     return (
       <View style={[styles.screen, styles.emptyScreen]}>
-        <Text style={styles.emptyText}>No deleted cars.</Text>
+        <Text style={styles.emptyText}>No deleted cars</Text>
       </View>
     );
   }

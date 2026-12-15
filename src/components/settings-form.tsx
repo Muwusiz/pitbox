@@ -103,7 +103,7 @@ function ChoiceRow<T extends string>({
 }
 
 function importedMessage(cars: number): string {
-  return cars === 1 ? 'Imported 1 car.' : `Imported ${cars} cars.`;
+  return cars === 1 ? 'Imported 1 car' : `Imported ${cars} cars`;
 }
 
 export function SettingsForm() {
@@ -145,7 +145,7 @@ export function SettingsForm() {
     const count = countPurgeablePhotos(db, 30);
 
     if (count === 0) {
-      window.alert('Nothing to remove.');
+      window.alert('Nothing to remove');
       return;
     }
 
@@ -160,7 +160,7 @@ export function SettingsForm() {
 
     const removed = mutate((current) => purgeDeletedPhotos(current, 30, deletePhotoFile));
 
-    window.alert(removed === 1 ? 'Removed 1 photo.' : `Removed ${removed} photos.`);
+    window.alert(removed === 1 ? 'Removed 1 photo' : `Removed ${removed} photos`);
   };
 
   const applyImport = (backup: Backup, mode: ImportMode) => {

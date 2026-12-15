@@ -200,7 +200,7 @@ function PickerRow<T extends string>({
 }
 
 function importedMessage(cars: number): string {
-  return cars === 1 ? 'Imported 1 car.' : `Imported ${cars} cars.`;
+  return cars === 1 ? 'Imported 1 car' : `Imported ${cars} cars`;
 }
 
 export function SettingsForm() {
@@ -232,7 +232,7 @@ export function SettingsForm() {
     const count = countPurgeablePhotos(db, 30);
 
     if (count === 0) {
-      Alert.alert('Nothing to remove.');
+      Alert.alert('Nothing to remove');
       return;
     }
 
@@ -247,7 +247,7 @@ export function SettingsForm() {
           onPress: () => {
             const removed = mutate((current) => purgeDeletedPhotos(current, 30, deletePhotoFile));
 
-            Alert.alert(removed === 1 ? 'Removed 1 photo.' : `Removed ${removed} photos.`);
+            Alert.alert(removed === 1 ? 'Removed 1 photo' : `Removed ${removed} photos`);
           },
         },
       ]

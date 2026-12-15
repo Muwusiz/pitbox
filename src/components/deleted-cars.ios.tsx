@@ -19,12 +19,14 @@ import { Alert, ScrollView, StyleSheet, Text as RNText } from 'react-native';
 import { formatHistoryDate } from '@/data/history';
 import { listDeletedCars, restoreCar, type CarWithValues } from '@/data/repo';
 import { useDataVersion, useDb, useMutate } from '@/data/store';
+import { useEmptyStatePadding } from '@/lib/empty-state-padding';
 import { systemColors } from '@/lib/system-colors';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 
 /** Deleted cars on the phone, with swipe and tap restore. */
 export function DeletedCars() {
+  const emptyPadding = useEmptyStatePadding();
   useDataVersion();
   const db = useDb();
   const mutate = useMutate();
@@ -46,8 +48,8 @@ export function DeletedCars() {
       <ScrollView
         style={styles.emptyScreen}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.emptyContent}>
-        <RNText style={styles.emptyText}>No deleted cars.</RNText>
+        contentContainerStyle={[styles.emptyContent, emptyPadding]}>
+        <RNText style={styles.emptyText}>No deleted cars</RNText>
       </ScrollView>
     );
   }
