@@ -32,3 +32,8 @@ Thumbs.db
 
 # Claude Code settings and skills
 .claude/
+
+# Sync server: keys, local state and generated types
+.dev.vars*
+.wrangler/
+server/worker-configuration.d.ts

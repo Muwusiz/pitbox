@@ -1,0 +1,16 @@
+{
+  "name": "pitbox-sync",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc -p tsconfig.json",
+    "proof": "node test/proof.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "wrangler": "4.173.1"
+  }
+}
