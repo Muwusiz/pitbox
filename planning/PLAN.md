@@ -117,6 +117,7 @@ Top speed (km/h)        = wheel rpm × π × tire OD (mm) × 60 ÷ 1,000,000
 ## 4. Data and durability
 
 - **SQLite** on the phone (`expo-sqlite`).
+- **Dev builds use their own database file** (`pitbox-dev.db`, chosen when `__DEV__` is true). The dev build shares the release app's bundle ID, so this keeps experiments from ever touching the real garage.
 - **Migrations:** the database has a version number. Each app update brings numbered migrations that only add tables or columns; nothing is dropped or renamed in a way that loses data. A test opens every older database version and checks that it upgrades cleanly with nothing lost.
 - **Export format** has its own version number, so files from older app versions always import.
 - **Values are stored per field** (car, field key, value) rather than one column per field. Adding a field later needs no table changes, and history and "copy from" work the same way for every field.
@@ -202,8 +203,8 @@ Four layers, each closer to the real phone:
 | iOS Simulator | GitHub Actions macOS runner, iOS 26 simulator, Maestro flows | Before every install on your phone | Real rendering (Liquid Glass, fonts, lists), crashes, launch. Dark-mode screenshots are checked against STYLE.md. |
 | Your iPhone | SideStore install | End of each milestone | Touch feel, real photos, performance with 50+ cars |
 
-- Mac minutes are limited on a private repo (about 200 a month on the free plan), so the simulator job runs on demand and on version tags, not on every push.
-- A development build is installed once through SideStore so code changes reload live over Wi-Fi; a new build is only needed when native libraries change.
+- Mac minutes are limited on a private repo (about 200 a month on the free plan), so the simulator job runs only on demand (when screens change), not on every push or tag. Builds run on Apple Silicon runners (about 4x faster than Intel) with ccache and the CocoaPods cache.
+- **Dev build loop:** the `Dev build` workflow makes a Debug build with `expo-dev-client` under the same bundle ID, published to the `dev` release of `pitbox-releases` (never in `source.json`). Installed through SideStore it replaces Pitbox on your phone, so it uses no extra app slot. It loads code from `npm run dev` on the PC over Wi-Fi, so changes show up in seconds. A new dev build is only needed when native packages or `app.json` change. Installing a release (SideStore Update) swaps back to the normal app.
 
 ## 10. How we work
 

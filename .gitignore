@@ -28,3 +28,4 @@ artifacts/
 npm-debug.*
 .DS_Store
 Thumbs.db
+.ccache/

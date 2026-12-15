@@ -1,0 +1,157 @@
+name: Dev build
+
+# A Debug build of Pitbox with expo-dev-client. It has the same bundle ID as
+# the release app, so installing it through SideStore replaces Pitbox on the
+# phone (no extra app slot). It loads its JavaScript from `npx expo start` on
+# the dev PC, so most changes need no new build. Rebuild only after adding or
+# updating native packages or changing app.json.
+#
+# The .ipa is published to the `dev` release of Muwusiz/pitbox-releases. It is
+# never added to source.json, so friends only ever get release builds.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-26-intel
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build unsigned dev IPA
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    env:
+      USE_CCACHE: "1"
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fail early if RELEASES_TOKEN is missing
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${RELEASES_TOKEN}" ]; then
+            echo "::error::RELEASES_TOKEN is not set. It is required to publish the dev build to Muwusiz/pitbox-releases."
+            exit 1
+          fi
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Select Xcode 26
+        run: bash .github/scripts/select-xcode.sh
+
+      - name: Install ccache
+        run: command -v ccache >/dev/null 2>&1 || brew install ccache
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ runner.arch }}-debug-${{ github.sha }}
+          restore-keys: ccache-${{ runner.arch }}-debug-
+
+      - name: Restore CocoaPods download cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: pods-${{ runner.arch }}-
+
+      - name: Prebuild iOS project
+        run: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+
+      - name: Build unsigned Debug app for device
+        run: |
+          set -euo pipefail
+          WORKSPACE=$(find ios -maxdepth 1 -name '*.xcworkspace' -print -quit)
+          if [ -z "$WORKSPACE" ]; then
+            echo "::error::No .xcworkspace found in ios/ after expo prebuild."
+            exit 1
+          fi
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+
+          build_cmd=(
+            xcodebuild
+            -workspace "$WORKSPACE"
+            -scheme "$SCHEME"
+            -configuration Debug
+            -sdk iphoneos
+            -destination 'generic/platform=iOS'
+            -derivedDataPath build
+            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGN_IDENTITY=""
+            build
+          )
+
+          if command -v xcbeautify >/dev/null 2>&1; then
+            "${build_cmd[@]}" | xcbeautify
+          else
+            "${build_cmd[@]}"
+          fi
+          ccache --show-stats || true
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build/Build/Products/Debug-iphoneos -maxdepth 1 -name '*.app' -print -quit)
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "::error::Built .app not found in build/Build/Products/Debug-iphoneos."
+            ls -la build/Build/Products/Debug-iphoneos || true
+            exit 1
+          fi
+          APP_NAME=$(basename "$APP_PATH" .app)
+          rm -rf Payload Pitbox-dev.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" "Payload/${APP_NAME}.app"
+          zip -qry Pitbox-dev.ipa Payload
+          rm -rf Payload
+          du -h Pitbox-dev.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pitbox-dev-ipa
+          path: Pitbox-dev.ipa
+
+      - name: Publish to the dev release in Muwusiz/pitbox-releases
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          set -euo pipefail
+          NOTES="Development build from ${GITHUB_SHA::7}. Loads its code from npx expo start on the dev PC. Not for regular use."
+          if gh release view dev --repo Muwusiz/pitbox-releases >/dev/null 2>&1; then
+            gh release upload dev Pitbox-dev.ipa --repo Muwusiz/pitbox-releases --clobber
+            gh release edit dev --repo Muwusiz/pitbox-releases --notes "$NOTES"
+          else
+            gh release create dev Pitbox-dev.ipa \
+              --repo Muwusiz/pitbox-releases \
+              --prerelease \
+              --title "Pitbox dev build" \
+              --notes "$NOTES"
+          fi
+          echo "Download: https://github.com/Muwusiz/pitbox-releases/releases/download/dev/Pitbox-dev.ipa"
