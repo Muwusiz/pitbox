@@ -53,6 +53,17 @@ export default function GarageLayout() {
           sheetExpandsWhenScrolledToEdge: false,
         }}
       />
+      <Stack.Screen
+        name="car/[id]/photo/[photoId]"
+        options={{
+          presentation: 'fullScreenModal',
+          title: '',
+          headerLargeTitle: false,
+          headerBackVisible: false,
+          headerTransparent: true,
+          contentStyle: { backgroundColor: '#000000' },
+        }}
+      />
     </Stack>
   );
 }

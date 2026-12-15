@@ -2,8 +2,9 @@ import {
   Button,
   HStack,
   Host,
-  Image,
+  Image as SwiftUIImage,
   List,
+  RNHostView,
   SwipeActions,
   Text,
   VStack,
@@ -18,13 +19,15 @@ import {
   monospacedDigit,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
 import { carStats } from '@/data/display';
 import { deleteCar, type CarWithValues } from '@/data/repo';
-import { useCars, useMutate } from '@/data/store';
+import { useCars, useCoverPhotos, useMutate } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
+import { photoUri } from '@/lib/photo-files';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const placeholderFill = { type: 'hierarchical', style: 'quaternary' } as const;
@@ -35,6 +38,7 @@ const placeholderFill = { type: 'hierarchical', style: 'quaternary' } as const;
  */
 export function GarageList() {
   const cars = useCars();
+  const covers = useCoverPhotos();
   const mutate = useMutate();
   const router = useRouter();
 
@@ -54,6 +58,7 @@ export function GarageList() {
         <List.ForEach data={cars} keyExtractor={(car) => car.id} recycling={false}>
           {({ item: car }) => {
             const stats = carStats(car.values).join(' · ');
+            const cover = covers.get(car.id);
 
             return (
               <SwipeActions>
@@ -67,18 +72,29 @@ export function GarageList() {
                       frame({ maxWidth: Infinity, alignment: 'leading' }),
                       contentShape(shapes.rectangle()),
                     ]}>
-                    <Image
-                      systemName="car.fill"
-                      size={20}
-                      modifiers={[
-                        foregroundStyle(secondary),
-                        frame({ width: 44, height: 44 }),
-                        background(
-                          placeholderFill,
-                          shapes.roundedRectangle({ cornerRadius: 10 })
-                        ),
-                      ]}
-                    />
+                    {cover ? (
+                      <RNHostView matchContents>
+                        <Image
+                          source={photoUri(cover)}
+                          style={styles.cover}
+                          contentFit="cover"
+                          transition={150}
+                        />
+                      </RNHostView>
+                    ) : (
+                      <SwiftUIImage
+                        systemName="car.fill"
+                        size={20}
+                        modifiers={[
+                          foregroundStyle(secondary),
+                          frame({ width: 44, height: 44 }),
+                          background(
+                            placeholderFill,
+                            shapes.roundedRectangle({ cornerRadius: 10 })
+                          ),
+                        ]}
+                      />
+                    )}
                     <VStack alignment="leading" spacing={2}>
                       <Text modifiers={[font({ textStyle: 'headline' })]}>{car.name}</Text>
                       {stats === '' ? null : (
@@ -113,5 +129,11 @@ export function GarageList() {
 const styles = StyleSheet.create({
   host: {
     flex: 1,
+  },
+  cover: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: 'rgba(118, 118, 128, 0.36)',
   },
 });

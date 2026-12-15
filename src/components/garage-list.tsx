@@ -1,15 +1,18 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { carStats } from '@/data/display';
 import { deleteCar, type CarWithValues } from '@/data/repo';
-import { useCars, useMutate } from '@/data/store';
+import { useCars, useCoverPhotos, useMutate } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
+import { photoUri } from '@/lib/photo-files';
 import { systemColors } from '@/lib/system-colors';
 
 /** The garage in the web preview. iOS gets the native SwiftUI list instead. */
 export function GarageList() {
   const cars = useCars();
+  const covers = useCoverPhotos();
   const mutate = useMutate();
   const router = useRouter();
 
@@ -30,6 +33,7 @@ export function GarageList() {
       contentContainerStyle={styles.content}>
       {cars.map((car) => {
         const stats = carStats(car.values).join(' · ');
+        const cover = covers.get(car.id);
 
         return (
           <View key={car.id} style={styles.row}>
@@ -37,7 +41,16 @@ export function GarageList() {
               accessibilityRole="button"
               onPress={() => openCar(car)}
               style={({ pressed }) => [styles.open, pressed && styles.pressed]}>
-              <View style={styles.placeholder} />
+              {cover ? (
+                <Image
+                  source={photoUri(cover)}
+                  style={styles.cover}
+                  contentFit="cover"
+                  transition={150}
+                />
+              ) : (
+                <View style={styles.placeholder} />
+              )}
               <View style={styles.text}>
                 <Text style={styles.name} numberOfLines={1}>
                   {car.name}
@@ -92,6 +105,12 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   placeholder: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: 'rgba(118, 118, 128, 0.36)',
+  },
+  cover: {
     width: 44,
     height: 44,
     borderRadius: 10,

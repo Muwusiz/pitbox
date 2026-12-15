@@ -53,6 +53,7 @@ The same rules (from unslop's copy signs) apply to everything other people read:
 - Empty fields don't show as a wall of blanks. A section shows only filled values, with one quiet "Add details" row to fill in the rest.
 - No cards inside cards, no badges or pills unless they carry information.
 - Calculated values (gear ratio, top speed) look the same as entered values, marked only with a small secondary label such as "calculated".
+- Edit in place when you can. If a value doesn't need a sheet or menu to change, its controls sit in its row: a − / + stepper for counts that move in small steps (cell count, pinion, spur), a toggle for on/off, an inline picker for a few fixed choices. Tapping the label still opens the full editor for typing a value or clearing it. Sheets are for typing text and for edits that need more room.
 
 ## 8. Details
 - One corner radius family (system list insets); no custom borders around everything.

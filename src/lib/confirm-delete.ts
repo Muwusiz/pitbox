@@ -10,3 +10,10 @@ export function confirmDeleteCar(name: string, onConfirm: () => void): void {
     { text: 'Delete', style: 'destructive', onPress: onConfirm },
   ]);
 }
+
+export function confirmDeletePhoto(onConfirm: () => void): void {
+  Alert.alert('Delete this photo?', undefined, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: onConfirm },
+  ]);
+}

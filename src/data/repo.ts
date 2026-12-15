@@ -15,7 +15,7 @@ import { isFieldKey, parseNumber } from './fields';
 
 export type HistoryKind = 'create' | 'edit' | 'delete' | 'restore' | 'reorder' | 'undo';
 
-export type HistoryTarget = 'car' | 'value' | 'maintenance';
+export type HistoryTarget = 'car' | 'value' | 'maintenance' | 'photo';
 
 export interface Car {
   id: string;
@@ -73,6 +73,11 @@ export function setRepoDeps(next: Partial<RepoDeps>): void {
 
 export function resetRepoDeps(): void {
   deps = defaultDeps();
+}
+
+/** The clock and id source shared with other data modules (for example photos). */
+export function getRepoDeps(): RepoDeps {
+  return deps;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -700,6 +705,8 @@ function applyEntry(db: Db, entry: HistoryEntry, forward: boolean, at: string): 
       return applyValueChange(db, entry, forward, at);
     case 'maintenance':
       return applyMaintenanceChange(db, entry, forward, at);
+    case 'photo':
+      return applyPhotoChange(db, entry, forward, at);
     default:
       throw new Error(`Cannot undo: unknown history target "${entry.target}".`);
   }
@@ -875,6 +882,60 @@ function applyMaintenanceChange(
     default:
       throw new Error(
         `Cannot undo: unsupported maintenance history kind "${entry.kind}".`
+      );
+  }
+}
+
+function applyPhotoChange(
+  db: Db,
+  entry: HistoryEntry,
+  forward: boolean,
+  at: string
+): AppliedChange {
+  if (!entry.target_id) {
+    throw new Error(`Cannot undo: history entry ${entry.id} has no photo.`);
+  }
+
+  const photo = db.get<{ sort_order: number; deleted_at: string | null }>(
+    'SELECT sort_order, deleted_at FROM photos WHERE id = ?',
+    [entry.target_id]
+  );
+
+  if (!photo) {
+    throw new Error(`Cannot undo: photo ${entry.target_id} no longer exists.`);
+  }
+
+  switch (entry.kind) {
+    case 'create': {
+      const next = forward ? null : at;
+
+      db.run('UPDATE photos SET deleted_at = ? WHERE id = ?', [next, entry.target_id]);
+
+      return { oldValue: photo.deleted_at, newValue: next };
+    }
+    case 'delete':
+    case 'restore': {
+      const next = (forward ? entry.new_value : entry.old_value) ?? null;
+      const value = entry.kind === 'delete' && forward && next === null ? at : next;
+
+      db.run('UPDATE photos SET deleted_at = ? WHERE id = ?', [value, entry.target_id]);
+
+      return { oldValue: photo.deleted_at, newValue: value };
+    }
+    case 'reorder': {
+      const next = parseNumber(forward ? entry.new_value : entry.old_value);
+
+      if (next === null) {
+        throw new Error(`Cannot undo: history entry ${entry.id} has no photo order.`);
+      }
+
+      db.run('UPDATE photos SET sort_order = ? WHERE id = ?', [next, entry.target_id]);
+
+      return { oldValue: String(photo.sort_order), newValue: String(next) };
+    }
+    default:
+      throw new Error(
+        `Cannot undo: unsupported photo history kind "${entry.kind}".`
       );
   }
 }

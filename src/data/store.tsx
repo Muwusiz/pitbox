@@ -19,6 +19,7 @@ import {
 } from 'react';
 
 import type { Db } from './db';
+import { coverPhotos, listPhotos, type Photo } from './photos';
 import { listCars, type CarWithValues } from './repo';
 
 export type Mutate = <T>(fn: (db: Db) => T) => T;
@@ -92,4 +93,18 @@ export function useCars(): CarWithValues[] {
 /** One car, or undefined when it does not exist or was deleted. */
 export function useCar(id: string): CarWithValues | undefined {
   return useStore().cars.find((car) => car.id === id);
+}
+
+/** One car's photos, in order, re-read after every mutation. */
+export function usePhotos(carId: string): Photo[] {
+  const { db } = useStore();
+
+  return listPhotos(db, carId);
+}
+
+/** Every car's cover photo path, keyed by car id. */
+export function useCoverPhotos(): Map<string, string> {
+  const { db } = useStore();
+
+  return coverPhotos(db);
 }

@@ -11,3 +11,9 @@ export function confirmDeleteCar(name: string, onConfirm: () => void): void {
     onConfirm();
   }
 }
+
+export function confirmDeletePhoto(onConfirm: () => void): void {
+  if (window.confirm('Delete this photo?')) {
+    onConfirm();
+  }
+}
