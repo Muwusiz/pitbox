@@ -4,7 +4,6 @@ import {
   HStack,
   Host,
   LabeledContent,
-  Menu,
   Section,
   Text,
   VStack,
@@ -15,8 +14,6 @@ import {
   font,
   foregroundStyle,
   frame,
-  menuIndicator,
-  menuStyle,
   monospacedDigit,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
@@ -26,7 +23,6 @@ import { StyleSheet } from 'react-native';
 import {
   FIELD_SECTIONS,
   calculatedRows,
-  fieldLabel,
   fieldRows,
   sectionHasValues,
 } from '@/data/display';
@@ -117,23 +113,20 @@ export function CarDetails({ car }: { car: CarWithValues }) {
                   </LabeledContent>
                 ))}
                 {canAddDetails ? (
-                  <Menu
-                    label={<Text modifiers={[foregroundStyle(secondary)]}>Add details</Text>}
-                    modifiers={[
-                      buttonStyle('plain'),
-                      menuStyle('button'),
-                      menuIndicator('hidden'),
-                      frame({ maxWidth: Infinity, alignment: 'leading' }),
-                      contentShape(shapes.rectangle()),
-                    ]}>
-                    {emptyFields.map((field) => (
-                      <Button
-                        key={field.key}
-                        label={fieldLabel(field.key)}
-                        onPress={() => openField(field.key)}
-                      />
-                    ))}
-                  </Menu>
+                  // A sheet listing the empty fields. A SwiftUI Menu here did
+                  // not open on the phone.
+                  <Button
+                    onPress={() => router.push(`/car/${car.id}/add/${section.key}`)}
+                    modifiers={[buttonStyle('plain')]}>
+                    <Text
+                      modifiers={[
+                        foregroundStyle(secondary),
+                        frame({ maxWidth: Infinity, alignment: 'leading' }),
+                        contentShape(shapes.rectangle()),
+                      ]}>
+                      Add details
+                    </Text>
+                  </Button>
                 ) : null}
               </Section>
             );
