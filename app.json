@@ -34,6 +34,15 @@
             "deploymentTarget": "26.0"
           }
         }
+      ],
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pitbox adds photos you pick to your cars.",
+          "cameraPermission": "Pitbox uses the camera to take photos of your cars.",
+          "microphonePermission": false
+        }
       ]
     ]
   }
