@@ -50,6 +50,10 @@ export interface HistoryEntry {
   new_value: string | null;
   undoes_id: string | null;
   changed_at: string;
+  /** Who made the change, in a shared garage. */
+  author: string | null;
+  /** JSON with the position of a new car or photo. */
+  detail: string | null;
 }
 
 export interface RepoDeps {
@@ -57,9 +61,32 @@ export interface RepoDeps {
   uuid: () => string;
 }
 
+let clockOffset = 0;
+let lastTime = 0;
+
+/**
+ * The clock for changes. It never repeats and never runs behind a change this
+ * phone has seen, so in a shared garage a new edit is always the newest one.
+ */
+function nextTime(): string {
+  lastTime = Math.max(Date.now() + clockOffset, lastTime + 1);
+
+  return new Date(lastTime).toISOString();
+}
+
+/** Keep the clock ahead of a change made on another phone. */
+export function sawChangeAt(at: string): void {
+  lastTime = Math.max(lastTime, Date.parse(at) || 0);
+}
+
+/** Follow the server's clock, in case this phone's clock is wrong. */
+export function setServerTime(serverNow: number): void {
+  clockOffset = serverNow - Date.now();
+}
+
 function defaultDeps(): RepoDeps {
   return {
-    now: () => new Date().toISOString(),
+    now: nextTime,
     uuid: () => randomUUID(),
   };
 }
@@ -96,8 +123,8 @@ interface TodoRow {
 
 const CAR_COLUMNS = 'id, name, sort_order, created_at, deleted_at';
 const TODO_COLUMNS = 'id, car_id, text, done, created_at, done_at, deleted_at';
-const HISTORY_COLUMNS =
-  'id, car_id, kind, target, target_id, field_key, old_value, new_value, undoes_id, changed_at';
+export const HISTORY_COLUMNS =
+  'id, car_id, kind, target, target_id, field_key, old_value, new_value, undoes_id, changed_at, author, detail';
 
 function toTodo(row: TodoRow): Todo {
   return { ...row, done: row.done === 1 };
@@ -123,7 +150,7 @@ export function createCar(db: Db, name: string): CarWithValues {
       at,
     ]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: id,
       kind: 'create',
       target: 'car',
@@ -132,6 +159,7 @@ export function createCar(db: Db, name: string): CarWithValues {
       old_value: null,
       new_value: trimmed,
       changed_at: at,
+      detail: JSON.stringify({ sort_order: sortOrder }),
     });
 
     return requireCarWithValues(db, id);
@@ -152,7 +180,7 @@ export function renameCar(db: Db, carId: string, name: string): CarWithValues {
 
     db.run('UPDATE cars SET name = ? WHERE id = ?', [next, carId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: carId,
       kind: 'edit',
       target: 'car',
@@ -179,7 +207,7 @@ export function deleteCar(db: Db, carId: string): CarWithValues {
 
     db.run('UPDATE cars SET deleted_at = ? WHERE id = ?', [at, carId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: carId,
       kind: 'delete',
       target: 'car',
@@ -206,7 +234,7 @@ export function restoreCar(db: Db, carId: string): CarWithValues {
 
     db.run('UPDATE cars SET deleted_at = NULL WHERE id = ?', [carId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: carId,
       kind: 'restore',
       target: 'car',
@@ -273,7 +301,7 @@ export function moveCar(db: Db, carId: string, beforeCarId: string | null): CarW
 
     db.run('UPDATE cars SET sort_order = ? WHERE id = ?', [sortOrder, carId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: carId,
       kind: 'reorder',
       target: 'car',
@@ -418,7 +446,7 @@ export function setValue(
       );
     }
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: carId,
       kind: 'edit',
       target: 'value',
@@ -455,7 +483,7 @@ export function addTodo(db: Db, carId: string, text: string): Todo {
       [id, carId, trimmed, at]
     );
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: carId,
       kind: 'create',
       target: 'maintenance',
@@ -488,7 +516,7 @@ export function editTodo(db: Db, todoId: string, text: string): Todo {
 
     db.run('UPDATE maintenance SET text = ? WHERE id = ?', [trimmed, todoId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: todo.car_id,
       kind: 'edit',
       target: 'maintenance',
@@ -519,7 +547,7 @@ export function setTodoDone(db: Db, todoId: string, done: boolean): Todo {
       todoId,
     ]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: todo.car_id,
       kind: 'edit',
       target: 'maintenance',
@@ -546,7 +574,7 @@ export function deleteTodo(db: Db, todoId: string): Todo {
 
     db.run('UPDATE maintenance SET deleted_at = ? WHERE id = ?', [at, todoId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: todo.car_id,
       kind: 'delete',
       target: 'maintenance',
@@ -608,9 +636,15 @@ interface HistoryInput {
   new_value: string | null;
   undoes_id?: string | null;
   changed_at: string;
+  detail?: string | null;
 }
 
-function writeHistory(db: Db, input: HistoryInput): HistoryEntry {
+/**
+ * Write one history row. Every change goes through here, which is also what
+ * queues it for the other phones in a shared garage.
+ */
+export function recordHistory(db: Db, input: HistoryInput): HistoryEntry {
+  const shared = db.get<{ member_name: string }>('SELECT member_name FROM shared_garage');
   const entry: HistoryEntry = {
     id: deps.uuid(),
     car_id: input.car_id,
@@ -622,10 +656,22 @@ function writeHistory(db: Db, input: HistoryInput): HistoryEntry {
     new_value: input.new_value,
     undoes_id: input.undoes_id ?? null,
     changed_at: input.changed_at,
+    author: shared?.member_name ?? null,
+    detail: input.detail ?? null,
   };
 
+  insertHistoryRow(db, entry);
+
+  if (shared) {
+    db.run('INSERT INTO sync_log (history_id) VALUES (?)', [entry.id]);
+  }
+
+  return entry;
+}
+
+export function insertHistoryRow(db: Db, entry: HistoryEntry): void {
   db.run(
-    `INSERT INTO history (${HISTORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO history (${HISTORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       entry.id,
       entry.car_id,
@@ -637,10 +683,10 @@ function writeHistory(db: Db, input: HistoryInput): HistoryEntry {
       entry.new_value,
       entry.undoes_id,
       entry.changed_at,
+      entry.author,
+      entry.detail,
     ]
   );
-
-  return entry;
 }
 
 interface AppliedChange {
@@ -665,7 +711,7 @@ export function undo(db: Db, historyId: string): HistoryEntry {
     const at = deps.now();
     const applied = applyEntry(db, entry, false, at);
 
-    return writeHistory(db, {
+    return recordHistory(db, {
       car_id: entry.car_id,
       kind: 'undo',
       target: entry.target,

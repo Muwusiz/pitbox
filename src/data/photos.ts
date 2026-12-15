@@ -6,7 +6,7 @@
  * file can stay on disk until history cleanup (M7) and the delete can be undone.
  */
 import type { Db } from './db';
-import { getRepoDeps, type HistoryEntry } from './repo';
+import { getRepoDeps, recordHistory } from './repo';
 import type { CoverPhotoMode } from './settings';
 
 export interface Photo {
@@ -19,8 +19,6 @@ export interface Photo {
 }
 
 const PHOTO_COLUMNS = 'id, car_id, file_path, sort_order, created_at, deleted_at';
-const HISTORY_COLUMNS =
-  'id, car_id, kind, target, target_id, field_key, old_value, new_value, undoes_id, changed_at';
 
 export function addPhoto(db: Db, carId: string, filePath: string): Photo {
   const path = requireRelativePath(filePath);
@@ -43,7 +41,7 @@ export function addPhoto(db: Db, carId: string, filePath: string): Photo {
       [id, carId, path, sortOrder, at]
     );
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: carId,
       kind: 'create',
       target: 'photo',
@@ -51,6 +49,7 @@ export function addPhoto(db: Db, carId: string, filePath: string): Photo {
       field_key: null,
       old_value: null,
       new_value: path,
+      detail: JSON.stringify({ sort_order: sortOrder }),
       changed_at: at,
     });
 
@@ -70,7 +69,7 @@ export function deletePhoto(db: Db, photoId: string): Photo {
 
     db.run('UPDATE photos SET deleted_at = ? WHERE id = ?', [at, photoId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: photo.car_id,
       kind: 'delete',
       target: 'photo',
@@ -140,7 +139,7 @@ export function movePhoto(
 
     db.run('UPDATE photos SET sort_order = ? WHERE id = ?', [sortOrder, photoId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: photo.car_id,
       kind: 'reorder',
       target: 'photo',
@@ -309,49 +308,4 @@ function requireRelativePath(filePath: string): string {
   }
 
   return path;
-}
-
-type PhotoHistoryInput = Pick<
-  HistoryEntry,
-  | 'car_id'
-  | 'kind'
-  | 'target'
-  | 'target_id'
-  | 'field_key'
-  | 'old_value'
-  | 'new_value'
-  | 'changed_at'
-> & { undoes_id?: string | null };
-
-function writeHistory(db: Db, input: PhotoHistoryInput): HistoryEntry {
-  const entry: HistoryEntry = {
-    id: getRepoDeps().uuid(),
-    car_id: input.car_id,
-    kind: input.kind,
-    target: input.target,
-    target_id: input.target_id,
-    field_key: input.field_key,
-    old_value: input.old_value,
-    new_value: input.new_value,
-    undoes_id: input.undoes_id ?? null,
-    changed_at: input.changed_at,
-  };
-
-  db.run(
-    `INSERT INTO history (${HISTORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      entry.id,
-      entry.car_id,
-      entry.kind,
-      entry.target,
-      entry.target_id,
-      entry.field_key,
-      entry.old_value,
-      entry.new_value,
-      entry.undoes_id,
-      entry.changed_at,
-    ]
-  );
-
-  return entry;
 }

@@ -6,7 +6,7 @@
  * signatures, so don't change them): the M3 data worker fills in the bodies.
  */
 import type { Db } from './db';
-import { getRepoDeps, type HistoryEntry } from './repo';
+import { getRepoDeps, recordHistory } from './repo';
 
 export interface ServoRating {
   /** Volts, e.g. 6, 7.4, 8.4. Unique per servo. */
@@ -47,8 +47,6 @@ interface ServoRow {
 }
 
 const SERVO_COLUMNS = 'id, brand, model, created_at, deleted_at';
-const HISTORY_COLUMNS =
-  'id, car_id, kind, target, target_id, field_key, old_value, new_value, undoes_id, changed_at';
 
 function cleanPart(value: string): string | null {
   const trimmed = value.trim();
@@ -142,7 +140,7 @@ export function addServo(db: Db, input: ServoInput): Servo {
 
     insertRatings(db, id, ratings);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: null,
       kind: 'create',
       target: 'servo',
@@ -173,7 +171,7 @@ export function updateServo(db: Db, servoId: string, input: ServoInput): Servo {
     db.run('DELETE FROM servo_ratings WHERE servo_id = ?', [servoId]);
     insertRatings(db, servoId, ratings);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: null,
       kind: 'edit',
       target: 'servo',
@@ -201,7 +199,7 @@ export function deleteServo(db: Db, servoId: string): Servo {
 
     db.run('UPDATE servos SET deleted_at = ? WHERE id = ?', [at, servoId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: null,
       kind: 'delete',
       target: 'servo',
@@ -322,49 +320,4 @@ function compareText(a: string | null, b: string | null): number {
   }
 
   return left < right ? -1 : 1;
-}
-
-type ServoHistoryInput = Pick<
-  HistoryEntry,
-  | 'car_id'
-  | 'kind'
-  | 'target'
-  | 'target_id'
-  | 'field_key'
-  | 'old_value'
-  | 'new_value'
-  | 'changed_at'
-> & { undoes_id?: string | null };
-
-function writeHistory(db: Db, input: ServoHistoryInput): HistoryEntry {
-  const entry: HistoryEntry = {
-    id: getRepoDeps().uuid(),
-    car_id: input.car_id,
-    kind: input.kind,
-    target: input.target,
-    target_id: input.target_id,
-    field_key: input.field_key,
-    old_value: input.old_value,
-    new_value: input.new_value,
-    undoes_id: input.undoes_id ?? null,
-    changed_at: input.changed_at,
-  };
-
-  db.run(
-    `INSERT INTO history (${HISTORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      entry.id,
-      entry.car_id,
-      entry.kind,
-      entry.target,
-      entry.target_id,
-      entry.field_key,
-      entry.old_value,
-      entry.new_value,
-      entry.undoes_id,
-      entry.changed_at,
-    ]
-  );
-
-  return entry;
 }

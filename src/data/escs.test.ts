@@ -246,10 +246,47 @@ describe('escs', () => {
 
     expect(restored).toBeDefined();
     expect(restored!.builtin).toBe(true);
-    expect(restored!.id).not.toBe(target!.id);
+    expect(restored!.id).toBe(target!.id);
     expect(listEscs(db)).toHaveLength(BUILTIN_ESCS.length + 1);
     expect(escHistory(db)).toHaveLength(beforeHistory);
     expect(getEsc(db, userEsc.id)).toEqual(userEsc);
+  });
+
+  it('moves built-ins with an old random id to the fixed id, with everything that used them', () => {
+    const db = setup();
+    const car = createCar(db, 'Car');
+
+    db.run(
+      "INSERT INTO escs (id, brand, model, builtin, created_at) VALUES ('random', 'Castle Creations', 'Mamba X', 1, 'x')"
+    );
+    setValue(db, car.id, 'esc_id', 'random');
+    setValue(db, car.id, 'esc_id', null);
+    const cleared = history(db).find((entry) => entry.old_value === 'random')!;
+    setValue(db, car.id, 'esc_id', 'random');
+
+    seedBuiltinEscs(db);
+
+    const id = 'builtin-castle-creations-mamba-x';
+
+    expect(getEsc(db, 'random')).toBeUndefined();
+    expect(getEsc(db, id)).toMatchObject({ model: 'Mamba X', builtin: true, created_at: 'x' });
+    expect(carsUsingEsc(db, id).map((item) => item.name)).toEqual(['Car']);
+    expect(recentEscIds(db, 5)).toEqual([id]);
+
+    setValue(db, car.id, 'esc_id', null);
+    undo(db, cleared.id);
+    expect(carsUsingEsc(db, id)).toHaveLength(1);
+  });
+
+  it('shows one entry when the user already added an ESC that is now built in', () => {
+    const db = setup();
+
+    addEsc(db, { brand: 'Castle Creations', model: 'Mamba X' });
+    seedBuiltinEscs(db);
+
+    expect(listEscs(db).filter((esc) => esc.model === 'Mamba X')).toMatchObject([
+      { builtin: false },
+    ]);
   });
 
   it('does not recreate a deleted built-in', () => {

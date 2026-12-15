@@ -14,11 +14,21 @@ const EXPECTED_TABLES = [
   'maintenance',
   'photos',
   'prefs',
+  'saved_garages',
   'servo_ratings',
   'servos',
+  'shared_garage',
+  'sync_held',
+  'sync_log',
 ];
 
-const EXPECTED_INDEXES = ['car_values_car', 'history_car_changed_at', 'maintenance_car', 'photos_car'];
+const EXPECTED_INDEXES = [
+  'car_values_car',
+  'history_car_changed_at',
+  'history_target',
+  'maintenance_car',
+  'photos_car',
+];
 
 function tableNames(db: Db): string[] {
   return db

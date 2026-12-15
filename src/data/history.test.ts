@@ -318,6 +318,8 @@ describe('day grouping', () => {
       new_value: '17',
       undoes_id: null,
       changed_at: date.toISOString(),
+      author: null,
+      detail: null,
     });
     const entries = [
       make('today', new Date(2026, 11, 15, 9, 30, 0)),

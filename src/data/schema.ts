@@ -109,6 +109,46 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    // Shared garages. `author` is who made a change and `detail` holds what a
+    // new car or photo needs to land in the same place on every phone.
+    version: 3,
+    sql: `
+      ALTER TABLE history ADD COLUMN author TEXT;
+      ALTER TABLE history ADD COLUMN detail TEXT;
+      CREATE INDEX history_target ON history (target, target_id);
+
+      -- At most one row. No row means the garage is only on this phone.
+      CREATE TABLE shared_garage (
+        only_row    INTEGER PRIMARY KEY CHECK (only_row = 1),
+        garage_id   TEXT NOT NULL,
+        member_id   TEXT NOT NULL,
+        member_name TEXT NOT NULL,
+        role        TEXT NOT NULL,
+        last_seq    INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- The history rows that are shared. seq is NULL until the server has it.
+      CREATE TABLE sync_log (
+        history_id TEXT PRIMARY KEY NOT NULL REFERENCES history (id),
+        seq        INTEGER
+      );
+
+      -- Changes this version can't apply yet, kept for after an update.
+      CREATE TABLE sync_held (
+        id   TEXT PRIMARY KEY NOT NULL,
+        seq  INTEGER NOT NULL,
+        body TEXT NOT NULL
+      );
+
+      -- The garage as it was before it was replaced by joining a shared one.
+      CREATE TABLE saved_garages (
+        id       TEXT PRIMARY KEY NOT NULL,
+        saved_at TEXT NOT NULL,
+        body     TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export const latestVersion: number = migrations.reduce(

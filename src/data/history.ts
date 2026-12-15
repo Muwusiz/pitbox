@@ -5,11 +5,8 @@
 import type { Db } from './db';
 import { fieldLabel, formatFieldValue } from './display';
 import { escLabel, getEsc } from './escs';
-import { getHistoryEntry, type HistoryEntry } from './repo';
+import { getHistoryEntry, HISTORY_COLUMNS, type HistoryEntry } from './repo';
 import { getServo, servoLabel } from './servos';
-
-const HISTORY_COLUMNS =
-  'id, car_id, kind, target, target_id, field_key, old_value, new_value, undoes_id, changed_at';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

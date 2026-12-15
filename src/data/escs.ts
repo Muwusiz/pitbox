@@ -8,7 +8,7 @@
  */
 import type { Db } from './db';
 import { BUILTIN_ESCS, FEATURED_ESCS } from './esc-catalog';
-import { getRepoDeps, type HistoryEntry } from './repo';
+import { getRepoDeps, recordHistory } from './repo';
 import type { CarRef } from './servos';
 
 export interface Esc {
@@ -35,8 +35,6 @@ interface EscRow {
 }
 
 const ESC_COLUMNS = 'id, brand, model, builtin, created_at, deleted_at';
-const HISTORY_COLUMNS =
-  'id, car_id, kind, target, target_id, field_key, old_value, new_value, undoes_id, changed_at';
 
 function cleanPart(value: string): string | null {
   const trimmed = value.trim();
@@ -103,7 +101,7 @@ export function addEsc(db: Db, input: EscInput): Esc {
       [id, brand, model, at]
     );
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: null,
       kind: 'create',
       target: 'esc',
@@ -139,7 +137,7 @@ export function updateEsc(db: Db, escId: string, input: EscInput): Esc {
 
     db.run('UPDATE escs SET brand = ?, model = ? WHERE id = ?', [brand, model, escId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: null,
       kind: 'edit',
       target: 'esc',
@@ -171,7 +169,7 @@ export function deleteEsc(db: Db, escId: string): Esc {
 
     db.run('UPDATE escs SET deleted_at = ? WHERE id = ?', [at, escId]);
 
-    writeHistory(db, {
+    recordHistory(db, {
       car_id: null,
       kind: 'delete',
       target: 'esc',
@@ -194,7 +192,13 @@ export function listEscs(db: Db): Esc[] {
   const rows = db.all<EscRow>(
     `SELECT ${ESC_COLUMNS} FROM escs WHERE deleted_at IS NULL`
   );
-  const escs = rows.map(toEsc);
+  // An ESC the user added before it became a built-in stands in for the built-in.
+  const own = new Set(
+    rows.filter((esc) => esc.builtin !== 1).map((esc) => pairKey(esc.brand, esc.model))
+  );
+  const escs = rows
+    .filter((esc) => esc.builtin !== 1 || !own.has(pairKey(esc.brand, esc.model)))
+    .map(toEsc);
 
   return escs.sort((a, b) => {
     const featured = featuredRank(a) - featuredRank(b);
@@ -264,33 +268,42 @@ export function carsUsingEsc(db: Db, escId: string): CarRef[] {
   );
 }
 
+/** The same on every phone, so cars in a shared garage point at the same ESC. */
+export function builtinEscId(brand: string, model: string): string {
+  return `builtin-${`${brand} ${model}`.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+}
+
 /**
- * Insert any built-in ESC from the catalog that isn't in the table yet
- * (matched on brand + model, builtin = 1), and remove built-ins no longer in
- * the catalog that no car uses. Safe to run on every start.
+ * Insert any built-in ESC from the catalog that isn't in the table yet, and
+ * remove built-ins no longer in the catalog that no car uses. Built-ins seeded
+ * by version 0.2.0 and older had a random id, so those are moved to the fixed
+ * one. Safe to run on every start.
  */
 export function seedBuiltinEscs(db: Db): void {
   db.transaction(() => {
-    const existing = db.all<{ brand: string | null; model: string | null }>(
-      'SELECT brand, model FROM escs'
-    );
-    const seen = new Set(existing.map((esc) => pairKey(esc.brand, esc.model)));
-
     for (const item of BUILTIN_ESCS) {
-      const key = pairKey(item.brand, item.model);
-
-      if (seen.has(key)) {
-        continue;
-      }
-
-      const { now, uuid } = getRepoDeps();
-
-      db.run(
-        'INSERT INTO escs (id, brand, model, builtin, created_at) VALUES (?, ?, ?, 1, ?)',
-        [uuid(), item.brand, item.model, now()]
+      const id = builtinEscId(item.brand, item.model);
+      const old = db.all<EscRow>(
+        `SELECT ${ESC_COLUMNS} FROM escs WHERE builtin = 1 AND id <> ?
+         AND LOWER(TRIM(brand)) = LOWER(?) AND LOWER(TRIM(model)) = LOWER(?)`,
+        [id, item.brand, item.model]
       );
 
-      seen.add(key);
+      db.run(
+        `INSERT OR IGNORE INTO escs (id, brand, model, builtin, created_at, deleted_at)
+         VALUES (?, ?, ?, 1, ?, ?)`,
+        [
+          id,
+          item.brand,
+          item.model,
+          old[0]?.created_at ?? getRepoDeps().now(),
+          old[0]?.deleted_at ?? null,
+        ]
+      );
+
+      for (const esc of old) {
+        moveEscId(db, esc.id, id);
+      }
     }
 
     // A built-in dropped from the catalog goes away too, unless a car uses it.
@@ -305,6 +318,21 @@ export function seedBuiltinEscs(db: Db): void {
       }
     }
   });
+}
+
+/** Point everything that used one ESC id at another and drop the old row. */
+function moveEscId(db: Db, from: string, to: string): void {
+  db.run("UPDATE car_values SET value = ? WHERE field_key = 'esc_id' AND value = ?", [to, from]);
+  db.run("UPDATE history SET old_value = ? WHERE field_key = 'esc_id' AND old_value = ?", [
+    to,
+    from,
+  ]);
+  db.run("UPDATE history SET new_value = ? WHERE field_key = 'esc_id' AND new_value = ?", [
+    to,
+    from,
+  ]);
+  db.run("UPDATE history SET target_id = ? WHERE target = 'esc' AND target_id = ?", [to, from]);
+  db.run('DELETE FROM escs WHERE id = ?', [from]);
 }
 
 /** "Castle Creations Mamba X", or just the brand or model when one is missing. */
@@ -344,49 +372,4 @@ function featuredRank(esc: Esc): number {
 /** Case-insensitive, with numbers in order: MAX4 before MAX10. */
 function compareText(a: string | null, b: string | null): number {
   return (a ?? '').localeCompare(b ?? '', 'en', { numeric: true, sensitivity: 'base' });
-}
-
-type EscHistoryInput = Pick<
-  HistoryEntry,
-  | 'car_id'
-  | 'kind'
-  | 'target'
-  | 'target_id'
-  | 'field_key'
-  | 'old_value'
-  | 'new_value'
-  | 'changed_at'
-> & { undoes_id?: string | null };
-
-function writeHistory(db: Db, input: EscHistoryInput): HistoryEntry {
-  const entry: HistoryEntry = {
-    id: getRepoDeps().uuid(),
-    car_id: input.car_id,
-    kind: input.kind,
-    target: input.target,
-    target_id: input.target_id,
-    field_key: input.field_key,
-    old_value: input.old_value,
-    new_value: input.new_value,
-    undoes_id: input.undoes_id ?? null,
-    changed_at: input.changed_at,
-  };
-
-  db.run(
-    `INSERT INTO history (${HISTORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      entry.id,
-      entry.car_id,
-      entry.kind,
-      entry.target,
-      entry.target_id,
-      entry.field_key,
-      entry.old_value,
-      entry.new_value,
-      entry.undoes_id,
-      entry.changed_at,
-    ]
-  );
-
-  return entry;
 }

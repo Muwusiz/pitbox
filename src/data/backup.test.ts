@@ -227,10 +227,13 @@ describe('export and import', () => {
     expect(getPref(target, 'last_export_at')).toBe('local-pref');
   });
 
-  it('merge remaps imported built-in ESCs to the local id and leaves history text alone', () => {
+  it('merge remaps imported built-in ESCs to the local id, in history too', () => {
     const source = setup();
 
-    seedBuiltinEscs(source);
+    // Version 0.2.0 and older gave built-ins a random id.
+    source.run(
+      "INSERT INTO escs (id, brand, model, builtin, created_at) VALUES ('random', 'Castle Creations', 'Mamba X', 1, 'x')"
+    );
 
     const sourceEsc = source.get<{ id: string }>(
       "SELECT id FROM escs WHERE brand = 'Castle Creations' AND model = 'Mamba X'"
@@ -274,7 +277,29 @@ describe('export and import', () => {
         "SELECT new_value FROM history WHERE target = 'value' AND field_key = 'esc_id' AND car_id = ?",
         [car.id]
       )
-    ).toEqual({ new_value: sourceEscId });
+    ).toEqual({ new_value: localEscId });
+  });
+
+  it('opens exports from before shared garages', () => {
+    const source = setup();
+
+    createCar(source, 'Buggy');
+
+    const old = JSON.parse(JSON.stringify(buildBackup(source, () => null)));
+
+    old.schemaVersion = 2;
+
+    for (const row of old.tables.history) {
+      delete row.author;
+      delete row.detail;
+    }
+
+    const target = setup();
+
+    expect(applyBackup(target, parseBackup(JSON.stringify(old)), 'replace', () => {}).cars).toBe(1);
+    expect(target.all('SELECT author, detail FROM history')).toEqual([
+      { author: null, detail: null },
+    ]);
   });
 
   it('rejects bad files and backups from a newer app', () => {

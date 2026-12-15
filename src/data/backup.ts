@@ -87,6 +87,9 @@ export interface BackupHistoryRow {
   new_value: string | null;
   undoes_id: string | null;
   changed_at: string;
+  /** Missing in exports from before shared garages. */
+  author?: string | null;
+  detail?: string | null;
 }
 
 export interface BackupTables {
@@ -135,6 +138,8 @@ interface ColumnSpec {
   name: string;
   type: 'string' | 'number';
   nullable?: boolean;
+  /** Older exports don't have this column. */
+  optional?: boolean;
 }
 
 const TABLE_COLUMNS: Record<TableName, readonly ColumnSpec[]> = {
@@ -200,6 +205,8 @@ const TABLE_COLUMNS: Record<TableName, readonly ColumnSpec[]> = {
     { name: 'new_value', type: 'string', nullable: true },
     { name: 'undoes_id', type: 'string', nullable: true },
     { name: 'changed_at', type: 'string' },
+    { name: 'author', type: 'string', nullable: true, optional: true },
+    { name: 'detail', type: 'string', nullable: true, optional: true },
   ],
 };
 
@@ -398,11 +405,13 @@ export function applyBackup(
           }
         }
 
-        if (table === 'car_values' && mode === 'merge' && row.field_key === 'esc_id') {
-          const mapped = importedEscIds.get(String(row.value));
+        if (mode === 'merge' && row.field_key === 'esc_id') {
+          const local = (id: SqlValue) => importedEscIds.get(String(id)) ?? id;
 
-          if (mapped !== undefined) {
-            row = { ...row, value: mapped };
+          if (table === 'car_values') {
+            row = { ...row, value: local(row.value) };
+          } else if (table === 'history') {
+            row = { ...row, old_value: local(row.old_value), new_value: local(row.new_value) };
           }
         }
 
@@ -496,14 +505,18 @@ function isValidRow(value: unknown, columns: readonly ColumnSpec[]): value is Ba
     return false;
   }
 
-  const keys = Object.keys(value);
+  const known = new Set(columns.map((column) => column.name));
 
-  if (keys.length !== columns.length) {
+  if (Object.keys(value).some((key) => !known.has(key))) {
     return false;
   }
 
   for (const column of columns) {
     if (!Object.prototype.hasOwnProperty.call(value, column.name)) {
+      if (column.optional) {
+        continue;
+      }
+
       return false;
     }
 
