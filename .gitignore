@@ -29,3 +29,6 @@ npm-debug.*
 .DS_Store
 Thumbs.db
 .ccache/
+
+# Claude Code settings and skills
+.claude/
