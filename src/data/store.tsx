@@ -19,7 +19,9 @@ import {
 } from 'react';
 
 import type { Db } from './db';
+import { getEsc, listEscs, type Esc } from './escs';
 import { coverPhotos, listPhotos, type Photo } from './photos';
+import { getServo, listServos, type Servo } from './servos';
 import { listCars, listTodos, type CarWithValues, type Todo } from './repo';
 
 export type Mutate = <T>(fn: (db: Db) => T) => T;
@@ -114,4 +116,32 @@ export function useTodos(carId: string): Todo[] {
   const { db } = useStore();
 
   return listTodos(db, carId);
+}
+
+/** The servo library, re-read after every mutation. */
+export function useServos(): Servo[] {
+  const { db } = useStore();
+
+  return listServos(db);
+}
+
+/** One servo by id (deleted ones included), or undefined. */
+export function useServo(id: string | null | undefined): Servo | undefined {
+  const { db } = useStore();
+
+  return id ? getServo(db, id) : undefined;
+}
+
+/** The ESC library, re-read after every mutation. */
+export function useEscs(): Esc[] {
+  const { db } = useStore();
+
+  return listEscs(db);
+}
+
+/** One ESC by id (deleted ones included), or undefined. */
+export function useEsc(id: string | null | undefined): Esc | undefined {
+  const { db } = useStore();
+
+  return id ? getEsc(db, id) : undefined;
 }

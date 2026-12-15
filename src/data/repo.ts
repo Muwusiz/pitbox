@@ -15,7 +15,7 @@ import { isFieldKey, parseNumber } from './fields';
 
 export type HistoryKind = 'create' | 'edit' | 'delete' | 'restore' | 'reorder' | 'undo';
 
-export type HistoryTarget = 'car' | 'value' | 'maintenance' | 'photo';
+export type HistoryTarget = 'car' | 'value' | 'maintenance' | 'photo' | 'servo' | 'esc';
 
 export interface Car {
   id: string;
