@@ -1,0 +1,95 @@
+/**
+ * The React side of the data layer.
+ *
+ * `StoreProvider` receives an open, migrated database and shares it through
+ * context. Alongside it the provider keeps the garage it has read: `mutate` runs
+ * a repository function, re-reads the cars and stores the new list, so screens
+ * always show what SQLite holds instead of a copy that could drift.
+ *
+ * The database itself is opened by `data-provider` (`.tsx` on the phone,
+ * `.web.tsx` in the browser), which keeps this file platform neutral.
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import type { Db } from './db';
+import { listCars, type CarWithValues } from './repo';
+
+export type Mutate = <T>(fn: (db: Db) => T) => T;
+
+interface StoreContextValue {
+  db: Db;
+  /** Bumps after every mutation. */
+  revision: number;
+  /** Every car in the garage, newest first. */
+  cars: CarWithValues[];
+  mutate: Mutate;
+}
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
+interface GarageSnapshot {
+  revision: number;
+  cars: CarWithValues[];
+}
+
+export function StoreProvider({ db, children }: { db: Db; children: ReactNode }) {
+  const [snapshot, setSnapshot] = useState<GarageSnapshot>(() => ({
+    revision: 0,
+    cars: listCars(db),
+  }));
+
+  const mutate = useCallback<Mutate>(
+    (fn) => {
+      const result = fn(db);
+
+      setSnapshot((current) => ({ revision: current.revision + 1, cars: listCars(db) }));
+
+      return result;
+    },
+    [db]
+  );
+
+  const value = useMemo(
+    () => ({ db, revision: snapshot.revision, cars: snapshot.cars, mutate }),
+    [db, snapshot, mutate]
+  );
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+function useStore(): StoreContextValue {
+  const value = useContext(StoreContext);
+
+  if (value === null) {
+    throw new Error('DataProvider is missing above this screen.');
+  }
+
+  return value;
+}
+
+/** Bumps every time something in the database changed. */
+export function useDataVersion(): number {
+  return useStore().revision;
+}
+
+/** Run a repository function and refresh the screens that read the data. */
+export function useMutate(): Mutate {
+  return useStore().mutate;
+}
+
+/** Every car in the garage, newest first. */
+export function useCars(): CarWithValues[] {
+  return useStore().cars;
+}
+
+/** One car, or undefined when it does not exist or was deleted. */
+export function useCar(id: string): CarWithValues | undefined {
+  return useStore().cars.find((car) => car.id === id);
+}

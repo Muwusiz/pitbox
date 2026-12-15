@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { GlassView } from 'expo-glass-effect';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text } from 'react-native';
@@ -5,12 +6,14 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { systemColors } from '@/lib/system-colors';
 
 export function AddCarButton() {
+  const router = useRouter();
+
   return (
     <GlassView glassEffectStyle="regular" isInteractive style={styles.glass}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Add car"
-        onPress={() => console.log('Add car')}
+        onPress={() => router.push('/new-car')}
         style={styles.button}>
         <SymbolView name="plus" size={16} weight="semibold" tintColor={systemColors.label} />
         <Text style={styles.label}>Add car</Text>

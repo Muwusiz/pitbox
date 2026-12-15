@@ -1,13 +1,16 @@
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { systemColors } from '@/lib/system-colors';
 
 export function AddCarButton() {
+  const router = useRouter();
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Add car"
-      onPress={() => console.log('Add car')}
+      onPress={() => router.push('/new-car')}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
       <Text style={styles.label}>Add car</Text>
     </Pressable>

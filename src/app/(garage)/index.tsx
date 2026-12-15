@@ -2,21 +2,28 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddCarButton } from '@/components/add-car-button';
+import { GarageList } from '@/components/garage-list';
+import { useCars } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
 
 export default function GarageScreen() {
   const insets = useSafeAreaInsets();
+  const cars = useCars();
 
   return (
     <View style={styles.screen}>
-      {/* The native large title only shows when the screen's content is a
-          scroll view, so the empty state sits inside one. */}
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.emptyState}>
-        <Text style={styles.emptyTitle}>No cars yet</Text>
-        <Text style={styles.emptyBody}>Cars you add will show up here.</Text>
-      </ScrollView>
+      {cars.length === 0 ? (
+        // The native large title only shows when the screen's content is a
+        // scroll view, so the empty state sits inside one.
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={styles.emptyState}>
+          <Text style={styles.emptyTitle}>No cars yet</Text>
+          <Text style={styles.emptyBody}>Cars you add will show up here.</Text>
+        </ScrollView>
+      ) : (
+        <GarageList />
+      )}
       <View style={[styles.floatingAction, { bottom: insets.bottom + 64 }]}>
         <AddCarButton />
       </View>

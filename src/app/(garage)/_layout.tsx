@@ -11,6 +11,17 @@ export default function GarageLayout() {
         contentStyle: { backgroundColor: systemColors.systemBackground },
       }}>
       <Stack.Screen name="index" options={{ title: 'Garage' }} />
+      {/* A half-height sheet, the same medium detent as a system form. */}
+      <Stack.Screen
+        name="new-car"
+        options={{
+          title: 'New car',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5],
+        }}
+      />
+      <Stack.Screen name="car/[id]" />
     </Stack>
   );
 }
