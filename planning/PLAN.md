@@ -88,6 +88,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - **Section order:** drag to reorder; applies to every car. Stored as a personal device preference, not in the car database or the export.
 - **Garage list stats:** pick which 2–3 stats show on each car in the list.
 - **Units:** every unit is set on its own, so any mix of imperial and metric works. Defaults: mph, lb, oz-in.
+- **Accent color:** the tint used across the whole app (buttons, links, the Add car button). A short list of system colors; system blue by default.
 - **Cover photo:** first photo, or a different photo each day.
 - **Photo quality:** Smaller (1280 px), Standard (2048 px, default) or Best (4096 px). Applies to new photos. Originals stay in the Photos library.
 - **Free up space:** permanently removes deleted photos older than 30 days. Until then, deleted photos stay so their deletion can be undone.
@@ -188,7 +189,7 @@ Each milestone ends with something you can try on your phone.
 | M4 | **Performance** — FDR and top speed, best measured speed, "Copy from…" on every field | The numbers match a hand calculation |
 | M5 | **Maintenance list** | Add, tick off and delete to-dos |
 | M6 | **Revision history** — history screen, undo, restore deleted cars | Undo works for edits and deletes |
-| M7 | **Settings** — section order, list stats, units, volts per cell; drag to reorder the garage list | Reordering applies to every car |
+| M7 | **Settings** — section order, list stats, units, volts per cell, accent color; drag to reorder the garage list | Reordering applies to every car |
 | M8 | **Import and export** | Export, delete the app, reinstall, import: everything is back |
 | M9 | **Polish** — every screen against the STYLE.md checklist, side by side with Apple's apps | Passes the checklist on device |
 

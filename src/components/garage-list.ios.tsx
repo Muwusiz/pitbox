@@ -11,6 +11,7 @@ import {
 import {
   background,
   buttonStyle,
+  contentShape,
   font,
   foregroundStyle,
   frame,
@@ -57,7 +58,15 @@ export function GarageList() {
             return (
               <SwipeActions>
                 <Button onPress={() => openCar(car)} modifiers={[buttonStyle('plain')]}>
-                  <HStack spacing={12} alignment="center">
+                  {/* Fill the row and make all of it hit-testable, so a tap
+                      anywhere on the row opens the car, not only on the name. */}
+                  <HStack
+                    spacing={12}
+                    alignment="center"
+                    modifiers={[
+                      frame({ maxWidth: Infinity, alignment: 'leading' }),
+                      contentShape(shapes.rectangle()),
+                    ]}>
                     <Image
                       systemName="car.fill"
                       size={20}

@@ -1,42 +1,22 @@
+import { Button, Host } from '@expo/ui/swift-ui';
+import { buttonStyle, controlSize } from '@expo/ui/swift-ui/modifiers';
 import { useRouter } from 'expo-router';
-import { GlassView } from 'expo-glass-effect';
-import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { systemColors } from '@/lib/system-colors';
-
+/**
+ * The main action on the garage screen: SwiftUI's own prominent glass button
+ * (iOS 26), tinted with the app accent so it reads as glass over a black screen.
+ */
 export function AddCarButton() {
   const router = useRouter();
 
   return (
-    <GlassView glassEffectStyle="regular" isInteractive style={styles.glass}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Add car"
+    <Host matchContents>
+      <Button
+        label="Add car"
+        systemImage="plus"
         onPress={() => router.push('/new-car')}
-        style={styles.button}>
-        <SymbolView name="plus" size={16} weight="semibold" tintColor={systemColors.label} />
-        <Text style={styles.label}>Add car</Text>
-      </Pressable>
-    </GlassView>
+        modifiers={[buttonStyle('glassProminent'), controlSize('large')]}
+      />
+    </Host>
   );
 }
-
-const styles = StyleSheet.create({
-  glass: {
-    borderRadius: 22,
-  },
-  button: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  label: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: systemColors.label,
-  },
-});
