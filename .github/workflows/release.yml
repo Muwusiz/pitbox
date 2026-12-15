@@ -177,6 +177,24 @@ jobs:
           path: Pitbox-*.ipa
           if-no-files-found: warn
 
+      # Release notes are the annotated tag's message (git tag -a vX.Y.Z -m "..."),
+      # written to planning/STYLE.md §6 "Public text". A lightweight tag fails here.
+      - name: Read release notes from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          if [ "$(git cat-file -t "${GITHUB_REF_NAME}")" != "tag" ]; then
+            echo "::error::${GITHUB_REF_NAME} has no message. Tag with git tag -a ${GITHUB_REF_NAME} -m "what changed"."
+            exit 1
+          fi
+          git for-each-ref "refs/tags/${GITHUB_REF_NAME}" --format='%(contents)' | sed '/-----BEGIN PGP SIGNATURE-----/,$d' > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "::error::The tag message for ${GITHUB_REF_NAME} is empty."
+            exit 1
+          fi
+          cat release-notes.md
+
       - name: Create release in Muwusiz/pitbox-releases
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -186,7 +204,7 @@ jobs:
           gh release create "v${APP_VERSION}" "$IPA_PATH" \
             --repo Muwusiz/pitbox-releases \
             --title "Pitbox ${APP_VERSION}" \
-            --notes "Pitbox ${APP_VERSION} (build ${APP_BUILD})"
+            --notes-file release-notes.md
 
       - name: Check out the releases repo
         if: startsWith(github.ref, 'refs/tags/v')
@@ -219,7 +237,7 @@ jobs:
             --url "$DOWNLOAD_URL" \
             --icon-url "$ICON_URL" \
             --min-os 26.0 \
-            --notes "Pitbox ${APP_VERSION} (build ${APP_BUILD})"
+            --notes "$(cat release-notes.md)"
 
       - name: Commit and push source update
         if: startsWith(github.ref, 'refs/tags/v')

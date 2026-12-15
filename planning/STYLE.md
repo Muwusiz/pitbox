@@ -37,6 +37,16 @@ These rules adapt the principles of [unslop](https://github.com/heydamir/unslop)
 - No exclamation marks, no greetings, no hype words ("powerful", "seamless", "supercharge"), no cute empty-state jokes.
 - Empty states say what goes there and offer one action: "No cars yet" + "Add car".
 - No made-up numbers or claims anywhere in the app.
+- No trailing periods on labels and buttons. Placeholders are one word where possible ("Search", not "Search anything...").
+- Changes always say what they compare against ("+3 mph vs last run", not "+3 mph!").
+
+### Public text outside the app
+The same rules (from unslop's copy signs) apply to everything other people read: release notes, the SideStore source descriptions, repo READMEs and descriptions, and commit messages in the public repos.
+- Say what changed or what the thing does, in plain words a friend who races RC cars would follow. "Adds cars, photos and gearing", not "Supercharge your garage".
+- No emoji, no badges like "New" or "Beta", no exclamation marks, no hype words (seamless, unlock, powerful, magic, revolutionize, game-changing, effortless).
+- No filler or padding: no "In this release, we're excited to...", no "simply", no restating the heading.
+- Release notes: a short list of what changed that someone would notice, or one line if it's only fixes. Mention anything they need to do.
+- Numbers and claims must be real and checkable.
 
 ## 7. Layout
 - Data first. The car screen is a list of sections with label-value rows, like the iOS Settings app.
@@ -95,7 +105,7 @@ The app requires iOS 26. Every glass surface must be Apple's own Liquid Glass re
 - [ ] Spacing on the 4 pt grid, equal things equal
 - [ ] One accent color, no gradients, glows or shadows for decoration
 - [ ] SF Symbols only, no emoji
-- [ ] Sentence case, no exclamation marks or hype words
+- [ ] Sentence case, no exclamation marks, hype words or trailing periods on labels
 - [ ] Numbers use tabular digits with units in secondary color
 - [ ] Empty fields hidden, not shown as blanks
 - [ ] Dark appearance everywhere, including sheets, menus and pickers
