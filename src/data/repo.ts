@@ -13,7 +13,7 @@ import { randomUUID } from 'expo-crypto';
 import type { Db } from './db';
 import { isFieldKey, parseNumber } from './fields';
 
-export type HistoryKind = 'create' | 'edit' | 'delete' | 'restore' | 'reorder' | 'undo';
+export type HistoryKind = 'create' | 'edit' | 'delete' | 'restore' | 'reorder' | 'undo' | 'purge';
 
 export type HistoryTarget = 'car' | 'value' | 'maintenance' | 'photo' | 'servo' | 'esc';
 
@@ -61,32 +61,48 @@ export interface RepoDeps {
   uuid: () => string;
 }
 
-let clockOffset = 0;
-let lastTime = 0;
-
 /**
  * The clock for changes. It never repeats and never runs behind a change this
  * phone has seen, so in a shared garage a new edit is always the newest one.
  */
-function nextTime(): string {
-  lastTime = Math.max(Date.now() + clockOffset, lastTime + 1);
+export class ChangeClock {
+  private offset = 0;
+  private last = 0;
 
-  return new Date(lastTime).toISOString();
+  constructor(private readonly deviceNow: () => number = Date.now) {}
+
+  now(): string {
+    this.last = Math.max(this.deviceNow() + this.offset, this.last + 1);
+
+    return new Date(this.last).toISOString();
+  }
+
+  /** Stay ahead of a change made on another phone. */
+  saw(at: string): void {
+    this.last = Math.max(this.last, Date.parse(at) || 0);
+  }
+
+  /** Follow the server's clock, in case this phone's clock is wrong. */
+  follow(serverNow: number): void {
+    this.offset = serverNow - this.deviceNow();
+    this.last = Math.min(this.last, serverNow);
+  }
 }
 
-/** Keep the clock ahead of a change made on another phone. */
-export function sawChangeAt(at: string): void {
-  lastTime = Math.max(lastTime, Date.parse(at) || 0);
+let clock = new ChangeClock();
+
+export function changeClock(): ChangeClock {
+  return clock;
 }
 
-/** Follow the server's clock, in case this phone's clock is wrong. */
-export function setServerTime(serverNow: number): void {
-  clockOffset = serverNow - Date.now();
+/** Tests with several phones in one process give each its own clock. */
+export function setChangeClock(next: ChangeClock): void {
+  clock = next;
 }
 
 function defaultDeps(): RepoDeps {
   return {
-    now: nextTime,
+    now: () => clock.now(),
     uuid: () => randomUUID(),
   };
 }

@@ -246,8 +246,8 @@ export function purgeDeletedPhotos(
   olderThanDays: number,
   deleteFile: (relativePath: string) => void
 ): number {
-  const rows = db.all<{ id: string; file_path: string }>(
-    `SELECT id, file_path FROM photos
+  const rows = db.all<{ id: string; car_id: string; file_path: string }>(
+    `SELECT id, car_id, file_path FROM photos
      WHERE deleted_at IS NOT NULL AND deleted_at < ?
      ORDER BY deleted_at ASC, id ASC`,
     [purgeCutoff(olderThanDays)]
@@ -258,8 +258,24 @@ export function purgeDeletedPhotos(
   }
 
   db.transaction(() => {
+    const shared = db.get('SELECT 1 FROM shared_garage') !== undefined;
+
     for (const row of rows) {
       db.run('DELETE FROM photos WHERE id = ?', [row.id]);
+
+      // Other phones have to remove the photo too.
+      if (shared) {
+        recordHistory(db, {
+          car_id: row.car_id,
+          kind: 'purge',
+          target: 'photo',
+          target_id: row.id,
+          field_key: null,
+          old_value: null,
+          new_value: null,
+          changed_at: getRepoDeps().now(),
+        });
+      }
     }
   });
 

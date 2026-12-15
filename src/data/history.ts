@@ -357,6 +357,8 @@ function describeDirect(
           return { title: 'Restored photo', detail: null };
         case 'reorder':
           return { title: 'Moved photo', detail: null };
+        case 'purge':
+          return { title: 'Removed deleted photo', detail: null };
         default:
           return { title: 'Changed photo', detail: null };
       }
