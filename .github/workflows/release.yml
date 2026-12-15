@@ -205,10 +205,8 @@ jobs:
             echo "::error::app.json has no icon path."
             exit 1
           fi
-          if [ ! -f "releases/icon.png" ]; then
-            echo "Copying $ICON_SRC to releases/icon.png"
-            cp "$ICON_SRC" releases/icon.png
-          fi
+          # Always copy, so a new app icon also reaches the SideStore source.
+          cp "$ICON_SRC" releases/icon.png
 
           DOWNLOAD_URL="https://github.com/Muwusiz/pitbox-releases/releases/download/v${APP_VERSION}/$(basename "$IPA_PATH")"
           ICON_URL="https://raw.githubusercontent.com/Muwusiz/pitbox-releases/main/icon.png"
