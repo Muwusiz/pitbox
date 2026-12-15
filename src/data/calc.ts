@@ -1,0 +1,153 @@
+/**
+ * Pure calculations from PLAN §3. Every function returns null when an input is
+ * missing, zero or negative, so a half-filled car simply shows nothing.
+ *
+ *   FDR        = (spur ÷ pinion) × transmission ratio
+ *   Voltage    = cell count × volts per cell
+ *   Motor rpm  = kV × voltage
+ *   Wheel rpm  = motor rpm ÷ FDR
+ *   km/h       = wheel rpm × π × tire OD (mm) × 60 ÷ 1,000,000
+ *   mph        = wheel rpm × π × tire OD (mm) × 60 ÷ 1,609,344
+ */
+import { parseNumber } from './fields';
+
+export const DEFAULT_VOLTS_PER_CELL = 3.7;
+
+export const KM_PER_MPH = 1.609344;
+
+/** A usable input: present, finite and strictly greater than zero. */
+function positive(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+
+  return value;
+}
+
+export function finalDriveRatio(
+  spur: number | null | undefined,
+  pinion: number | null | undefined,
+  transRatio: number | null | undefined
+): number | null {
+  const spurTeeth = positive(spur);
+  const pinionTeeth = positive(pinion);
+  const ratio = positive(transRatio);
+
+  if (spurTeeth === null || pinionTeeth === null || ratio === null) {
+    return null;
+  }
+
+  return (spurTeeth / pinionTeeth) * ratio;
+}
+
+export function packVoltage(
+  cells: number | null | undefined,
+  voltsPerCell: number | null | undefined
+): number | null {
+  const cellCount = positive(cells);
+  const cellVolts = positive(voltsPerCell);
+
+  if (cellCount === null || cellVolts === null) {
+    return null;
+  }
+
+  return cellCount * cellVolts;
+}
+
+export interface TopSpeedInput {
+  kv: number | null | undefined;
+  cells: number | null | undefined;
+  voltsPerCell: number | null | undefined;
+  spur: number | null | undefined;
+  pinion: number | null | undefined;
+  transRatio: number | null | undefined;
+  tireOdMm: number | null | undefined;
+}
+
+/** Motor rpm at the given voltage, or null when kV or voltage are unusable. */
+export function motorRpm(
+  kv: number | null | undefined,
+  voltage: number | null | undefined
+): number | null {
+  const kvValue = positive(kv);
+  const volts = positive(voltage);
+
+  if (kvValue === null || volts === null) {
+    return null;
+  }
+
+  return kvValue * volts;
+}
+
+/** Wheel rpm after gearing, or null when FDR or motor rpm are unusable. */
+export function wheelRpm(
+  rpm: number | null | undefined,
+  fdr: number | null | undefined
+): number | null {
+  const motorSpeed = positive(rpm);
+  const gearRatio = positive(fdr);
+
+  if (motorSpeed === null || gearRatio === null) {
+    return null;
+  }
+
+  return motorSpeed / gearRatio;
+}
+
+export function topSpeedKmh(input: TopSpeedInput): number | null {
+  const fdr = finalDriveRatio(input.spur, input.pinion, input.transRatio);
+  const voltage = packVoltage(input.cells, input.voltsPerCell);
+  const rpm = motorRpm(input.kv, voltage);
+  const wheel = wheelRpm(rpm, fdr);
+  const tireOd = positive(input.tireOdMm);
+
+  if (wheel === null || tireOd === null) {
+    return null;
+  }
+
+  return (wheel * Math.PI * tireOd * 60) / 1_000_000;
+}
+
+export function topSpeedMph(input: TopSpeedInput): number | null {
+  const kmh = topSpeedKmh(input);
+
+  return kmh === null ? null : kmh / KM_PER_MPH;
+}
+
+export interface CarCalculation {
+  fdr: number | null;
+  voltage: number | null;
+  topSpeedKmh: number | null;
+}
+
+/**
+ * Work out everything the car screen shows from stored field values. The
+ * Settings' volts-per-cell value is passed in; 3.7 V is the app default.
+ */
+export function calcForCar(
+  values: Record<string, string | undefined> | null | undefined,
+  voltsPerCell: number = DEFAULT_VOLTS_PER_CELL
+): CarCalculation {
+  const fields = values ?? {};
+
+  const kv = parseNumber(fields.motor_kv);
+  const cells = parseNumber(fields.cells);
+  const spur = parseNumber(fields.spur);
+  const pinion = parseNumber(fields.pinion);
+  const transRatio = parseNumber(fields.trans_ratio);
+  const tireOdMm = parseNumber(fields.tire_od_mm);
+
+  return {
+    fdr: finalDriveRatio(spur, pinion, transRatio),
+    voltage: packVoltage(cells, voltsPerCell),
+    topSpeedKmh: topSpeedKmh({
+      kv,
+      cells,
+      voltsPerCell,
+      spur,
+      pinion,
+      transRatio,
+      tireOdMm,
+    }),
+  };
+}

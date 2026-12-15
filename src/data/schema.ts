@@ -1,0 +1,105 @@
+/**
+ * Numbered, additive-only migrations.
+ *
+ * Rule: a migration may create tables, add columns or add indexes. It must
+ * never drop or rename a table or column, and must never rewrite existing rows.
+ * Older databases therefore always upgrade in place with nothing lost, which is
+ * what `migrate.test.ts` (and every future migration test) checks.
+ *
+ * Ids are UUID text from `expo-crypto`'s `randomUUID()`. Times are ISO-8601 UTC
+ * text (`new Date().toISOString()`), so they sort lexicographically.
+ */
+export interface Migration {
+  version: number;
+  sql: string;
+}
+
+export const migrations: Migration[] = [
+  {
+    version: 1,
+    sql: `
+      CREATE TABLE cars (
+        id         TEXT PRIMARY KEY NOT NULL,
+        name       TEXT NOT NULL,
+        sort_order REAL NOT NULL,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE TABLE photos (
+        id         TEXT PRIMARY KEY NOT NULL,
+        car_id     TEXT NOT NULL REFERENCES cars (id),
+        file_path  TEXT NOT NULL,
+        sort_order REAL NOT NULL,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE TABLE car_values (
+        car_id     TEXT NOT NULL REFERENCES cars (id),
+        field_key  TEXT NOT NULL,
+        value      TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (car_id, field_key)
+      );
+
+      CREATE TABLE maintenance (
+        id         TEXT PRIMARY KEY NOT NULL,
+        car_id     TEXT NOT NULL REFERENCES cars (id),
+        text       TEXT NOT NULL,
+        done       INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        done_at    TEXT,
+        deleted_at TEXT
+      );
+
+      CREATE TABLE servos (
+        id         TEXT PRIMARY KEY NOT NULL,
+        brand      TEXT,
+        model      TEXT,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE TABLE servo_ratings (
+        servo_id    TEXT NOT NULL REFERENCES servos (id),
+        voltage     REAL NOT NULL,
+        speed_s60   REAL,
+        torque_kgcm REAL,
+        PRIMARY KEY (servo_id, voltage)
+      );
+
+      CREATE TABLE escs (
+        id         TEXT PRIMARY KEY NOT NULL,
+        brand      TEXT,
+        model      TEXT,
+        builtin    INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE TABLE history (
+        id         TEXT PRIMARY KEY NOT NULL,
+        car_id     TEXT REFERENCES cars (id),
+        kind       TEXT NOT NULL,
+        target     TEXT NOT NULL,
+        target_id  TEXT,
+        field_key  TEXT,
+        old_value  TEXT,
+        new_value  TEXT,
+        undoes_id  TEXT,
+        changed_at TEXT NOT NULL
+      );
+
+      CREATE INDEX history_car_changed_at ON history (car_id, changed_at);
+      CREATE INDEX car_values_car ON car_values (car_id);
+      CREATE INDEX maintenance_car ON maintenance (car_id);
+      CREATE INDEX photos_car ON photos (car_id);
+    `,
+  },
+];
+
+export const latestVersion: number = migrations.reduce(
+  (newest, migration) => Math.max(newest, migration.version),
+  0
+);

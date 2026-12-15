@@ -1,0 +1,880 @@
+/**
+ * Repository functions for cars, per-field values, garage order and maintenance
+ * items.
+ *
+ * Every function takes the database as its first argument, so there is no global
+ * state and tests can use a plain in-memory database. Each change is written in
+ * the same transaction as its history row: either both land or neither does.
+ *
+ * History is append-only. `undo` never removes or edits a history row; it
+ * applies the inverse as a new row of kind `undo`.
+ */
+import { randomUUID } from 'expo-crypto';
+import type { Db } from './db';
+import { isFieldKey, parseNumber } from './fields';
+
+export type HistoryKind = 'create' | 'edit' | 'delete' | 'restore' | 'reorder' | 'undo';
+
+export type HistoryTarget = 'car' | 'value' | 'maintenance';
+
+export interface Car {
+  id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface CarWithValues extends Car {
+  values: Record<string, string>;
+}
+
+export interface Todo {
+  id: string;
+  car_id: string;
+  text: string;
+  done: boolean;
+  created_at: string;
+  done_at: string | null;
+  deleted_at: string | null;
+}
+
+export interface HistoryEntry {
+  id: string;
+  car_id: string | null;
+  kind: HistoryKind;
+  target: HistoryTarget;
+  target_id: string | null;
+  field_key: string | null;
+  old_value: string | null;
+  new_value: string | null;
+  undoes_id: string | null;
+  changed_at: string;
+}
+
+export interface RepoDeps {
+  now: () => string;
+  uuid: () => string;
+}
+
+function defaultDeps(): RepoDeps {
+  return {
+    now: () => new Date().toISOString(),
+    uuid: () => randomUUID(),
+  };
+}
+
+let deps: RepoDeps = defaultDeps();
+
+/** Override the clock and id source (tests use this to be deterministic). */
+export function setRepoDeps(next: Partial<RepoDeps>): void {
+  deps = { ...deps, ...next };
+}
+
+export function resetRepoDeps(): void {
+  deps = defaultDeps();
+}
+
+/* -------------------------------------------------------------------------- */
+/* Row types                                                                  */
+/* -------------------------------------------------------------------------- */
+
+interface TodoRow {
+  id: string;
+  car_id: string;
+  text: string;
+  done: number;
+  created_at: string;
+  done_at: string | null;
+  deleted_at: string | null;
+}
+
+const CAR_COLUMNS = 'id, name, sort_order, created_at, deleted_at';
+const TODO_COLUMNS = 'id, car_id, text, done, created_at, done_at, deleted_at';
+const HISTORY_COLUMNS =
+  'id, car_id, kind, target, target_id, field_key, old_value, new_value, undoes_id, changed_at';
+
+function toTodo(row: TodoRow): Todo {
+  return { ...row, done: row.done === 1 };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Cars                                                                       */
+/* -------------------------------------------------------------------------- */
+
+export function createCar(db: Db, name: string): CarWithValues {
+  const trimmed = requireName(name);
+
+  return db.transaction(() => {
+    const row = db.get<{ smallest: number | null }>('SELECT MIN(sort_order) AS smallest FROM cars');
+    const sortOrder = (row?.smallest ?? 0) - 1;
+    const id = deps.uuid();
+    const at = deps.now();
+
+    db.run('INSERT INTO cars (id, name, sort_order, created_at) VALUES (?, ?, ?, ?)', [
+      id,
+      trimmed,
+      sortOrder,
+      at,
+    ]);
+
+    writeHistory(db, {
+      car_id: id,
+      kind: 'create',
+      target: 'car',
+      target_id: id,
+      field_key: null,
+      old_value: null,
+      new_value: trimmed,
+      changed_at: at,
+    });
+
+    return requireCarWithValues(db, id);
+  });
+}
+
+export function renameCar(db: Db, carId: string, name: string): CarWithValues {
+  const next = requireName(name);
+
+  return db.transaction(() => {
+    const car = requireCar(db, carId);
+
+    if (car.name === next) {
+      return requireCarWithValues(db, carId);
+    }
+
+    const at = deps.now();
+
+    db.run('UPDATE cars SET name = ? WHERE id = ?', [next, carId]);
+
+    writeHistory(db, {
+      car_id: carId,
+      kind: 'edit',
+      target: 'car',
+      target_id: carId,
+      field_key: 'name',
+      old_value: car.name,
+      new_value: next,
+      changed_at: at,
+    });
+
+    return requireCarWithValues(db, carId);
+  });
+}
+
+export function deleteCar(db: Db, carId: string): CarWithValues {
+  return db.transaction(() => {
+    const car = requireCar(db, carId);
+
+    if (car.deleted_at !== null) {
+      return requireCarWithValues(db, carId);
+    }
+
+    const at = deps.now();
+
+    db.run('UPDATE cars SET deleted_at = ? WHERE id = ?', [at, carId]);
+
+    writeHistory(db, {
+      car_id: carId,
+      kind: 'delete',
+      target: 'car',
+      target_id: carId,
+      field_key: null,
+      old_value: null,
+      new_value: at,
+      changed_at: at,
+    });
+
+    return requireCarWithValues(db, carId);
+  });
+}
+
+export function restoreCar(db: Db, carId: string): CarWithValues {
+  return db.transaction(() => {
+    const car = requireCar(db, carId);
+
+    if (car.deleted_at === null) {
+      return requireCarWithValues(db, carId);
+    }
+
+    const at = deps.now();
+
+    db.run('UPDATE cars SET deleted_at = NULL WHERE id = ?', [carId]);
+
+    writeHistory(db, {
+      car_id: carId,
+      kind: 'restore',
+      target: 'car',
+      target_id: carId,
+      field_key: null,
+      old_value: car.deleted_at,
+      new_value: null,
+      changed_at: at,
+    });
+
+    return requireCarWithValues(db, carId);
+  });
+}
+
+/**
+ * Put `carId` immediately before `beforeCarId`, or at the end of the garage
+ * when `beforeCarId` is null. Only the moved car's `sort_order` changes.
+ */
+export function moveCar(db: Db, carId: string, beforeCarId: string | null): CarWithValues {
+  return db.transaction(() => {
+    const car = requireCar(db, carId);
+
+    if (beforeCarId === carId) {
+      throw new Error('A car cannot be moved before itself.');
+    }
+
+    const active = db.all<Car>(
+      `SELECT ${CAR_COLUMNS} FROM cars WHERE deleted_at IS NULL
+       ORDER BY sort_order ASC, created_at ASC, id ASC`
+    );
+    const others = active.filter((candidate) => candidate.id !== carId);
+
+    let index: number;
+
+    if (beforeCarId === null) {
+      index = others.length;
+    } else {
+      index = others.findIndex((candidate) => candidate.id === beforeCarId);
+
+      if (index === -1) {
+        throw new Error(`Cannot move car: ${beforeCarId} was not found in the garage.`);
+      }
+    }
+
+    const previous = others[index - 1];
+    const next = others[index];
+    let sortOrder: number;
+
+    if (previous && next) {
+      sortOrder = (previous.sort_order + next.sort_order) / 2;
+    } else if (previous) {
+      sortOrder = previous.sort_order + 1;
+    } else if (next) {
+      sortOrder = next.sort_order - 1;
+    } else {
+      sortOrder = 0;
+    }
+
+    if (sortOrder === car.sort_order) {
+      return requireCarWithValues(db, carId);
+    }
+
+    const at = deps.now();
+
+    db.run('UPDATE cars SET sort_order = ? WHERE id = ?', [sortOrder, carId]);
+
+    writeHistory(db, {
+      car_id: carId,
+      kind: 'reorder',
+      target: 'car',
+      target_id: carId,
+      field_key: 'sort_order',
+      old_value: String(car.sort_order),
+      new_value: String(sortOrder),
+      changed_at: at,
+    });
+
+    return requireCarWithValues(db, carId);
+  });
+}
+
+export function getCar(db: Db, carId: string): CarWithValues | undefined {
+  const car = db.get<Car>(`SELECT ${CAR_COLUMNS} FROM cars WHERE id = ?`, [carId]);
+
+  return car ? { ...car, values: valuesForCar(db, carId) } : undefined;
+}
+
+export function listCars(db: Db): CarWithValues[] {
+  const cars = db.all<Car>(
+    `SELECT ${CAR_COLUMNS} FROM cars WHERE deleted_at IS NULL
+     ORDER BY sort_order ASC, created_at ASC, id ASC`
+  );
+
+  return attachValues(db, cars);
+}
+
+export function listDeletedCars(db: Db): CarWithValues[] {
+  const cars = db.all<Car>(
+    `SELECT ${CAR_COLUMNS} FROM cars WHERE deleted_at IS NOT NULL
+     ORDER BY deleted_at DESC, id ASC`
+  );
+
+  return attachValues(db, cars);
+}
+
+function attachValues(db: Db, cars: Car[]): CarWithValues[] {
+  const rows = db.all<{ car_id: string; field_key: string; value: string }>(
+    'SELECT car_id, field_key, value FROM car_values ORDER BY car_id ASC, field_key ASC'
+  );
+  const byCar = new Map<string, Record<string, string>>();
+
+  for (const row of rows) {
+    const values = byCar.get(row.car_id) ?? {};
+
+    values[row.field_key] = row.value;
+    byCar.set(row.car_id, values);
+  }
+
+  return cars.map((car) => ({ ...car, values: byCar.get(car.id) ?? {} }));
+}
+
+function valuesForCar(db: Db, carId: string): Record<string, string> {
+  const rows = db.all<{ field_key: string; value: string }>(
+    'SELECT field_key, value FROM car_values WHERE car_id = ? ORDER BY field_key ASC',
+    [carId]
+  );
+  const values: Record<string, string> = {};
+
+  for (const row of rows) {
+    values[row.field_key] = row.value;
+  }
+
+  return values;
+}
+
+function requireCar(db: Db, carId: string): Car {
+  const car = db.get<Car>(`SELECT ${CAR_COLUMNS} FROM cars WHERE id = ?`, [carId]);
+
+  if (!car) {
+    throw new Error(`Car ${carId} no longer exists.`);
+  }
+
+  return car;
+}
+
+function requireCarWithValues(db: Db, carId: string): CarWithValues {
+  const car = db.get<Car>(`SELECT ${CAR_COLUMNS} FROM cars WHERE id = ?`, [carId]);
+
+  if (!car) {
+    throw new Error(`Car ${carId} no longer exists.`);
+  }
+
+  return { ...car, values: valuesForCar(db, carId) };
+}
+
+function requireName(name: string): string {
+  const trimmed = name.trim();
+
+  if (trimmed === '') {
+    throw new Error('A car needs a name.');
+  }
+
+  return trimmed;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Field values                                                               */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Store one field value for a car, or remove it when `value` is null or blank.
+ * Unknown field keys are rejected. Returns true when something changed (and a
+ * history row was written).
+ */
+export function setValue(
+  db: Db,
+  carId: string,
+  fieldKey: string,
+  value: string | null
+): boolean {
+  if (!isFieldKey(fieldKey)) {
+    throw new Error(`Unknown car field key: ${fieldKey}`);
+  }
+
+  const next = value === null || value.trim() === '' ? null : value.trim();
+
+  return db.transaction(() => {
+    requireCar(db, carId);
+
+    const row = db.get<{ value: string }>(
+      'SELECT value FROM car_values WHERE car_id = ? AND field_key = ?',
+      [carId, fieldKey]
+    );
+    const previous = row?.value ?? null;
+
+    if (previous === next) {
+      return false;
+    }
+
+    const at = deps.now();
+
+    if (next === null) {
+      db.run('DELETE FROM car_values WHERE car_id = ? AND field_key = ?', [carId, fieldKey]);
+    } else {
+      db.run(
+        `INSERT INTO car_values (car_id, field_key, value, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (car_id, field_key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+        [carId, fieldKey, next, at]
+      );
+    }
+
+    writeHistory(db, {
+      car_id: carId,
+      kind: 'edit',
+      target: 'value',
+      target_id: carId,
+      field_key: fieldKey,
+      old_value: previous,
+      new_value: next,
+      changed_at: at,
+    });
+
+    return true;
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/* Maintenance                                                                */
+/* -------------------------------------------------------------------------- */
+
+export function addTodo(db: Db, carId: string, text: string): Todo {
+  const trimmed = text.trim();
+
+  if (trimmed === '') {
+    throw new Error('A to-do item needs some text.');
+  }
+
+  return db.transaction(() => {
+    requireCar(db, carId);
+
+    const id = deps.uuid();
+    const at = deps.now();
+
+    db.run(
+      'INSERT INTO maintenance (id, car_id, text, done, created_at) VALUES (?, ?, ?, 0, ?)',
+      [id, carId, trimmed, at]
+    );
+
+    writeHistory(db, {
+      car_id: carId,
+      kind: 'create',
+      target: 'maintenance',
+      target_id: id,
+      field_key: null,
+      old_value: null,
+      new_value: trimmed,
+      changed_at: at,
+    });
+
+    return requireTodo(db, id);
+  });
+}
+
+export function editTodo(db: Db, todoId: string, text: string): Todo {
+  const trimmed = text.trim();
+
+  if (trimmed === '') {
+    throw new Error('A to-do item needs some text.');
+  }
+
+  return db.transaction(() => {
+    const todo = requireTodo(db, todoId);
+
+    if (todo.text === trimmed) {
+      return todo;
+    }
+
+    const at = deps.now();
+
+    db.run('UPDATE maintenance SET text = ? WHERE id = ?', [trimmed, todoId]);
+
+    writeHistory(db, {
+      car_id: todo.car_id,
+      kind: 'edit',
+      target: 'maintenance',
+      target_id: todoId,
+      field_key: 'text',
+      old_value: todo.text,
+      new_value: trimmed,
+      changed_at: at,
+    });
+
+    return requireTodo(db, todoId);
+  });
+}
+
+export function setTodoDone(db: Db, todoId: string, done: boolean): Todo {
+  return db.transaction(() => {
+    const todo = requireTodo(db, todoId);
+
+    if (todo.done === done) {
+      return todo;
+    }
+
+    const at = deps.now();
+
+    db.run('UPDATE maintenance SET done = ?, done_at = ? WHERE id = ?', [
+      done ? 1 : 0,
+      done ? at : null,
+      todoId,
+    ]);
+
+    writeHistory(db, {
+      car_id: todo.car_id,
+      kind: 'edit',
+      target: 'maintenance',
+      target_id: todoId,
+      field_key: 'done',
+      old_value: todo.done ? '1' : '0',
+      new_value: done ? '1' : '0',
+      changed_at: at,
+    });
+
+    return requireTodo(db, todoId);
+  });
+}
+
+export function deleteTodo(db: Db, todoId: string): Todo {
+  return db.transaction(() => {
+    const todo = requireTodo(db, todoId);
+
+    if (todo.deleted_at !== null) {
+      return todo;
+    }
+
+    const at = deps.now();
+
+    db.run('UPDATE maintenance SET deleted_at = ? WHERE id = ?', [at, todoId]);
+
+    writeHistory(db, {
+      car_id: todo.car_id,
+      kind: 'delete',
+      target: 'maintenance',
+      target_id: todoId,
+      field_key: null,
+      old_value: null,
+      new_value: at,
+      changed_at: at,
+    });
+
+    return requireTodo(db, todoId);
+  });
+}
+
+export function listTodos(db: Db, carId: string): Todo[] {
+  const rows = db.all<TodoRow>(
+    `SELECT ${TODO_COLUMNS} FROM maintenance
+     WHERE car_id = ? AND deleted_at IS NULL
+     ORDER BY done ASC, created_at ASC, id ASC`,
+    [carId]
+  );
+
+  return rows.map(toTodo);
+}
+
+function requireTodo(db: Db, todoId: string): Todo {
+  const row = db.get<TodoRow>(`SELECT ${TODO_COLUMNS} FROM maintenance WHERE id = ?`, [todoId]);
+
+  if (!row) {
+    throw new Error(`Cannot undo: maintenance item ${todoId} no longer exists.`);
+  }
+
+  return toTodo(row);
+}
+
+/* -------------------------------------------------------------------------- */
+/* History                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export function carHistory(db: Db, carId: string): HistoryEntry[] {
+  return db.all<HistoryEntry>(
+    `SELECT ${HISTORY_COLUMNS} FROM history WHERE car_id = ?
+     ORDER BY changed_at DESC, rowid DESC`,
+    [carId]
+  );
+}
+
+export function getHistoryEntry(db: Db, historyId: string): HistoryEntry | undefined {
+  return db.get<HistoryEntry>(`SELECT ${HISTORY_COLUMNS} FROM history WHERE id = ?`, [historyId]);
+}
+
+interface HistoryInput {
+  car_id: string | null;
+  kind: HistoryKind;
+  target: HistoryTarget;
+  target_id: string | null;
+  field_key: string | null;
+  old_value: string | null;
+  new_value: string | null;
+  undoes_id?: string | null;
+  changed_at: string;
+}
+
+function writeHistory(db: Db, input: HistoryInput): HistoryEntry {
+  const entry: HistoryEntry = {
+    id: deps.uuid(),
+    car_id: input.car_id,
+    kind: input.kind,
+    target: input.target,
+    target_id: input.target_id,
+    field_key: input.field_key,
+    old_value: input.old_value,
+    new_value: input.new_value,
+    undoes_id: input.undoes_id ?? null,
+    changed_at: input.changed_at,
+  };
+
+  db.run(
+    `INSERT INTO history (${HISTORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      entry.id,
+      entry.car_id,
+      entry.kind,
+      entry.target,
+      entry.target_id,
+      entry.field_key,
+      entry.old_value,
+      entry.new_value,
+      entry.undoes_id,
+      entry.changed_at,
+    ]
+  );
+
+  return entry;
+}
+
+interface AppliedChange {
+  oldValue: string | null;
+  newValue: string | null;
+}
+
+/**
+ * Undo one history entry by writing its inverse as a new entry of kind `undo`.
+ *
+ * Undoing an `undo` entry re-applies the change it undid (redo), so repeated
+ * undos toggle. Nothing is ever removed from history.
+ */
+export function undo(db: Db, historyId: string): HistoryEntry {
+  return db.transaction(() => {
+    const entry = getHistoryEntry(db, historyId);
+
+    if (!entry) {
+      throw new Error(`Cannot undo: history entry ${historyId} does not exist.`);
+    }
+
+    const at = deps.now();
+    const applied = applyEntry(db, entry, false, at);
+
+    return writeHistory(db, {
+      car_id: entry.car_id,
+      kind: 'undo',
+      target: entry.target,
+      target_id: entry.target_id,
+      field_key: entry.field_key,
+      old_value: applied.oldValue,
+      new_value: applied.newValue,
+      undoes_id: entry.id,
+      changed_at: at,
+    });
+  });
+}
+
+/**
+ * Apply an entry forwards (`forward = true`) or backwards. For an `undo` entry
+ * the directions swap, because undoing an undo means redoing the original.
+ */
+function applyEntry(db: Db, entry: HistoryEntry, forward: boolean, at: string): AppliedChange {
+  if (entry.kind === 'undo') {
+    if (!entry.undoes_id) {
+      throw new Error(`Cannot undo: history entry ${entry.id} has no original change.`);
+    }
+
+    const original = getHistoryEntry(db, entry.undoes_id);
+
+    if (!original) {
+      throw new Error(`Cannot undo: original history entry ${entry.undoes_id} does not exist.`);
+    }
+
+    return applyEntry(db, original, !forward, at);
+  }
+
+  switch (entry.target) {
+    case 'car':
+      return applyCarChange(db, entry, forward, at);
+    case 'value':
+      return applyValueChange(db, entry, forward, at);
+    case 'maintenance':
+      return applyMaintenanceChange(db, entry, forward, at);
+    default:
+      throw new Error(`Cannot undo: unknown history target "${entry.target}".`);
+  }
+}
+
+function applyCarChange(
+  db: Db,
+  entry: HistoryEntry,
+  forward: boolean,
+  at: string
+): AppliedChange {
+  const carId = entry.target_id ?? entry.car_id;
+
+  if (!carId) {
+    throw new Error('Cannot undo: the history entry has no car.');
+  }
+
+  const car = requireCar(db, carId);
+
+  switch (entry.kind) {
+    case 'create': {
+      // Cars are only ever soft-deleted, so redoing a create restores the row.
+      const next = forward ? null : at;
+
+      db.run('UPDATE cars SET deleted_at = ? WHERE id = ?', [next, carId]);
+
+      return { oldValue: car.deleted_at, newValue: next };
+    }
+    case 'delete':
+    case 'restore': {
+      const next = (forward ? entry.new_value : entry.old_value) ?? null;
+      const value = entry.kind === 'delete' && forward && next === null ? at : next;
+
+      db.run('UPDATE cars SET deleted_at = ? WHERE id = ?', [value, carId]);
+
+      return { oldValue: car.deleted_at, newValue: value };
+    }
+    case 'edit': {
+      const next = forward ? entry.new_value : entry.old_value;
+
+      if (next === null) {
+        throw new Error(`Cannot undo: history entry ${entry.id} has no car name.`);
+      }
+
+      db.run('UPDATE cars SET name = ? WHERE id = ?', [next, carId]);
+
+      return { oldValue: car.name, newValue: next };
+    }
+    case 'reorder': {
+      const next = parseNumber(forward ? entry.new_value : entry.old_value);
+
+      if (next === null) {
+        throw new Error(`Cannot undo: history entry ${entry.id} has no garage order.`);
+      }
+
+      db.run('UPDATE cars SET sort_order = ? WHERE id = ?', [next, carId]);
+
+      return { oldValue: String(car.sort_order), newValue: String(next) };
+    }
+    default:
+      throw new Error(
+        `Cannot undo: unsupported car history kind "${entry.kind}".`
+      );
+  }
+}
+
+function applyValueChange(
+  db: Db,
+  entry: HistoryEntry,
+  forward: boolean,
+  at: string
+): AppliedChange {
+  const carId = entry.target_id ?? entry.car_id;
+
+  if (!carId) {
+    throw new Error('Cannot undo: the history entry has no car.');
+  }
+
+  if (!entry.field_key) {
+    throw new Error(`Cannot undo: history entry ${entry.id} has no field key.`);
+  }
+
+  requireCar(db, carId);
+
+  const row = db.get<{ value: string }>(
+    'SELECT value FROM car_values WHERE car_id = ? AND field_key = ?',
+    [carId, entry.field_key]
+  );
+  const current = row?.value ?? null;
+  const next = forward ? entry.new_value : entry.old_value;
+
+  if (next === null) {
+    db.run('DELETE FROM car_values WHERE car_id = ? AND field_key = ?', [carId, entry.field_key]);
+  } else {
+    db.run(
+      `INSERT INTO car_values (car_id, field_key, value, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (car_id, field_key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      [carId, entry.field_key, next, at]
+    );
+  }
+
+  return { oldValue: current, newValue: next };
+}
+
+function applyMaintenanceChange(
+  db: Db,
+  entry: HistoryEntry,
+  forward: boolean,
+  at: string
+): AppliedChange {
+  if (!entry.target_id) {
+    throw new Error(`Cannot undo: history entry ${entry.id} has no maintenance item.`);
+  }
+
+  const todo = requireTodo(db, entry.target_id);
+
+  switch (entry.kind) {
+    case 'create': {
+      const next = forward ? null : at;
+
+      db.run('UPDATE maintenance SET deleted_at = ? WHERE id = ?', [next, entry.target_id]);
+
+      return { oldValue: todo.deleted_at, newValue: next };
+    }
+    case 'delete':
+    case 'restore': {
+      const next = (forward ? entry.new_value : entry.old_value) ?? null;
+      const value = entry.kind === 'delete' && forward && next === null ? at : next;
+
+      db.run('UPDATE maintenance SET deleted_at = ? WHERE id = ?', [value, entry.target_id]);
+
+      return { oldValue: todo.deleted_at, newValue: value };
+    }
+    case 'edit': {
+      if (entry.field_key === 'done') {
+        const raw = parseNumber(forward ? entry.new_value : entry.old_value);
+
+        if (raw === null) {
+          throw new Error(`Cannot undo: history entry ${entry.id} has no done flag.`);
+        }
+
+        const done = raw !== 0;
+        const doneAt = done ? at : null;
+
+        db.run('UPDATE maintenance SET done = ?, done_at = ? WHERE id = ?', [
+          done ? 1 : 0,
+          doneAt,
+          entry.target_id,
+        ]);
+
+        return {
+          oldValue: todo.done ? '1' : '0',
+          newValue: done ? '1' : '0',
+        };
+      }
+
+      if (entry.field_key === 'text') {
+        const next = forward ? entry.new_value : entry.old_value;
+
+        if (next === null) {
+          throw new Error(`Cannot undo: history entry ${entry.id} has no to-do text.`);
+        }
+
+        db.run('UPDATE maintenance SET text = ? WHERE id = ?', [next, entry.target_id]);
+
+        return { oldValue: todo.text, newValue: next };
+      }
+
+      throw new Error(
+        `Cannot undo: unsupported maintenance field "${entry.field_key ?? ''}".`
+      );
+    }
+    default:
+      throw new Error(
+        `Cannot undo: unsupported maintenance history kind "${entry.kind}".`
+      );
+  }
+}
