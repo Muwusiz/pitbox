@@ -333,4 +333,22 @@ describe('escs', () => {
 
     expect(recentEscIds(db, 5)).toEqual([a.id, b.id]);
   });
+
+  it('removes built-ins dropped from the catalog unless a car uses them', () => {
+    const db = setup();
+
+    seedBuiltinEscs(db);
+    db.run(
+      "INSERT INTO escs (id, brand, model, builtin, created_at) VALUES ('old-1', 'Castle Creations', 'Gone', 1, 'x'), ('old-2', 'Castle Creations', 'Kept', 1, 'x')"
+    );
+
+    const car = createCar(db, 'Car');
+
+    setValue(db, car.id, 'esc_id', 'old-2');
+    seedBuiltinEscs(db);
+
+    expect(getEsc(db, 'old-1')?.deleted_at).not.toBeNull();
+    expect(getEsc(db, 'old-2')?.deleted_at).toBeNull();
+    expect(listEscs(db)).toHaveLength(BUILTIN_ESCS.length + 1);
+  });
 });

@@ -2,7 +2,6 @@
 export const BUILTIN_ESCS: readonly { brand: string; model: string }[] = [
   { brand: 'Castle Creations', model: 'Mamba X' },
   { brand: 'Castle Creations', model: 'Mamba X Pro' },
-  { brand: 'Castle Creations', model: 'Mamba X2' },
   { brand: 'Castle Creations', model: 'Mamba Micro X2' },
   { brand: 'Castle Creations', model: 'Mamba Monster X' },
   { brand: 'Castle Creations', model: 'Mamba Monster X 8S' },
@@ -41,7 +40,7 @@ export const FEATURED_ESCS: readonly { brand: string; model: string }[] = [
   { brand: 'Castle Creations', model: 'Mamba Monster X 8S' },
   { brand: 'Castle Creations', model: 'Mamba Monster X' },
   { brand: 'Castle Creations', model: 'Mamba X' },
-  { brand: 'Castle Creations', model: 'Mamba X2' },
+  { brand: 'Castle Creations', model: 'Mamba Micro X2' },
   { brand: 'Hobbywing', model: 'EzRun MAX5 G2' },
   { brand: 'Hobbywing', model: 'EzRun MAX5' },
   { brand: 'Hobbywing', model: 'EzRun MAX6' },

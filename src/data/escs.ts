@@ -266,7 +266,8 @@ export function carsUsingEsc(db: Db, escId: string): CarRef[] {
 
 /**
  * Insert any built-in ESC from the catalog that isn't in the table yet
- * (matched on brand + model, builtin = 1). Safe to run on every start.
+ * (matched on brand + model, builtin = 1), and remove built-ins no longer in
+ * the catalog that no car uses. Safe to run on every start.
  */
 export function seedBuiltinEscs(db: Db): void {
   db.transaction(() => {
@@ -290,6 +291,18 @@ export function seedBuiltinEscs(db: Db): void {
       );
 
       seen.add(key);
+    }
+
+    // A built-in dropped from the catalog goes away too, unless a car uses it.
+    const catalog = new Set(BUILTIN_ESCS.map((item) => pairKey(item.brand, item.model)));
+    const builtins = db.all<{ id: string; brand: string | null; model: string | null }>(
+      'SELECT id, brand, model FROM escs WHERE builtin = 1 AND deleted_at IS NULL'
+    );
+
+    for (const esc of builtins) {
+      if (!catalog.has(pairKey(esc.brand, esc.model)) && carsUsingEsc(db, esc.id).length === 0) {
+        db.run('UPDATE escs SET deleted_at = ? WHERE id = ?', [getRepoDeps().now(), esc.id]);
+      }
     }
   });
 }
