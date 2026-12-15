@@ -1,0 +1,530 @@
+/**
+ * Export and import for the whole garage.
+ *
+ * The backup is a plain JSON document with every row from the eight data
+ * tables (soft-deleted rows and history included) plus the photo files as
+ * base64. `prefs` belongs to the phone and is never exported.
+ *
+ * Import can replace the phone's data or merge the backup into it. Merging
+ * keeps existing rows (same primary key) and adds only what is missing.
+ * Built-in ESCs are seeded with random ids on each phone, so in a merge they
+ * match by brand + model instead of id and imported car values are pointed at
+ * the local ESC id.
+ */
+import type { Db, SqlValue } from './db';
+import { latestVersion } from './migrate';
+import { getRepoDeps } from './repo';
+
+export const BACKUP_FORMAT = 'pitbox-backup';
+export const BACKUP_VERSION = 1;
+
+export interface BackupCarRow {
+  id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface BackupPhotoRow {
+  id: string;
+  car_id: string;
+  file_path: string;
+  sort_order: number;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface BackupCarValueRow {
+  car_id: string;
+  field_key: string;
+  value: string;
+  updated_at: string;
+}
+
+export interface BackupMaintenanceRow {
+  id: string;
+  car_id: string;
+  text: string;
+  done: number;
+  created_at: string;
+  done_at: string | null;
+  deleted_at: string | null;
+}
+
+export interface BackupServoRow {
+  id: string;
+  brand: string | null;
+  model: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface BackupServoRatingRow {
+  servo_id: string;
+  voltage: number;
+  speed_s60: number | null;
+  torque_kgcm: number | null;
+}
+
+export interface BackupEscRow {
+  id: string;
+  brand: string | null;
+  model: string | null;
+  builtin: number;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface BackupHistoryRow {
+  id: string;
+  car_id: string | null;
+  kind: string;
+  target: string;
+  target_id: string | null;
+  field_key: string | null;
+  old_value: string | null;
+  new_value: string | null;
+  undoes_id: string | null;
+  changed_at: string;
+}
+
+export interface BackupTables {
+  cars: BackupCarRow[];
+  photos: BackupPhotoRow[];
+  car_values: BackupCarValueRow[];
+  maintenance: BackupMaintenanceRow[];
+  servos: BackupServoRow[];
+  servo_ratings: BackupServoRatingRow[];
+  escs: BackupEscRow[];
+  history: BackupHistoryRow[];
+}
+
+export interface Backup {
+  format: 'pitbox-backup';
+  version: 1;
+  schemaVersion: number;
+  exportedAt: string;
+  tables: BackupTables;
+  photoFiles: Record<string, string>;
+}
+
+export interface ImportSummary {
+  cars: number;
+  photos: number;
+}
+
+export type ImportMode = 'replace' | 'merge';
+
+const TABLE_ORDER = [
+  'cars',
+  'photos',
+  'car_values',
+  'maintenance',
+  'servos',
+  'servo_ratings',
+  'escs',
+  'history',
+] as const;
+
+type TableName = (typeof TABLE_ORDER)[number];
+
+type BackupRow = Record<string, SqlValue>;
+
+interface ColumnSpec {
+  name: string;
+  type: 'string' | 'number';
+  nullable?: boolean;
+}
+
+const TABLE_COLUMNS: Record<TableName, readonly ColumnSpec[]> = {
+  cars: [
+    { name: 'id', type: 'string' },
+    { name: 'name', type: 'string' },
+    { name: 'sort_order', type: 'number' },
+    { name: 'created_at', type: 'string' },
+    { name: 'deleted_at', type: 'string', nullable: true },
+  ],
+  photos: [
+    { name: 'id', type: 'string' },
+    { name: 'car_id', type: 'string' },
+    { name: 'file_path', type: 'string' },
+    { name: 'sort_order', type: 'number' },
+    { name: 'created_at', type: 'string' },
+    { name: 'deleted_at', type: 'string', nullable: true },
+  ],
+  car_values: [
+    { name: 'car_id', type: 'string' },
+    { name: 'field_key', type: 'string' },
+    { name: 'value', type: 'string' },
+    { name: 'updated_at', type: 'string' },
+  ],
+  maintenance: [
+    { name: 'id', type: 'string' },
+    { name: 'car_id', type: 'string' },
+    { name: 'text', type: 'string' },
+    { name: 'done', type: 'number' },
+    { name: 'created_at', type: 'string' },
+    { name: 'done_at', type: 'string', nullable: true },
+    { name: 'deleted_at', type: 'string', nullable: true },
+  ],
+  servos: [
+    { name: 'id', type: 'string' },
+    { name: 'brand', type: 'string', nullable: true },
+    { name: 'model', type: 'string', nullable: true },
+    { name: 'created_at', type: 'string' },
+    { name: 'deleted_at', type: 'string', nullable: true },
+  ],
+  servo_ratings: [
+    { name: 'servo_id', type: 'string' },
+    { name: 'voltage', type: 'number' },
+    { name: 'speed_s60', type: 'number', nullable: true },
+    { name: 'torque_kgcm', type: 'number', nullable: true },
+  ],
+  escs: [
+    { name: 'id', type: 'string' },
+    { name: 'brand', type: 'string', nullable: true },
+    { name: 'model', type: 'string', nullable: true },
+    { name: 'builtin', type: 'number' },
+    { name: 'created_at', type: 'string' },
+    { name: 'deleted_at', type: 'string', nullable: true },
+  ],
+  history: [
+    { name: 'id', type: 'string' },
+    { name: 'car_id', type: 'string', nullable: true },
+    { name: 'kind', type: 'string' },
+    { name: 'target', type: 'string' },
+    { name: 'target_id', type: 'string', nullable: true },
+    { name: 'field_key', type: 'string', nullable: true },
+    { name: 'old_value', type: 'string', nullable: true },
+    { name: 'new_value', type: 'string', nullable: true },
+    { name: 'undoes_id', type: 'string', nullable: true },
+    { name: 'changed_at', type: 'string' },
+  ],
+};
+
+const INSERT_ORDER: readonly TableName[] = [
+  'cars',
+  'escs',
+  'servos',
+  'photos',
+  'car_values',
+  'maintenance',
+  'servo_ratings',
+  'history',
+];
+
+const DELETE_ORDER: readonly TableName[] = [
+  'history',
+  'servo_ratings',
+  'maintenance',
+  'photos',
+  'car_values',
+  'cars',
+  'servos',
+  'escs',
+];
+
+const BAD_BACKUP = "This isn't a Pitbox backup.";
+const NEWER_BACKUP = 'This backup is from a newer version of Pitbox. Update the app first.';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "15 Dec 2026", or the raw text when it isn't a date. */
+export function formatBackupDate(raw: string): string {
+  const time = Date.parse(raw);
+
+  if (!Number.isFinite(time)) {
+    return raw;
+  }
+
+  const date = new Date(time);
+
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
+/** Every row from the eight data tables, plus any photo file `readPhoto` can find. */
+export function buildBackup(
+  db: Db,
+  readPhoto: (relativePath: string) => string | null
+): Backup {
+  const tables = {} as BackupTables;
+
+  for (const table of TABLE_ORDER) {
+    const columns = TABLE_COLUMNS[table].map((column) => column.name).join(', ');
+
+    tables[table] = db.all<BackupRow>(
+      `SELECT ${columns} FROM ${table} ORDER BY rowid ASC`
+    ) as unknown as never;
+  }
+
+  const photoFiles: Record<string, string> = {};
+  const seenPaths = new Set<string>();
+
+  for (const photo of tables.photos) {
+    const path = photo.file_path;
+
+    if (seenPaths.has(path)) {
+      continue;
+    }
+
+    seenPaths.add(path);
+
+    const base64 = readPhoto(path);
+
+    if (base64 !== null) {
+      photoFiles[path] = base64;
+    }
+  }
+
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    schemaVersion: latestVersion,
+    exportedAt: getRepoDeps().now(),
+    tables,
+    photoFiles,
+  };
+}
+
+/** Validate the JSON text of a backup file and return it. */
+export function parseBackup(text: string): Backup {
+  let data: unknown;
+
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(BAD_BACKUP);
+  }
+
+  if (!isRecord(data) || data.format !== BACKUP_FORMAT) {
+    throw new Error(BAD_BACKUP);
+  }
+
+  const schemaVersion = data.schemaVersion;
+
+  if (
+    typeof schemaVersion !== 'number' ||
+    !Number.isInteger(schemaVersion) ||
+    schemaVersion < 1
+  ) {
+    throw new Error(BAD_BACKUP);
+  }
+
+  if (schemaVersion > latestVersion) {
+    throw new Error(NEWER_BACKUP);
+  }
+
+  if (data.version !== BACKUP_VERSION) {
+    throw new Error(BAD_BACKUP);
+  }
+
+  if (typeof data.exportedAt !== 'string' || data.exportedAt === '') {
+    throw new Error(BAD_BACKUP);
+  }
+
+  if (!isRecord(data.tables)) {
+    throw new Error(BAD_BACKUP);
+  }
+
+  const rawTables = data.tables;
+
+  for (const table of TABLE_ORDER) {
+    const rows = rawTables[table];
+
+    if (!Array.isArray(rows)) {
+      throw new Error(BAD_BACKUP);
+    }
+
+    for (const row of rows) {
+      if (!isValidRow(row, TABLE_COLUMNS[table])) {
+        throw new Error(BAD_BACKUP);
+      }
+    }
+  }
+
+  if (!isRecord(data.photoFiles)) {
+    throw new Error(BAD_BACKUP);
+  }
+
+  for (const value of Object.values(data.photoFiles)) {
+    if (typeof value !== 'string') {
+      throw new Error(BAD_BACKUP);
+    }
+  }
+
+  return data as unknown as Backup;
+}
+
+/**
+ * Write a backup into `db` in one transaction: replace wipes the eight tables
+ * first; merge keeps rows whose primary key already exists. `writePhoto` is
+ * called for every file on replace, and only for inserted photo rows on merge.
+ */
+export function applyBackup(
+  db: Db,
+  backup: Backup,
+  mode: ImportMode,
+  writePhoto: (relativePath: string, base64: string) => void
+): ImportSummary {
+  return db.transaction(() => {
+    if (mode === 'replace') {
+      for (const table of DELETE_ORDER) {
+        db.run(`DELETE FROM ${table}`);
+      }
+    }
+
+    const localEscIds = mode === 'merge' ? buildLocalEscIds(db) : new Map<string, string>();
+    const importedEscIds = new Map<string, string>();
+    let cars = 0;
+    let photos = 0;
+
+    for (const table of INSERT_ORDER) {
+      const rows = backup.tables[table] as unknown as BackupRow[];
+
+      for (const originalRow of rows) {
+        let row = originalRow;
+
+        if (table === 'escs' && mode === 'merge' && row.builtin === 1) {
+          const localId = localEscIds.get(escPairKey(row.brand, row.model));
+
+          if (localId !== undefined) {
+            if (localId !== row.id) {
+              importedEscIds.set(String(row.id), localId);
+            }
+
+            // The local built-in wins; don't insert a duplicate.
+            continue;
+          }
+        }
+
+        if (table === 'car_values' && mode === 'merge' && row.field_key === 'esc_id') {
+          const mapped = importedEscIds.get(String(row.value));
+
+          if (mapped !== undefined) {
+            row = { ...row, value: mapped };
+          }
+        }
+
+        const inserted = insertRow(db, table, row, mode);
+
+        if (!inserted) {
+          continue;
+        }
+
+        if (table === 'cars') {
+          cars += 1;
+        } else if (table === 'photos') {
+          photos += 1;
+
+          if (mode === 'merge') {
+            const path = String(row.file_path);
+            const base64 = backup.photoFiles[path];
+
+            if (typeof base64 === 'string') {
+              writePhoto(path, base64);
+            }
+          }
+        }
+      }
+    }
+
+    if (mode === 'replace') {
+      for (const [path, base64] of Object.entries(backup.photoFiles)) {
+        writePhoto(path, base64);
+      }
+    }
+
+    return { cars, photos };
+  });
+}
+
+function insertRow(db: Db, table: TableName, row: BackupRow, mode: ImportMode): boolean {
+  const columns = TABLE_COLUMNS[table].map((column) => column.name);
+  const placeholders = columns.map(() => '?').join(', ');
+  const conflict = mode === 'merge' ? ' OR IGNORE' : '';
+
+  db.run(
+    `INSERT${conflict} INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`,
+    columns.map((name) => row[name] ?? null)
+  );
+
+  const changed = db.get<{ changes: number }>('SELECT changes() AS changes');
+
+  return (changed?.changes ?? 0) > 0;
+}
+
+function buildLocalEscIds(db: Db): Map<string, string> {
+  const rows = db.all<{
+    id: string;
+    brand: string | null;
+    model: string | null;
+    deleted_at: string | null;
+  }>('SELECT id, brand, model, deleted_at FROM escs');
+  const map = new Map<string, string>();
+
+  for (const row of rows) {
+    if (row.deleted_at === null) {
+      map.set(escPairKey(row.brand, row.model), row.id);
+    }
+  }
+
+  for (const row of rows) {
+    const key = escPairKey(row.brand, row.model);
+
+    if (!map.has(key)) {
+      map.set(key, row.id);
+    }
+  }
+
+  return map;
+}
+
+function escPairKey(brand: SqlValue, model: SqlValue): string {
+  const brandText = typeof brand === 'string' ? brand.trim().toLowerCase() : '';
+  const modelText = typeof model === 'string' ? model.trim().toLowerCase() : '';
+
+  return `${brandText}\u0000${modelText}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidRow(value: unknown, columns: readonly ColumnSpec[]): value is BackupRow {
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  const keys = Object.keys(value);
+
+  if (keys.length !== columns.length) {
+    return false;
+  }
+
+  for (const column of columns) {
+    if (!Object.prototype.hasOwnProperty.call(value, column.name)) {
+      return false;
+    }
+
+    const cell = value[column.name];
+
+    if (cell === null) {
+      if (!column.nullable) {
+        return false;
+      }
+
+      continue;
+    }
+
+    if (column.type === 'string') {
+      if (typeof cell !== 'string') {
+        return false;
+      }
+    } else if (typeof cell !== 'number' || !Number.isFinite(cell)) {
+      return false;
+    }
+  }
+
+  return true;
+}

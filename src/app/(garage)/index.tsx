@@ -1,20 +1,43 @@
 import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
-import { useContext } from 'react';
+import { Stack } from 'expo-router';
+import { useContext, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AddCarButton } from '@/components/add-car-button';
 import { GarageList } from '@/components/garage-list';
-import { useCars } from '@/data/store';
+import { escLabel, getEsc } from '@/data/escs';
+import { filterCars } from '@/data/garage-search';
+import { useCars, useDb } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
 
 export default function GarageScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useContext(HeaderHeightContext);
+  const db = useDb();
   const cars = useCars();
+  const [query, setQuery] = useState('');
+
+  const searching = query.trim() !== '';
+  const visibleCars = filterCars(cars, query, (escId) => {
+    const esc = getEsc(db, escId);
+
+    return esc ? escLabel(esc) : null;
+  });
 
   return (
     <View style={styles.screen}>
+      {cars.length > 0 ? (
+        <Stack.Screen
+          options={{
+            headerSearchBarOptions: {
+              placeholder: 'Search',
+              hideWhenScrolling: false,
+              onChangeText: (event) => setQuery(event.nativeEvent.text),
+            },
+          }}
+        />
+      ) : null}
       {cars.length === 0 ? (
         // The native large title only shows when the screen's content is a
         // scroll view, so the empty state sits inside one. Automatic content
@@ -30,8 +53,18 @@ export default function GarageScreen() {
           <Text style={styles.emptyTitle}>No cars yet</Text>
           <Text style={styles.emptyBody}>Cars you add will show up here.</Text>
         </ScrollView>
+      ) : searching && visibleCars.length === 0 ? (
+        <ScrollView
+          style={styles.emptyScroll}
+          contentInsetAdjustmentBehavior="automatic"
+          contentContainerStyle={[
+            styles.emptyState,
+            { paddingBottom: headerHeight ?? insets.top + 44 },
+          ]}>
+          <Text style={styles.emptyBody}>No cars match</Text>
+        </ScrollView>
       ) : (
-        <GarageList />
+        <GarageList cars={visibleCars} canReorder={!searching} />
       )}
       <View style={[styles.floatingAction, { bottom: insets.bottom + 64 }]}>
         <AddCarButton />

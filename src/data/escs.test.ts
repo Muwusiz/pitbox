@@ -21,6 +21,7 @@ import {
   resetRepoDeps,
   setRepoDeps,
   setValue,
+  undo,
   type HistoryEntry,
 } from './repo';
 import { openTestDb } from './test-db';
@@ -332,6 +333,61 @@ describe('escs', () => {
     deleteEsc(db, c.id);
 
     expect(recentEscIds(db, 5)).toEqual([a.id, b.id]);
+  });
+
+  it('undoes and redoes create, edit and delete through history', () => {
+    const db = setup();
+    const esc = addEsc(db, { brand: 'Tekin', model: 'RX8' });
+    const create = escHistory(db)[0];
+
+    const undoCreate = undo(db, create.id);
+
+    expect(undoCreate).toMatchObject({
+      car_id: null,
+      kind: 'undo',
+      target: 'esc',
+      target_id: esc.id,
+      undoes_id: create.id,
+    });
+    expect(getEsc(db, esc.id)?.deleted_at).not.toBeNull();
+    expect(listEscs(db)).toEqual([]);
+
+    undo(db, undoCreate.id);
+    expect(listEscs(db).map((item) => item.id)).toEqual([esc.id]);
+
+    updateEsc(db, esc.id, { brand: 'Tekin', model: 'RX8 Gen 3' });
+    const edit = escHistory(db)[escHistory(db).length - 1];
+
+    const undoEdit = undo(db, edit.id);
+
+    expect(getEsc(db, esc.id)).toMatchObject({ brand: 'Tekin', model: 'RX8' });
+    expect(undoEdit).toMatchObject({
+      kind: 'undo',
+      target: 'esc',
+      target_id: esc.id,
+      undoes_id: edit.id,
+    });
+    expect(JSON.parse(undoEdit.new_value as string)).toEqual({
+      brand: 'Tekin',
+      model: 'RX8',
+    });
+
+    undo(db, undoEdit.id);
+    expect(getEsc(db, esc.id)).toMatchObject({
+      brand: 'Tekin',
+      model: 'RX8 Gen 3',
+    });
+
+    deleteEsc(db, esc.id);
+    const remove = escHistory(db)[escHistory(db).length - 1];
+
+    undo(db, remove.id);
+    expect(getEsc(db, esc.id)?.deleted_at).toBeNull();
+    expect(listEscs(db).map((item) => item.id)).toEqual([esc.id]);
+
+    undo(db, history(db)[history(db).length - 1].id);
+    expect(getEsc(db, esc.id)?.deleted_at).not.toBeNull();
+    expect(listEscs(db)).toEqual([]);
   });
 
   it('removes built-ins dropped from the catalog unless a car uses them', () => {

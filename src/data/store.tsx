@@ -25,7 +25,7 @@ import type { FieldKey } from './fields';
 import { coverPhotos, listPhotos, type Photo } from './photos';
 import { getPref, type PrefKey } from './prefs';
 import { getServo, listServos, type Servo } from './servos';
-import { applySettings, readSettings } from './settings';
+import { activeSettings, applySettings, readSettings } from './settings';
 import { listCars, listTodos, type CarWithValues, type Todo } from './repo';
 
 export type Mutate = <T>(fn: (db: Db) => T) => T;
@@ -124,7 +124,7 @@ export function usePhotos(carId: string): Photo[] {
 export function useCoverPhotos(): Map<string, string> {
   const { db } = useStore();
 
-  return coverPhotos(db);
+  return coverPhotos(db, activeSettings.coverPhoto);
 }
 
 /** One car's maintenance to-dos, open first then done, re-read after every mutation. */

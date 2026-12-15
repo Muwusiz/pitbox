@@ -6,6 +6,7 @@ import {
   Host,
   Picker,
   Section,
+  Spacer,
   Stepper,
   Text,
   TextField,
@@ -15,23 +16,27 @@ import {
 import {
   autocorrectionDisabled,
   buttonStyle,
+  contentShape,
   datePickerStyle,
   font,
   foregroundStyle,
   frame,
   keyboardType,
   pickerStyle,
+  shapes,
   tag,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { fieldHint, fieldLabel } from '@/data/display';
+import type { CopySource } from '@/data/copy';
+import { fieldHint, fieldLabel, formatFieldValue } from '@/data/display';
 import {
   CUSTOM_PITCH,
   PITCH_OPTIONS,
   editKindForField,
+  editorFieldKey,
   evaluateBestSpeed,
   evaluateCells,
   evaluateFieldInput,
@@ -44,8 +49,9 @@ import {
   pitchSelection,
   unitForField,
 } from '@/data/edit';
+import type { FieldKey } from '@/data/fields';
 import { setValue, type CarWithValues } from '@/data/repo';
-import { useMutate } from '@/data/store';
+import { useCopySources, useMutate } from '@/data/store';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const hintStyle = [font({ textStyle: 'footnote' }), foregroundStyle(secondary)];
@@ -82,6 +88,9 @@ export function EditFieldForm({ car, fieldKey }: { car: CarWithValues; fieldKey:
   const [speedDate, setSpeedDate] = useState(() =>
     initialDateObject(car.values.best_speed_date)
   );
+
+  const copyFieldKey = editorFieldKey(fieldKey) as FieldKey;
+  const copySourceList = useCopySources(car.id, copyFieldKey);
 
   const fieldResult = evaluateFieldInput(fieldKey, stored, input);
   const cellsResult = evaluateCells(storedCellsValue, cells);
@@ -173,6 +182,19 @@ export function EditFieldForm({ car, fieldKey }: { car: CarWithValues; fieldKey:
       });
     } else {
       mutate((db) => setValue(db, car.id, fieldKey, null));
+    }
+
+    router.back();
+  };
+
+  const copyFrom = (source: CopySource) => {
+    if (copyFieldKey === 'best_speed_kmh') {
+      mutate((db) => {
+        setValue(db, car.id, 'best_speed_kmh', source.value);
+        setValue(db, car.id, 'best_speed_date', source.date ?? null);
+      });
+    } else {
+      mutate((db) => setValue(db, car.id, copyFieldKey, source.value));
     }
 
     router.back();
@@ -314,6 +336,35 @@ export function EditFieldForm({ car, fieldKey }: { car: CarWithValues; fieldKey:
       <Host style={styles.host} useViewportSizeMeasurement>
         <Form>
           {renderControl()}
+          {copySourceList.length > 0 ? (
+            <Section title="Copy from another car">
+              {copySourceList.map((source) => {
+                const formatted = formatFieldValue(copyFieldKey, source.value);
+                const display = formatted.unit
+                  ? `${formatted.value} ${formatted.unit}`
+                  : formatted.value;
+
+                return (
+                  <Button
+                    key={source.carId}
+                    onPress={() => copyFrom(source)}
+                    modifiers={[buttonStyle('plain')]}>
+                    <HStack
+                      spacing={8}
+                      alignment="center"
+                      modifiers={[
+                        frame({ maxWidth: Infinity, alignment: 'leading' }),
+                        contentShape(shapes.rectangle()),
+                      ]}>
+                      <Text>{source.carName}</Text>
+                      <Spacer />
+                      <Text modifiers={[foregroundStyle(secondary)]}>{display}</Text>
+                    </HStack>
+                  </Button>
+                );
+              })}
+            </Section>
+          ) : null}
           {hasStoredValue ? (
             <Section>
               <Button

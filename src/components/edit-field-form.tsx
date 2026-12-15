@@ -2,13 +2,15 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { fieldHint, fieldLabel } from '@/data/display';
+import type { CopySource } from '@/data/copy';
+import { fieldHint, fieldLabel, formatFieldValue } from '@/data/display';
 import {
   CELLS_MAX,
   CELLS_MIN,
   CUSTOM_PITCH,
   PITCH_OPTIONS,
   editKindForField,
+  editorFieldKey,
   evaluateBestSpeed,
   evaluateCells,
   evaluateFieldInput,
@@ -20,8 +22,9 @@ import {
   pitchSelection,
   unitForField,
 } from '@/data/edit';
+import type { FieldKey } from '@/data/fields';
 import { setValue, type CarWithValues } from '@/data/repo';
-import { useMutate } from '@/data/store';
+import { useCopySources, useMutate } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
 
 /** Editing one car field in the web preview. iOS gets the native form instead. */
@@ -40,6 +43,9 @@ export function EditFieldForm({ car, fieldKey }: { car: CarWithValues; fieldKey:
   const [speedDateText, setSpeedDateText] = useState(() =>
     initialDateString(car.values.best_speed_date)
   );
+
+  const copyFieldKey = editorFieldKey(fieldKey) as FieldKey;
+  const copySourceList = useCopySources(car.id, copyFieldKey);
 
   const fieldResult = evaluateFieldInput(fieldKey, stored, input);
   const cellsResult = evaluateCells(storedCellsValue, cells);
@@ -131,6 +137,19 @@ export function EditFieldForm({ car, fieldKey }: { car: CarWithValues; fieldKey:
       });
     } else {
       mutate((db) => setValue(db, car.id, fieldKey, null));
+    }
+
+    router.back();
+  };
+
+  const copyFrom = (source: CopySource) => {
+    if (copyFieldKey === 'best_speed_kmh') {
+      mutate((db) => {
+        setValue(db, car.id, 'best_speed_kmh', source.value);
+        setValue(db, car.id, 'best_speed_date', source.date ?? null);
+      });
+    } else {
+      mutate((db) => setValue(db, car.id, copyFieldKey, source.value));
     }
 
     router.back();
@@ -297,6 +316,32 @@ export function EditFieldForm({ car, fieldKey }: { car: CarWithValues; fieldKey:
         </Pressable>
       </View>
       {renderControl()}
+      {copySourceList.length > 0 ? (
+        <View style={styles.copySection}>
+          <Text style={styles.copyTitle}>Copy from another car</Text>
+          <View style={styles.copyGroup}>
+            {copySourceList.map((source) => {
+              const formatted = formatFieldValue(copyFieldKey, source.value);
+              const display = formatted.unit
+                ? `${formatted.value} ${formatted.unit}`
+                : formatted.value;
+
+              return (
+                <Pressable
+                  key={source.carId}
+                  accessibilityRole="button"
+                  onPress={() => copyFrom(source)}
+                  style={({ pressed }) => [styles.copyRow, pressed && styles.pressed]}>
+                  <Text style={styles.copyCarName} numberOfLines={1}>
+                    {source.carName}
+                  </Text>
+                  <Text style={styles.secondary}>{display}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ) : null}
       {hasStoredValue ? (
         <Pressable
           accessibilityRole="button"
@@ -427,5 +472,33 @@ const styles = StyleSheet.create({
   clearLabel: {
     fontSize: 17,
     color: '#FF453A',
+  },
+  copySection: {
+    gap: 8,
+  },
+  copyTitle: {
+    marginLeft: 16,
+    fontSize: 13,
+    color: systemColors.secondaryLabel,
+  },
+  copyGroup: {
+    overflow: 'hidden',
+    borderRadius: 10,
+    backgroundColor: systemColors.systemBackground,
+  },
+  copyRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: systemColors.systemBackground,
+  },
+  copyCarName: {
+    flexShrink: 1,
+    fontSize: 17,
+    color: systemColors.label,
   },
 });

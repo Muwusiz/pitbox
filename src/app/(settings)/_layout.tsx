@@ -1,5 +1,7 @@
 import { Stack } from 'expo-router';
 
+import { accentHex } from '@/data/settings';
+import { useDataVersion } from '@/data/store';
 import { stackScreenOptions } from '@/lib/stack-options';
 import { systemColors } from '@/lib/system-colors';
 
@@ -10,15 +12,31 @@ export const unstable_settings = {
 };
 
 export default function SettingsLayout() {
+  useDataVersion();
+
   return (
     <Stack
       screenOptions={{
         ...stackScreenOptions,
+        headerTintColor: accentHex(),
         contentStyle: { backgroundColor: systemColors.systemGroupedBackground },
       }}>
       <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+      <Stack.Screen name="garage-stats" options={{ title: 'Stats on each car' }} />
+      <Stack.Screen name="section-order" options={{ title: 'Section order' }} />
+      <Stack.Screen
+        name="volts"
+        options={{
+          title: 'Volts per cell',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
       <Stack.Screen name="servos" options={{ title: 'Servos' }} />
       <Stack.Screen name="escs" options={{ title: 'ESCs' }} />
+      <Stack.Screen name="deleted" options={{ title: 'Recently Deleted' }} />
       <Stack.Screen
         name="servo/new"
         options={{

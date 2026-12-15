@@ -7,6 +7,7 @@
  */
 import type { Db } from './db';
 import { getRepoDeps, type HistoryEntry } from './repo';
+import type { CoverPhotoMode } from './settings';
 
 export interface Photo {
   id: string;
@@ -173,22 +174,101 @@ export function coverPhoto(db: Db, carId: string): Photo | undefined {
   );
 }
 
-/** Every car's first active photo, in one query. */
-export function coverPhotos(db: Db): Map<string, string> {
+/** Whole local calendar days since 1 January 1970. */
+function localDayIndex(date: Date): number {
+  return Math.floor(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000
+  );
+}
+
+/**
+ * Every car's cover photo in one query. `first` uses the first active photo;
+ * `daily` picks photo number `dayIndex % count` on the local day.
+ */
+export function coverPhotos(
+  db: Db,
+  mode: CoverPhotoMode = 'first',
+  now: Date = new Date()
+): Map<string, string> {
   const rows = db.all<{ car_id: string; file_path: string }>(
     `SELECT car_id, file_path FROM photos
      WHERE deleted_at IS NULL
      ORDER BY car_id ASC, sort_order ASC, created_at ASC, id ASC`
   );
-  const covers = new Map<string, string>();
+  const byCar = new Map<string, string[]>();
 
   for (const row of rows) {
-    if (!covers.has(row.car_id)) {
-      covers.set(row.car_id, row.file_path);
+    const paths = byCar.get(row.car_id) ?? [];
+
+    paths.push(row.file_path);
+    byCar.set(row.car_id, paths);
+  }
+
+  const dayIndex = localDayIndex(now);
+  const covers = new Map<string, string>();
+
+  for (const [carId, paths] of byCar) {
+    if (paths.length === 0) {
+      continue;
     }
+
+    const index =
+      mode === 'daily' ? ((dayIndex % paths.length) + paths.length) % paths.length : 0;
+
+    covers.set(carId, paths[index]);
   }
 
   return covers;
+}
+
+function purgeCutoff(olderThanDays: number): string {
+  const now = Date.parse(getRepoDeps().now());
+
+  return new Date(now - olderThanDays * 86_400_000).toISOString();
+}
+
+/** How many soft-deleted photos are older than `olderThanDays` days. */
+export function countPurgeablePhotos(db: Db, olderThanDays: number): number {
+  const row = db.get<{ count: number }>(
+    `SELECT COUNT(*) AS count FROM photos
+     WHERE deleted_at IS NOT NULL AND deleted_at < ?`,
+    [purgeCutoff(olderThanDays)]
+  );
+
+  return row?.count ?? 0;
+}
+
+/**
+ * Permanently remove soft-deleted photos older than `olderThanDays` days and
+ * call `deleteFile` with each removed photo's relative path.
+ */
+export function purgeDeletedPhotos(
+  db: Db,
+  olderThanDays: number,
+  deleteFile: (relativePath: string) => void
+): number {
+  const rows = db.all<{ id: string; file_path: string }>(
+    `SELECT id, file_path FROM photos
+     WHERE deleted_at IS NOT NULL AND deleted_at < ?
+     ORDER BY deleted_at ASC, id ASC`,
+    [purgeCutoff(olderThanDays)]
+  );
+
+  if (rows.length === 0) {
+    return 0;
+  }
+
+  db.transaction(() => {
+    for (const row of rows) {
+      db.run('DELETE FROM photos WHERE id = ?', [row.id]);
+    }
+  });
+
+  for (const row of rows) {
+    deleteFile(row.file_path);
+  }
+
+  return rows.length;
 }
 
 function requireCar(db: Db, carId: string): void {

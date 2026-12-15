@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
-  FIELD_SECTIONS,
+  orderedSections,
   calculatedRows,
   fieldLabel,
   fieldRows,
@@ -78,6 +78,10 @@ export function CarDetails({ car }: { car: CarWithValues }) {
     router.push(`/car/${car.id}/rename`);
   };
 
+  const openHistory = () => {
+    router.push(`/car/${car.id}/history`);
+  };
+
   const openPhoto = (photoId: string) => {
     router.push(`/car/${car.id}/photo/${photoId}`);
   };
@@ -91,7 +95,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
       {photos.length > 0 ? (
         <PhotoGallery photos={photos} onPressPhoto={openPhoto} />
       ) : null}
-      {FIELD_SECTIONS.map((section) => {
+      {orderedSections().map((section) => {
         if (section.key === 'servo' && !sectionHasValues(car.values, section.key)) {
           return null;
         }
@@ -240,6 +244,12 @@ export function CarDetails({ car }: { car: CarWithValues }) {
           onPress={rename}
           style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
           <Text style={styles.actionLabel}>Rename</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={openHistory}
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+          <Text style={styles.actionLabel}>History</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"

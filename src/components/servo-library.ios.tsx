@@ -7,6 +7,7 @@ import {
   frame,
   monospacedDigit,
   shapes,
+  tint,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, Text as RNText } from 'react-native';
@@ -153,7 +154,7 @@ export function ServoLibrary() {
                   <SwipeActions.Actions edge="trailing">
                     <Button
                       label="Delete"
-                      role="destructive"
+                      modifiers={[tint('red')]}
                       onPress={() => remove(servo)}
                     />
                   </SwipeActions.Actions>

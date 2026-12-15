@@ -1,8 +1,8 @@
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { escLabel, type Esc } from '@/data/escs';
+import { carsUsingEsc, escLabel, type Esc } from '@/data/escs';
 import { setValue, type CarWithValues } from '@/data/repo';
 import { useEscs, useMutate, useRecentEscs } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
@@ -58,8 +58,39 @@ export function EscPicker({ car }: { car: CarWithValues }) {
   // Picked most recently on any car, so the usual ESCs are one tap away.
   const recent = useRecentEscs(5);
   const [query, setQuery] = useState('');
+  const [usedBy, setUsedBy] = useState<Map<string, string[]>>(() => new Map());
+  const requested = useRef(new Set<string>());
   const currentId = (car.values.esc_id ?? '').trim();
   const groups = groupEscs(escs, query);
+
+  useEffect(() => {
+    const missing = escs.map((esc) => esc.id).filter((id) => !requested.current.has(id));
+
+    if (missing.length === 0) {
+      return;
+    }
+
+    for (const id of missing) {
+      requested.current.add(id);
+    }
+
+    let next = new Map<string, string[]>();
+
+    mutate((db) => {
+      next = new Map(usedBy);
+
+      for (const id of missing) {
+        next.set(
+          id,
+          carsUsingEsc(db, id)
+            .filter((used) => used.id !== car.id)
+            .map((used) => used.name),
+        );
+      }
+    });
+
+    setUsedBy(next);
+  }, [mutate, escs, usedBy, car.id]);
 
   const addNew = () => {
     router.push(`/car/${car.id}/pick/new-esc`);
@@ -110,17 +141,26 @@ export function EscPicker({ car }: { car: CarWithValues }) {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Recent</Text>
           <View style={styles.group}>
-            {recent.map((esc) => (
-              <Pressable
-                key={esc.id}
-                accessibilityRole="button"
-                accessibilityState={{ selected: esc.id === currentId }}
-                onPress={() => choose(esc)}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                <Text style={styles.label}>{escLabel(esc)}</Text>
-                {esc.id === currentId ? <Text style={styles.action}>✓</Text> : null}
-              </Pressable>
-            ))}
+            {recent.map((esc) => {
+              const names = usedBy.get(esc.id) ?? [];
+
+              return (
+                <Pressable
+                  key={esc.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: esc.id === currentId }}
+                  onPress={() => choose(esc)}
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                  <View style={styles.rowText}>
+                    <Text style={styles.label}>{escLabel(esc)}</Text>
+                    {names.length > 0 ? (
+                      <Text style={styles.secondary}>{`Used by ${names.join(', ')}`}</Text>
+                    ) : null}
+                  </View>
+                  {esc.id === currentId ? <Text style={styles.action}>✓</Text> : null}
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       ) : null}
@@ -130,6 +170,7 @@ export function EscPicker({ car }: { car: CarWithValues }) {
           <View style={styles.group}>
             {group.escs.map((esc) => {
               const current = esc.id === currentId;
+              const names = usedBy.get(esc.id) ?? [];
 
               return (
                 <Pressable
@@ -138,7 +179,12 @@ export function EscPicker({ car }: { car: CarWithValues }) {
                   accessibilityState={{ selected: current }}
                   onPress={() => choose(esc)}
                   style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <Text style={styles.label}>{escLabel(esc)}</Text>
+                  <View style={styles.rowText}>
+                    <Text style={styles.label}>{escLabel(esc)}</Text>
+                    {names.length > 0 ? (
+                      <Text style={styles.secondary}>{`Used by ${names.join(', ')}`}</Text>
+                    ) : null}
+                  </View>
                   {current ? <Text style={styles.action}>✓</Text> : null}
                 </Pressable>
               );
@@ -199,10 +245,18 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: systemColors.systemBackground,
   },
+  rowText: {
+    flex: 1,
+    gap: 2,
+  },
   label: {
     flexShrink: 1,
     fontSize: 17,
     color: systemColors.label,
+  },
+  secondary: {
+    fontSize: 15,
+    color: systemColors.secondaryLabel,
   },
   addLabel: {
     fontSize: 17,

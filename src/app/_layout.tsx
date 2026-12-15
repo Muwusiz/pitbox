@@ -2,6 +2,25 @@ import { DarkTheme, ThemeProvider } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { DataProvider } from '@/data/data-provider';
+import { accentHex } from '@/data/settings';
+import { useDataVersion } from '@/data/store';
+
+function RootTabs() {
+  useDataVersion();
+
+  return (
+    <NativeTabs tintColor={accentHex()}>
+      <NativeTabs.Trigger name="(garage)">
+        <NativeTabs.Trigger.Label>Garage</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'car', selected: 'car.fill' }} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(settings)">
+        <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="gearshape" />
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
 
 export default function RootLayout() {
   return (
@@ -9,16 +28,7 @@ export default function RootLayout() {
     // draws native headers, back buttons and menus in light mode.
     <ThemeProvider value={DarkTheme}>
       <DataProvider>
-        <NativeTabs>
-          <NativeTabs.Trigger name="(garage)">
-            <NativeTabs.Trigger.Label>Garage</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf={{ default: 'car', selected: 'car.fill' }} />
-          </NativeTabs.Trigger>
-          <NativeTabs.Trigger name="(settings)">
-            <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf="gearshape" />
-          </NativeTabs.Trigger>
-        </NativeTabs>
+        <RootTabs />
       </DataProvider>
     </ThemeProvider>
   );

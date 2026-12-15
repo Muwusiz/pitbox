@@ -9,6 +9,7 @@ import {
   resetRepoDeps,
   setRepoDeps,
   setValue,
+  undo,
   type HistoryEntry,
 } from './repo';
 import {
@@ -275,5 +276,73 @@ describe('servos', () => {
       updateServo(db, 'missing', { brand: 'Savox', model: '1257TG', ratings: [] })
     ).toThrow('Servo missing no longer exists.');
     expect(() => deleteServo(db, 'missing')).toThrow('Servo missing no longer exists.');
+  });
+
+  it('undoes and redoes create, edit and delete through history', () => {
+    const db = setup();
+    const servo = addServo(db, {
+      brand: 'Savox',
+      model: '1257TG',
+      ratings: [rating(6, 0.15, 10)],
+    });
+    const create = servoHistory(db)[0];
+
+    const undoCreate = undo(db, create.id);
+
+    expect(undoCreate).toMatchObject({
+      car_id: null,
+      kind: 'undo',
+      target: 'servo',
+      target_id: servo.id,
+      undoes_id: create.id,
+    });
+    expect(getServo(db, servo.id)?.deleted_at).not.toBeNull();
+    expect(listServos(db)).toEqual([]);
+
+    undo(db, undoCreate.id);
+    expect(listServos(db).map((item) => item.id)).toEqual([servo.id]);
+
+    updateServo(db, servo.id, {
+      brand: 'Savox',
+      model: '1257TG Plus',
+      ratings: [rating(8.4, 0.09, 15), rating(6.6, 0.13, 13)],
+    });
+    const edit = servoHistory(db)[servoHistory(db).length - 1];
+
+    const undoEdit = undo(db, edit.id);
+
+    expect(getServo(db, servo.id)).toMatchObject({
+      brand: 'Savox',
+      model: '1257TG',
+      ratings: [rating(6, 0.15, 10)],
+    });
+    expect(undoEdit).toMatchObject({
+      kind: 'undo',
+      target: 'servo',
+      target_id: servo.id,
+      undoes_id: edit.id,
+    });
+    expect(JSON.parse(undoEdit.new_value as string)).toEqual({
+      brand: 'Savox',
+      model: '1257TG',
+      ratings: [rating(6, 0.15, 10)],
+    });
+
+    undo(db, undoEdit.id);
+    expect(getServo(db, servo.id)).toMatchObject({
+      model: '1257TG Plus',
+      ratings: [rating(6.6, 0.13, 13), rating(8.4, 0.09, 15)],
+    });
+
+    deleteServo(db, servo.id);
+    const remove = servoHistory(db)[servoHistory(db).length - 1];
+
+    undo(db, remove.id);
+    expect(getServo(db, servo.id)?.deleted_at).toBeNull();
+    expect(listServos(db).map((item) => item.id)).toEqual([servo.id]);
+
+    undo(db, history(db)[history(db).length - 1].id);
+    expect(getServo(db, servo.id)?.deleted_at).not.toBeNull();
+    expect(listServos(db)).toEqual([]);
   });
 });

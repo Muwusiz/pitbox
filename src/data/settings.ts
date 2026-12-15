@@ -83,6 +83,48 @@ export const GARAGE_STATS: readonly GarageStat[] = [
   'todos',
 ];
 
+/** Full labels for the Garage stats checklist. */
+export const GARAGE_STAT_LABELS: Record<GarageStat, string> = {
+  top_speed: 'Calculated top speed',
+  voltage: 'Voltage',
+  best_speed: 'Best measured speed',
+  motor_kv: 'Motor kV',
+  todos: 'To-dos',
+};
+
+/** Shorter labels for the Settings row summary. */
+export const GARAGE_STAT_SUMMARY_LABELS: Record<GarageStat, string> = {
+  top_speed: 'Top speed',
+  voltage: 'Voltage',
+  best_speed: 'Best measured speed',
+  motor_kv: 'Motor kV',
+  todos: 'To-dos',
+};
+
+export const MIN_VOLTS_PER_CELL = 1;
+export const MAX_VOLTS_PER_CELL = 10;
+
+/** Parse a typed volts-per-cell value; null when it is not a number from 1 to 10. */
+export function parseVoltsPerCellInput(input: string): number | null {
+  const trimmed = input.trim();
+
+  if (trimmed === '') {
+    return null;
+  }
+
+  const value = Number(trimmed);
+
+  if (
+    !Number.isFinite(value) ||
+    value < MIN_VOLTS_PER_CELL ||
+    value > MAX_VOLTS_PER_CELL
+  ) {
+    return null;
+  }
+
+  return value;
+}
+
 export const DEFAULT_SETTINGS: AppSettings = {
   units: { speed: 'mph', weight: 'lb', torque: 'oz-in', length: 'mm' },
   voltsPerCell: 3.7,

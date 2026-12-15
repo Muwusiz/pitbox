@@ -8,28 +8,31 @@ import {
   Section,
   Spacer,
   Text,
+  VStack,
   useNativeState,
 } from '@expo/ui/swift-ui';
 import {
   buttonStyle,
   contentShape,
+  font,
   foregroundStyle,
   frame,
   searchable,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { escLabel, type Esc } from '@/data/escs';
+import { carsUsingEsc, escLabel, type Esc } from '@/data/escs';
 import { setValue, type CarWithValues } from '@/data/repo';
+import { accentHex } from '@/data/settings';
 import { useEscs, useMutate, useRecentEscs } from '@/data/store';
 
 const primary = { type: 'hierarchical', style: 'primary' } as const;
-// iOS system blue in dark mode, the app's tint until the accent setting (M7).
-const accent = '#0A84FF';
+const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const destructiveRed = '#FF453A';
+const secondaryLine = [font({ textStyle: 'subheadline' }), foregroundStyle(secondary)];
 
 const PRIORITY_BRANDS = ['castle creations', 'hobbywing'];
 
@@ -78,13 +81,45 @@ function groupEscs(escs: Esc[], query: string): BrandGroup[] {
 export function EscPicker({ car }: { car: CarWithValues }) {
   const router = useRouter();
   const mutate = useMutate();
+  const accent = accentHex();
   const escs = useEscs();
   // Picked most recently on any car, so the usual ESCs are one tap away.
   const recent = useRecentEscs(5);
   const searchState = useNativeState('');
   const [query, setQuery] = useState('');
+  const [usedBy, setUsedBy] = useState<Map<string, string[]>>(() => new Map());
+  const requested = useRef(new Set<string>());
   const currentId = (car.values.esc_id ?? '').trim();
   const groups = groupEscs(escs, query);
+
+  useEffect(() => {
+    const missing = escs.map((esc) => esc.id).filter((id) => !requested.current.has(id));
+
+    if (missing.length === 0) {
+      return;
+    }
+
+    for (const id of missing) {
+      requested.current.add(id);
+    }
+
+    let next = new Map<string, string[]>();
+
+    mutate((db) => {
+      next = new Map(usedBy);
+
+      for (const id of missing) {
+        next.set(
+          id,
+          carsUsingEsc(db, id)
+            .filter((used) => used.id !== car.id)
+            .map((used) => used.name),
+        );
+      }
+    });
+
+    setUsedBy(next);
+  }, [mutate, escs, usedBy, car.id]);
 
   const addNew = () => {
     router.push(`/car/${car.id}/pick/new-esc`);
@@ -100,23 +135,32 @@ export function EscPicker({ car }: { car: CarWithValues }) {
     router.back();
   };
 
-  const renderRow = (esc: Esc, label: string) => (
-    <Button key={esc.id} onPress={() => choose(esc)} modifiers={[buttonStyle('plain')]}>
-      <HStack
-        spacing={8}
-        alignment="center"
-        modifiers={[
-          frame({ maxWidth: Infinity, alignment: 'leading' }),
-          contentShape(shapes.rectangle()),
-        ]}>
-        <Text modifiers={[foregroundStyle(primary)]}>{label}</Text>
-        <Spacer />
-        {esc.id === currentId ? (
-          <Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} />
-        ) : null}
-      </HStack>
-    </Button>
-  );
+  const renderRow = (esc: Esc, label: string) => {
+    const names = usedBy.get(esc.id) ?? [];
+
+    return (
+      <Button key={esc.id} onPress={() => choose(esc)} modifiers={[buttonStyle('plain')]}>
+        <HStack
+          spacing={8}
+          alignment="center"
+          modifiers={[
+            frame({ maxWidth: Infinity, alignment: 'leading' }),
+            contentShape(shapes.rectangle()),
+          ]}>
+          <VStack alignment="leading" spacing={2}>
+            <Text modifiers={[foregroundStyle(primary)]}>{label}</Text>
+            {names.length > 0 ? (
+              <Text modifiers={secondaryLine}>{`Used by ${names.join(', ')}`}</Text>
+            ) : null}
+          </VStack>
+          <Spacer />
+          {esc.id === currentId ? (
+            <Image systemName="checkmark" modifiers={[foregroundStyle(accent)]} />
+          ) : null}
+        </HStack>
+      </Button>
+    );
+  };
 
   return (
     <>

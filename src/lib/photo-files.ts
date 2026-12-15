@@ -56,3 +56,12 @@ export async function importPhoto(
 export function photoUri(relativePath: string): string {
   return new File(Paths.document, relativePath).uri;
 }
+
+/** Permanently delete a stored photo file. Does nothing if it is already gone. */
+export function deletePhotoFile(relativePath: string): void {
+  const file = new File(Paths.document, relativePath);
+
+  if (file.exists) {
+    file.delete();
+  }
+}

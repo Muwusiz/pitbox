@@ -1,6 +1,9 @@
 import { Button, Host } from '@expo/ui/swift-ui';
-import { buttonStyle, controlSize } from '@expo/ui/swift-ui/modifiers';
+import { buttonStyle, controlSize, tint } from '@expo/ui/swift-ui/modifiers';
 import { useRouter } from 'expo-router';
+
+import { accentHex } from '@/data/settings';
+import { useDataVersion } from '@/data/store';
 
 /**
  * The main action on the garage screen: SwiftUI's own prominent glass button
@@ -8,6 +11,7 @@ import { useRouter } from 'expo-router';
  */
 export function AddCarButton() {
   const router = useRouter();
+  useDataVersion();
 
   return (
     <Host matchContents>
@@ -15,7 +19,7 @@ export function AddCarButton() {
         label="Add car"
         systemImage="plus"
         onPress={() => router.push('/new-car')}
-        modifiers={[buttonStyle('glassProminent'), controlSize('large')]}
+        modifiers={[buttonStyle('glassProminent'), controlSize('large'), tint(accentHex())]}
       />
     </Host>
   );

@@ -707,6 +707,10 @@ function applyEntry(db: Db, entry: HistoryEntry, forward: boolean, at: string): 
       return applyMaintenanceChange(db, entry, forward, at);
     case 'photo':
       return applyPhotoChange(db, entry, forward, at);
+    case 'servo':
+      return applyServoChange(db, entry, forward, at);
+    case 'esc':
+      return applyEscChange(db, entry, forward, at);
     default:
       throw new Error(`Cannot undo: unknown history target "${entry.target}".`);
   }
@@ -936,6 +940,235 @@ function applyPhotoChange(
     default:
       throw new Error(
         `Cannot undo: unsupported photo history kind "${entry.kind}".`
+      );
+  }
+}
+
+interface SerializedServoRating {
+  voltage: number;
+  speed_s60: number | null;
+  torque_kgcm: number | null;
+}
+
+interface SerializedServo {
+  brand: string | null;
+  model: string | null;
+  ratings: SerializedServoRating[];
+}
+
+interface SerializedEsc {
+  brand: string | null;
+  model: string | null;
+}
+
+function parseSerialized(raw: string | null, entry: HistoryEntry, what: string): unknown {
+  if (raw === null) {
+    throw new Error(`Cannot undo: history entry ${entry.id} has no ${what}.`);
+  }
+
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    throw new Error(`Cannot undo: history entry ${entry.id} has invalid ${what}.`);
+  }
+}
+
+function optionalNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function parseServoState(raw: string | null, entry: HistoryEntry): SerializedServo {
+  const parsed = parseSerialized(raw, entry, 'servo data');
+
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new Error(`Cannot undo: history entry ${entry.id} has invalid servo data.`);
+  }
+
+  const source = parsed as Record<string, unknown>;
+  const ratings: SerializedServoRating[] = [];
+
+  if (Array.isArray(source.ratings)) {
+    for (const item of source.ratings) {
+      if (typeof item !== 'object' || item === null) {
+        continue;
+      }
+
+      const rating = item as Record<string, unknown>;
+      const voltage = optionalNumber(rating.voltage);
+
+      if (voltage === null) {
+        continue;
+      }
+
+      ratings.push({
+        voltage,
+        speed_s60: optionalNumber(rating.speed_s60),
+        torque_kgcm: optionalNumber(rating.torque_kgcm),
+      });
+    }
+  }
+
+  ratings.sort((a, b) => a.voltage - b.voltage);
+
+  return {
+    brand: typeof source.brand === 'string' ? source.brand : null,
+    model: typeof source.model === 'string' ? source.model : null,
+    ratings,
+  };
+}
+
+function parseEscState(raw: string | null, entry: HistoryEntry): SerializedEsc {
+  const parsed = parseSerialized(raw, entry, 'ESC data');
+
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new Error(`Cannot undo: history entry ${entry.id} has invalid ESC data.`);
+  }
+
+  const source = parsed as Record<string, unknown>;
+
+  return {
+    brand: typeof source.brand === 'string' ? source.brand : null,
+    model: typeof source.model === 'string' ? source.model : null,
+  };
+}
+
+function serializeServo(
+  db: Db,
+  row: { id: string; brand: string | null; model: string | null }
+): string {
+  const ratings = db.all<SerializedServoRating>(
+    `SELECT voltage, speed_s60, torque_kgcm FROM servo_ratings
+     WHERE servo_id = ? ORDER BY voltage ASC`,
+    [row.id]
+  );
+
+  return JSON.stringify({ brand: row.brand, model: row.model, ratings });
+}
+
+function applyServoChange(
+  db: Db,
+  entry: HistoryEntry,
+  forward: boolean,
+  at: string
+): AppliedChange {
+  if (!entry.target_id) {
+    throw new Error(`Cannot undo: history entry ${entry.id} has no servo.`);
+  }
+
+  const servoId = entry.target_id;
+  const row = db.get<{
+    id: string;
+    brand: string | null;
+    model: string | null;
+    deleted_at: string | null;
+  }>('SELECT id, brand, model, deleted_at FROM servos WHERE id = ?', [servoId]);
+
+  if (!row) {
+    throw new Error(`Cannot undo: servo ${servoId} no longer exists.`);
+  }
+
+  switch (entry.kind) {
+    case 'create': {
+      const next = forward ? null : at;
+
+      db.run('UPDATE servos SET deleted_at = ? WHERE id = ?', [next, servoId]);
+
+      return { oldValue: row.deleted_at, newValue: next };
+    }
+    case 'delete':
+    case 'restore': {
+      const deleting = entry.kind === 'delete' ? forward : !forward;
+      const next = deleting ? at : null;
+
+      db.run('UPDATE servos SET deleted_at = ? WHERE id = ?', [next, servoId]);
+
+      return { oldValue: row.deleted_at, newValue: next };
+    }
+    case 'edit': {
+      const next = parseServoState(
+        forward ? entry.new_value : entry.old_value,
+        entry
+      );
+      const previous = serializeServo(db, row);
+
+      db.run('UPDATE servos SET brand = ?, model = ? WHERE id = ?', [
+        next.brand,
+        next.model,
+        servoId,
+      ]);
+      db.run('DELETE FROM servo_ratings WHERE servo_id = ?', [servoId]);
+
+      for (const rating of next.ratings) {
+        db.run(
+          `INSERT INTO servo_ratings (servo_id, voltage, speed_s60, torque_kgcm)
+           VALUES (?, ?, ?, ?)`,
+          [servoId, rating.voltage, rating.speed_s60, rating.torque_kgcm]
+        );
+      }
+
+      return { oldValue: previous, newValue: JSON.stringify(next) };
+    }
+    default:
+      throw new Error(
+        `Cannot undo: unsupported servo history kind "${entry.kind}".`
+      );
+  }
+}
+
+function applyEscChange(
+  db: Db,
+  entry: HistoryEntry,
+  forward: boolean,
+  at: string
+): AppliedChange {
+  if (!entry.target_id) {
+    throw new Error(`Cannot undo: history entry ${entry.id} has no ESC.`);
+  }
+
+  const escId = entry.target_id;
+  const row = db.get<{
+    id: string;
+    brand: string | null;
+    model: string | null;
+    deleted_at: string | null;
+  }>('SELECT id, brand, model, deleted_at FROM escs WHERE id = ?', [escId]);
+
+  if (!row) {
+    throw new Error(`Cannot undo: ESC ${escId} no longer exists.`);
+  }
+
+  switch (entry.kind) {
+    case 'create': {
+      const next = forward ? null : at;
+
+      db.run('UPDATE escs SET deleted_at = ? WHERE id = ?', [next, escId]);
+
+      return { oldValue: row.deleted_at, newValue: next };
+    }
+    case 'delete':
+    case 'restore': {
+      const deleting = entry.kind === 'delete' ? forward : !forward;
+      const next = deleting ? at : null;
+
+      db.run('UPDATE escs SET deleted_at = ? WHERE id = ?', [next, escId]);
+
+      return { oldValue: row.deleted_at, newValue: next };
+    }
+    case 'edit': {
+      const next = parseEscState(forward ? entry.new_value : entry.old_value, entry);
+      const previous = JSON.stringify({ brand: row.brand, model: row.model });
+
+      db.run('UPDATE escs SET brand = ?, model = ? WHERE id = ?', [
+        next.brand,
+        next.model,
+        escId,
+      ]);
+
+      return { oldValue: previous, newValue: JSON.stringify(next) };
+    }
+    default:
+      throw new Error(
+        `Cannot undo: unsupported ESC history kind "${entry.kind}".`
       );
   }
 }

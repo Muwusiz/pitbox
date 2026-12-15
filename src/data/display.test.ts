@@ -9,9 +9,11 @@ import {
   fieldLabel,
   fieldRows,
   formatFieldValue,
+  orderedSections,
   sectionHasValues,
   servoRatingRows,
 } from './display';
+import { DEFAULT_SETTINGS, applySettings } from './settings';
 
 describe('DISPLAY_UNITS', () => {
   it('uses the pre-Settings defaults', () => {
@@ -161,16 +163,60 @@ describe('carStats', () => {
     tire_od_mm: '115',
   };
 
-  it('shows the calculated top speed and the pack voltage', () => {
-    expect(carStats(full)).toEqual(['91.4 mph calc', '6S · 22.2 V']);
+  afterEach(() => applySettings(DEFAULT_SETTINGS));
+
+  it('shows the default calculated top speed and pack voltage', () => {
+    expect(carStats(full)).toEqual(['91.4 mph calc', '6S', '22.2 V']);
   });
 
   it('shows only the pack voltage when the speed cannot be calculated', () => {
-    expect(carStats({ cells: '3' })).toEqual(['3S · 11.1 V']);
+    expect(carStats({ cells: '3' })).toEqual(['3S', '11.1 V']);
   });
 
   it('shows nothing for an empty car', () => {
     expect(carStats({})).toEqual([]);
+  });
+
+  it('follows the chosen stats and their order, with open to-dos', () => {
+    applySettings({
+      ...DEFAULT_SETTINGS,
+      garageStats: ['todos', 'motor_kv', 'best_speed', 'top_speed', 'voltage'],
+    });
+
+    expect(carStats({ ...full, best_speed_kmh: '87.2' }, 3)).toEqual([
+      '3 to do',
+      '2050 kV',
+      '54.2 mph best',
+      '91.4 mph calc',
+      '6S',
+      '22.2 V',
+    ]);
+  });
+
+  it('skips stats a car has no value for', () => {
+    applySettings({
+      ...DEFAULT_SETTINGS,
+      garageStats: ['top_speed', 'voltage', 'best_speed', 'motor_kv', 'todos'],
+    });
+
+    expect(carStats({ motor_kv: '2050' }, 0)).toEqual(['2050 kV']);
+    expect(carStats({}, undefined)).toEqual([]);
+  });
+
+  it('uses the chosen speed unit and volts per cell', () => {
+    applySettings({
+      ...DEFAULT_SETTINGS,
+      units: { ...DEFAULT_SETTINGS.units, speed: 'km/h' },
+      voltsPerCell: 4.2,
+      garageStats: ['top_speed', 'voltage', 'best_speed'],
+    });
+
+    expect(carStats({ ...full, best_speed_kmh: '87.2' })).toEqual([
+      '167.0 km/h calc',
+      '6S',
+      '25.2 V',
+      '87.2 km/h best',
+    ]);
   });
 });
 
@@ -232,5 +278,32 @@ describe('sectionHasValues', () => {
     expect(sectionHasValues({ servo_id: 'servo-1' }, 'servo')).toBe(true);
     expect(sectionHasValues({ servo_id: '   ' }, 'servo')).toBe(false);
     expect(sectionHasValues({}, 'servo')).toBe(false);
+  });
+});
+
+describe('orderedSections', () => {
+  afterEach(() => applySettings(DEFAULT_SETTINGS));
+
+  it('follows the section order setting', () => {
+    expect(orderedSections().map((section) => section.key)).toEqual([
+      'car',
+      'electronics',
+      'servo',
+      'gearing',
+      'performance',
+    ]);
+
+    applySettings({
+      ...DEFAULT_SETTINGS,
+      sectionOrder: ['gearing', 'performance', 'car', 'electronics', 'servo'],
+    });
+
+    expect(orderedSections().map((section) => section.key)).toEqual([
+      'gearing',
+      'performance',
+      'car',
+      'electronics',
+      'servo',
+    ]);
   });
 });

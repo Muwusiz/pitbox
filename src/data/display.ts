@@ -8,7 +8,7 @@
 import { DEFAULT_VOLTS_PER_CELL, KM_PER_MPH, calcForCar } from './calc';
 import { fieldsInSection, getField, parseNumber, type FieldSection } from './fields';
 import type { ServoRating } from './servos';
-import { DISPLAY_UNITS, activeVoltsPerCell } from './settings';
+import { DISPLAY_UNITS, activeSettings, activeVoltsPerCell } from './settings';
 import {
   formatCells,
   lengthFromMm,
@@ -121,6 +121,13 @@ function formatDate(raw: string): string {
 }
 
 /** Label for a field key, in sentence case. */
+/** The car screen's sections in the order chosen in Settings. */
+export function orderedSections(): FieldSectionInfo[] {
+  const order = activeSettings.sectionOrder;
+
+  return [...FIELD_SECTIONS].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+}
+
 export function fieldLabel(fieldKey: string): string {
   return FIELD_LABELS[fieldKey] ?? fieldKey;
 }
@@ -238,26 +245,64 @@ export function calculatedRows(
 }
 
 /**
- * Up to two stats for a garage list row: the calculated top speed and the pack
- * voltage. Only the ones that exist are returned.
+ * The garage list stats chosen in Settings, in their chosen order. Stats a car
+ * has no value for are skipped. `todoCount` is the car's open to-do count.
  */
-export function carStats(values: Record<string, string | undefined> | null | undefined): string[] {
+export function carStats(
+  values: Record<string, string | undefined> | null | undefined,
+  todoCount?: number
+): string[] {
+  const source = values ?? {};
   const stats: string[] = [];
-  const calculation = calcForCar(values, activeVoltsPerCell());
+  const calculation = calcForCar(source, activeVoltsPerCell());
 
-  if (calculation.topSpeedKmh !== null) {
-    stats.push(`${withDecimals(calculation.topSpeedKmh / KM_PER_MPH, 1)} mph calc`);
-  }
+  for (const stat of activeSettings.garageStats) {
+    switch (stat) {
+      case 'top_speed': {
+        const speed = speedFromKmh(calculation.topSpeedKmh, DISPLAY_UNITS.speed);
 
-  const cells = parseNumber(values?.cells);
+        if (speed !== null) {
+          stats.push(`${withDecimals(speed, 1)} ${DISPLAY_UNITS.speed} calc`);
+        }
+        break;
+      }
+      case 'voltage': {
+        const cells = parseNumber(source.cells);
 
-  if (cells !== null) {
-    const formatted = formatCells(cells, activeVoltsPerCell());
+        if (cells !== null) {
+          const formatted = formatCells(cells, activeVoltsPerCell());
 
-    if (formatted.label) {
-      stats.push(
-        formatted.voltage ? `${formatted.label} · ${formatted.voltage}` : formatted.label
-      );
+          // Cell count and pack voltage, as in "6S · 22.2 V".
+          for (const part of [formatted.label, formatted.voltage]) {
+            if (part !== '') {
+              stats.push(part);
+            }
+          }
+        }
+        break;
+      }
+      case 'best_speed': {
+        const speed = speedFromKmh(parseNumber(source.best_speed_kmh), DISPLAY_UNITS.speed);
+
+        if (speed !== null) {
+          stats.push(`${withDecimals(speed, 1)} ${DISPLAY_UNITS.speed} best`);
+        }
+        break;
+      }
+      case 'motor_kv': {
+        const kv = parseNumber(source.motor_kv);
+
+        if (kv !== null) {
+          stats.push(`${trimmed(kv, 1)} kV`);
+        }
+        break;
+      }
+      case 'todos': {
+        if (todoCount !== undefined && Number.isFinite(todoCount) && todoCount > 0) {
+          stats.push(`${todoCount} to do`);
+        }
+        break;
+      }
     }
   }
 

@@ -1,10 +1,13 @@
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { accentHex } from '@/data/settings';
+import { useDataVersion } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
 
 export function AddCarButton() {
   const router = useRouter();
+  useDataVersion();
 
   return (
     <Pressable
@@ -12,7 +15,7 @@ export function AddCarButton() {
       accessibilityLabel="Add car"
       onPress={() => router.push('/new-car')}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-      <Text style={styles.label}>Add car</Text>
+      <Text style={[styles.label, { color: accentHex() }]}>Add car</Text>
     </Pressable>
   );
 }

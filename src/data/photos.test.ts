@@ -5,11 +5,13 @@ import type { Db } from './db';
 import { migrate } from './migrate';
 import {
   addPhoto,
+  countPurgeablePhotos,
   coverPhoto,
   coverPhotos,
   deletePhoto,
   listPhotos,
   movePhoto,
+  purgeDeletedPhotos,
 } from './photos';
 import {
   createCar,
@@ -231,6 +233,121 @@ describe('covers', () => {
     deletePhoto(db, first.id);
 
     expect(coverPhotos(db).get(firstCar.id)).toBe('photos/slash-2.jpg');
+  });
+
+  it('picks photo number dayIndex % count in local time for daily covers', () => {
+    const db = setup();
+    const firstCar = createCar(db, 'Slash');
+    const secondCar = createCar(db, 'Talion');
+    addPhoto(db, firstCar.id, 'photos/slash-1.jpg');
+    addPhoto(db, firstCar.id, 'photos/slash-2.jpg');
+    addPhoto(db, firstCar.id, 'photos/slash-3.jpg');
+    addPhoto(db, secondCar.id, 'photos/talion-1.jpg');
+    addPhoto(db, secondCar.id, 'photos/talion-2.jpg');
+
+    const day3 = new Date(2026, 0, 3, 12, 0, 0);
+    const day4 = new Date(2026, 0, 4, 12, 0, 0);
+    const index3 = Math.floor(Date.UTC(2026, 0, 3) / 86_400_000);
+    const index4 = Math.floor(Date.UTC(2026, 0, 4) / 86_400_000);
+    const slash = ['photos/slash-1.jpg', 'photos/slash-2.jpg', 'photos/slash-3.jpg'];
+    const talion = ['photos/talion-1.jpg', 'photos/talion-2.jpg'];
+
+    expect(coverPhotos(db, 'first', day3)).toEqual(
+      new Map([
+        [firstCar.id, 'photos/slash-1.jpg'],
+        [secondCar.id, 'photos/talion-1.jpg'],
+      ])
+    );
+    expect(coverPhotos(db, 'daily', day3)).toEqual(
+      new Map([
+        [firstCar.id, slash[index3 % slash.length]],
+        [secondCar.id, talion[index3 % talion.length]],
+      ])
+    );
+    expect(coverPhotos(db, 'daily', day4)).toEqual(
+      new Map([
+        [firstCar.id, slash[index4 % slash.length]],
+        [secondCar.id, talion[index4 % talion.length]],
+      ])
+    );
+    expect(coverPhotos(db, 'daily', day4).get(firstCar.id)).not.toBe(
+      coverPhotos(db, 'daily', day3).get(firstCar.id)
+    );
+  });
+});
+
+describe('purging deleted photos', () => {
+  it('hard-deletes old soft-deleted photos and calls deleteFile for each', () => {
+    const db = setup();
+    const car = createCar(db, 'Slash');
+
+    setRepoDeps({ now: () => '2026-01-01T00:00:00.000Z' });
+    const oldA = addPhoto(db, car.id, 'photos/old-a.jpg');
+    const oldB = addPhoto(db, car.id, 'photos/old-b.jpg');
+    const keep = addPhoto(db, car.id, 'photos/keep.jpg');
+    deletePhoto(db, oldA.id);
+    deletePhoto(db, oldB.id);
+
+    setRepoDeps({ now: () => '2026-01-20T00:00:00.000Z' });
+    const recent = addPhoto(db, car.id, 'photos/recent.jpg');
+    deletePhoto(db, recent.id);
+
+    setRepoDeps({ now: () => '2026-02-05T00:00:00.000Z' });
+    expect(countPurgeablePhotos(db, 30)).toBe(2);
+
+    const deleted: string[] = [];
+    const removed = purgeDeletedPhotos(db, 30, (path) => {
+      deleted.push(path);
+    });
+
+    expect(removed).toBe(2);
+    expect(deleted).toEqual(['photos/old-a.jpg', 'photos/old-b.jpg']);
+    expect(countPurgeablePhotos(db, 30)).toBe(0);
+    expect(
+      db
+        .all<{ file_path: string }>('SELECT file_path FROM photos ORDER BY file_path ASC')
+        .map((row) => row.file_path)
+    ).toEqual(['photos/keep.jpg', 'photos/recent.jpg']);
+
+    setRepoDeps({ now: () => '2026-02-20T00:00:00.000Z' });
+    expect(countPurgeablePhotos(db, 30)).toBe(1);
+    const later: string[] = [];
+    expect(
+      purgeDeletedPhotos(db, 30, (path) => {
+        later.push(path);
+      })
+    ).toBe(1);
+    expect(later).toEqual(['photos/recent.jpg']);
+    expect(listPhotos(db, car.id).map((photo) => photo.id)).toEqual([keep.id]);
+  });
+
+  it('does nothing when there are no photos old enough', () => {
+    const db = setup();
+    const car = createCar(db, 'Slash');
+
+    setRepoDeps({ now: () => '2026-01-01T00:00:00.000Z' });
+    const photo = addPhoto(db, car.id, 'photos/a.jpg');
+    deletePhoto(db, photo.id);
+
+    const deleted: string[] = [];
+
+    setRepoDeps({ now: () => '2026-01-31T00:00:00.000Z' });
+    expect(countPurgeablePhotos(db, 30)).toBe(0);
+    expect(
+      purgeDeletedPhotos(db, 30, (path) => {
+        deleted.push(path);
+      })
+    ).toBe(0);
+    expect(deleted).toEqual([]);
+
+    setRepoDeps({ now: () => '2026-01-31T00:00:00.001Z' });
+    expect(countPurgeablePhotos(db, 30)).toBe(1);
+    expect(
+      purgeDeletedPhotos(db, 30, (path) => {
+        deleted.push(path);
+      })
+    ).toBe(1);
+    expect(deleted).toEqual(['photos/a.jpg']);
   });
 });
 

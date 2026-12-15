@@ -38,3 +38,7 @@ export async function importPhoto(
 export function photoUri(relativePath: string): string {
   return photos.get(relativePath) ?? relativePath;
 }
+
+export function deletePhotoFile(relativePath: string): void {
+  photos.delete(relativePath);
+}

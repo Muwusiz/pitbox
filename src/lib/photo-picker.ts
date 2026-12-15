@@ -3,6 +3,7 @@ import * as Linking from 'expo-linking';
 import { Alert } from 'react-native';
 
 import { addPhoto } from '@/data/photos';
+import { PHOTO_QUALITY_PX, activeSettings } from '@/data/settings';
 import type { Mutate } from '@/data/store';
 import { importPhoto } from '@/lib/photo-files';
 
@@ -24,9 +25,10 @@ async function saveAssets(
   assets: ImagePicker.ImagePickerAsset[]
 ): Promise<void> {
   const paths: string[] = [];
+  const maxDimension = PHOTO_QUALITY_PX[activeSettings.photoQuality];
 
   for (const asset of assets) {
-    paths.push(await importPhoto(asset.uri));
+    paths.push(await importPhoto(asset.uri, maxDimension));
   }
 
   if (paths.length === 0) {

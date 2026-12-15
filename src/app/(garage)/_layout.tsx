@@ -1,13 +1,18 @@
 import { Stack } from 'expo-router';
 
+import { accentHex } from '@/data/settings';
+import { useDataVersion } from '@/data/store';
 import { stackScreenOptions } from '@/lib/stack-options';
 import { systemColors } from '@/lib/system-colors';
 
 export default function GarageLayout() {
+  useDataVersion();
+
   return (
     <Stack
       screenOptions={{
         ...stackScreenOptions,
+        headerTintColor: accentHex(),
         contentStyle: { backgroundColor: systemColors.systemBackground },
       }}>
       <Stack.Screen name="index" options={{ title: 'Garage' }} />
@@ -23,6 +28,7 @@ export default function GarageLayout() {
         }}
       />
       <Stack.Screen name="car/[id]" />
+      <Stack.Screen name="car/[id]/history" options={{ title: 'History' }} />
       <Stack.Screen
         name="car/[id]/edit/[field]"
         options={{

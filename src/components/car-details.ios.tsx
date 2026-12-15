@@ -32,7 +32,7 @@ import { TodoSection } from '@/components/todo-section';
 import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 
 import {
-  FIELD_SECTIONS,
+  orderedSections,
   calculatedRows,
   fieldRows,
   sectionHasValues,
@@ -81,6 +81,10 @@ export function CarDetails({ car }: { car: CarWithValues }) {
 
   const requestRename = () => {
     router.push(`/car/${car.id}/rename`);
+  };
+
+  const openHistory = () => {
+    router.push(`/car/${car.id}/history`);
   };
 
   const openField = (fieldKey: string) => {
@@ -137,6 +141,9 @@ export function CarDetails({ car }: { car: CarWithValues }) {
             Take photo
           </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction onPress={requestRename}>Rename</Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction icon="clock.arrow.circlepath" onPress={openHistory}>
+            History
+          </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction destructive onPress={requestDelete}>
             Delete car
           </Stack.Toolbar.MenuAction>
@@ -187,7 +194,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
               </TabView>
             </Section>
           ) : null}
-          {FIELD_SECTIONS.map((section) => {
+          {orderedSections().map((section) => {
             if (section.key === 'servo' && !sectionHasValues(car.values, section.key)) {
               return null;
             }

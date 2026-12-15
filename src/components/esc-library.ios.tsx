@@ -1,5 +1,5 @@
 import { Button, HStack, Host, List, Section, SwipeActions, Text } from '@expo/ui/swift-ui';
-import { buttonStyle, contentShape, font, frame, shapes } from '@expo/ui/swift-ui/modifiers';
+import { buttonStyle, contentShape, font, frame, shapes, tint } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text as RNText } from 'react-native';
@@ -197,7 +197,7 @@ export function EscLibrary() {
                       </HStack>
                     </Button>
                     <SwipeActions.Actions edge="trailing">
-                      <Button label="Delete" role="destructive" onPress={() => remove(esc)} />
+                      <Button label="Delete" modifiers={[tint('red')]} onPress={() => remove(esc)} />
                     </SwipeActions.Actions>
                   </SwipeActions>
                 );

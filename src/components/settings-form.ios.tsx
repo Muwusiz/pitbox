@@ -5,29 +5,90 @@ import {
   Host,
   Image,
   LabeledContent,
+  Picker,
   Section,
   Spacer,
+  Stepper,
   Text,
 } from '@expo/ui/swift-ui';
 import {
+  accessibilityLabel,
   buttonStyle,
   contentShape,
   font,
   foregroundStyle,
   frame,
+  labelsHidden,
   monospacedDigit,
+  pickerStyle,
   shapes,
+  tag,
 } from '@expo/ui/swift-ui/modifiers';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
-import { useEscs, useServos } from '@/data/store';
+import {
+  applyBackup,
+  buildBackup,
+  formatBackupDate,
+  parseBackup,
+  type Backup,
+  type ImportMode,
+} from '@/data/backup';
+import { seedBuiltinEscs } from '@/data/escs';
+import { countPurgeablePhotos, purgeDeletedPhotos } from '@/data/photos';
+import { setPref, type PrefKey } from '@/data/prefs';
+import { listDeletedCars } from '@/data/repo';
+import {
+  ACCENT_COLORS,
+  GARAGE_STAT_SUMMARY_LABELS,
+  accentHex,
+  readSettings,
+  writeSetting,
+} from '@/data/settings';
+import { useDb, useEscs, useMutate, usePref, useServos } from '@/data/store';
+import {
+  exportBackup,
+  pickBackup,
+  readPhotoBase64,
+  writePhotoBase64,
+} from '@/lib/backup-files';
+import { deletePhotoFile } from '@/lib/photo-files';
 import { formatVersion } from '@/lib/version';
 
 const primary = { type: 'hierarchical', style: 'primary' } as const;
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const tertiary = { type: 'hierarchical', style: 'tertiary' } as const;
+const footerStyle = [font({ textStyle: 'footnote' }), foregroundStyle(secondary)];
+
+const SPEED_OPTIONS = [
+  { value: 'mph', label: 'mph' },
+  { value: 'km/h', label: 'km/h' },
+] as const;
+const WEIGHT_OPTIONS = [
+  { value: 'lb', label: 'lb' },
+  { value: 'oz', label: 'oz' },
+  { value: 'g', label: 'g' },
+  { value: 'kg', label: 'kg' },
+] as const;
+const TORQUE_OPTIONS = [
+  { value: 'oz-in', label: 'oz-in' },
+  { value: 'kg-cm', label: 'kg-cm' },
+] as const;
+const LENGTH_OPTIONS = [
+  { value: 'mm', label: 'mm' },
+  { value: 'in', label: 'in' },
+] as const;
+const COVER_PHOTO_OPTIONS = [
+  { value: 'first', label: 'First photo' },
+  { value: 'daily', label: 'A different one each day' },
+] as const;
+const PHOTO_QUALITY_OPTIONS = [
+  { value: 'smaller', label: 'Smaller' },
+  { value: 'standard', label: 'Standard' },
+  { value: 'best', label: 'Best' },
+] as const;
 
 function LibraryRow({
   label,
@@ -63,16 +124,320 @@ function LibraryRow({
   );
 }
 
+function LinkRow({
+  label,
+  value,
+  onPress,
+}: {
+  label: string;
+  value?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Button onPress={onPress} modifiers={[buttonStyle('plain')]}>
+      <HStack
+        spacing={8}
+        alignment="center"
+        modifiers={[
+          frame({ maxWidth: Infinity, alignment: 'leading' }),
+          contentShape(shapes.rectangle()),
+        ]}>
+        <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(primary)]}>{label}</Text>
+        <Spacer />
+        {value ? (
+          <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(secondary)]}>{value}</Text>
+        ) : null}
+        <Image systemName="chevron.right" size={13} modifiers={[foregroundStyle(tertiary)]} />
+      </HStack>
+    </Button>
+  );
+}
+
+function ActionRow({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Button onPress={onPress} modifiers={[buttonStyle('plain')]}>
+      <HStack
+        spacing={8}
+        alignment="center"
+        modifiers={[
+          frame({ maxWidth: Infinity, alignment: 'leading' }),
+          contentShape(shapes.rectangle()),
+        ]}>
+        <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(primary)]}>{label}</Text>
+      </HStack>
+    </Button>
+  );
+}
+
+function PickerRow<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Picker
+      label={label}
+      selection={value}
+      onSelectionChange={(selection) => {
+        if (typeof selection === 'string') {
+          onChange(selection as T);
+        }
+      }}
+      modifiers={[pickerStyle('menu')]}>
+      {options.map((option) => (
+        <Text key={option.value} modifiers={[tag(option.value)]}>
+          {option.label}
+        </Text>
+      ))}
+    </Picker>
+  );
+}
+
+function importedMessage(cars: number): string {
+  return cars === 1 ? 'Imported 1 car.' : `Imported ${cars} cars.`;
+}
+
 export function SettingsForm() {
   const router = useRouter();
+  const mutate = useMutate();
+  const db = useDb();
   const servos = useServos();
   const escs = useEscs();
+  const settings = readSettings(db);
+  const deletedCount = listDeletedCars(db).length;
+  const lastExportAt = usePref('last_export_at');
   const version = Constants.expoConfig?.version ?? '0.1.0';
   const build = Constants.expoConfig?.ios?.buildNumber ?? '';
+  const footerText = lastExportAt
+    ? `Last exported ${formatBackupDate(lastExportAt)}`
+    : 'Not exported yet. Deleting the app deletes its data, so export now and then.';
+  const garageStatsSummary =
+    settings.garageStats
+      .map((stat) => GARAGE_STAT_SUMMARY_LABELS[stat])
+      .filter((label) => label !== undefined)
+      .join(', ') || 'None';
+  const stepperValue = Math.min(435, Math.max(300, Math.round(settings.voltsPerCell * 100)));
+
+  const saveSetting = (key: PrefKey, value: string | number | string[] | null) => {
+    mutate((current) => writeSetting(current, key, value));
+  };
+
+  const freeUpSpace = () => {
+    const count = countPurgeablePhotos(db, 30);
+
+    if (count === 0) {
+      Alert.alert('Nothing to remove.');
+      return;
+    }
+
+    Alert.alert(
+      count === 1 ? 'Remove 1 deleted photo?' : `Remove ${count} deleted photos?`,
+      "This can't be undone.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => {
+            const removed = mutate((current) => purgeDeletedPhotos(current, 30, deletePhotoFile));
+
+            Alert.alert(removed === 1 ? 'Removed 1 photo.' : `Removed ${removed} photos.`);
+          },
+        },
+      ]
+    );
+  };
+
+  const applyImport = (backup: Backup, mode: ImportMode) => {
+    const summary = mutate((current) => {
+      const result = applyBackup(current, backup, mode, writePhotoBase64);
+
+      seedBuiltinEscs(current);
+
+      return result;
+    });
+
+    Alert.alert(importedMessage(summary.cars));
+  };
+
+  const confirmReplace = (backup: Backup) => {
+    Alert.alert(
+      'Replace everything on this phone?',
+      'Cars, photos and history on this phone are deleted and replaced by the backup.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Replace',
+          style: 'destructive',
+          onPress: () => applyImport(backup, 'replace'),
+        },
+      ]
+    );
+  };
+
+  const importData = async () => {
+    let text: string | null;
+
+    try {
+      text = await pickBackup();
+    } catch {
+      Alert.alert('Could not import backup', 'Try again.');
+      return;
+    }
+
+    if (text === null) {
+      return;
+    }
+
+    let backup: Backup;
+
+    try {
+      backup = parseBackup(text);
+    } catch (error) {
+      Alert.alert(
+        'Could not import backup',
+        error instanceof Error ? error.message : "This isn't a Pitbox backup."
+      );
+      return;
+    }
+
+    const date = formatBackupDate(backup.exportedAt);
+    const count = backup.tables.cars.length;
+
+    Alert.alert('Import backup?', `From ${date}: ${count} cars.`, [
+      { text: 'Merge', onPress: () => applyImport(backup, 'merge') },
+      { text: 'Replace…', onPress: () => confirmReplace(backup) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const exportData = async () => {
+    try {
+      const backup = mutate((current) => buildBackup(current, readPhotoBase64));
+
+      await exportBackup(JSON.stringify(backup));
+      mutate((current) => {
+        setPref(current, 'last_export_at', new Date().toISOString());
+      });
+    } catch {
+      Alert.alert('Could not export data', 'Try again.');
+    }
+  };
 
   return (
-    <Host style={styles.host} useViewportSizeMeasurement>
+    <Host style={styles.host} useViewportSizeMeasurement seedColor={accentHex()}>
       <Form>
+        <Section title="Units">
+          <PickerRow
+            label="Speed"
+            value={settings.units.speed}
+            options={SPEED_OPTIONS}
+            onChange={(value) => saveSetting('unit_speed', value)}
+          />
+          <PickerRow
+            label="Weight"
+            value={settings.units.weight}
+            options={WEIGHT_OPTIONS}
+            onChange={(value) => saveSetting('unit_weight', value)}
+          />
+          <PickerRow
+            label="Torque"
+            value={settings.units.torque}
+            options={TORQUE_OPTIONS}
+            onChange={(value) => saveSetting('unit_torque', value)}
+          />
+          <PickerRow
+            label="Length"
+            value={settings.units.length}
+            options={LENGTH_OPTIONS}
+            onChange={(value) => saveSetting('unit_length', value)}
+          />
+        </Section>
+        <Section
+          title="Battery"
+          footer={
+            <Text modifiers={footerStyle}>
+              Used for pack voltage and calculated top speed. 3.7 V is nominal; 4.2 V is a full
+              charge.
+            </Text>
+          }>
+          <HStack spacing={8} alignment="center">
+            <Button onPress={() => router.push('/volts')} modifiers={[buttonStyle('plain')]}>
+              <Text
+                modifiers={[
+                  font({ textStyle: 'body' }),
+                  foregroundStyle(primary),
+                  frame({ minHeight: 44, alignment: 'leading' }),
+                  contentShape(shapes.rectangle()),
+                ]}>
+                Volts per cell
+              </Text>
+            </Button>
+            <Spacer />
+            <Text
+              modifiers={[
+                font({ textStyle: 'body' }),
+                foregroundStyle(secondary),
+                monospacedDigit(),
+              ]}>
+              {`${String(settings.voltsPerCell)} V`}
+            </Text>
+            <Stepper
+              label=""
+              value={stepperValue}
+              min={300}
+              max={435}
+              step={5}
+              onValueChange={(next) => saveSetting('volts_per_cell', Math.round(next) / 100)}
+              modifiers={[labelsHidden(), accessibilityLabel('Volts per cell')]}
+            />
+          </HStack>
+        </Section>
+        <Section title="Garage">
+          <LinkRow
+            label="Stats on each car"
+            value={garageStatsSummary}
+            onPress={() => router.push('/garage-stats')}
+          />
+        </Section>
+        <Section title="Car screen">
+          <LinkRow label="Section order" onPress={() => router.push('/section-order')} />
+        </Section>
+        <Section title="Appearance">
+          <PickerRow
+            label="Accent color"
+            value={settings.accentColor}
+            options={ACCENT_COLORS.map((color) => ({ value: color.name, label: color.label }))}
+            onChange={(value) => saveSetting('accent_color', value)}
+          />
+        </Section>
+        <Section
+          title="Photos"
+          footer={
+            <Text modifiers={footerStyle}>
+              Applies to new photos. Originals stay in your Photos library.
+            </Text>
+          }>
+          <PickerRow
+            label="Cover photo"
+            value={settings.coverPhoto}
+            options={COVER_PHOTO_OPTIONS}
+            onChange={(value) => saveSetting('cover_photo', value)}
+          />
+          <PickerRow
+            label="Photo quality"
+            value={settings.photoQuality}
+            options={PHOTO_QUALITY_OPTIONS}
+            onChange={(value) => saveSetting('photo_quality', value)}
+          />
+          <ActionRow label="Free up space" onPress={freeUpSpace} />
+        </Section>
         <Section title="Libraries">
           <LibraryRow
             label="Servos"
@@ -83,6 +448,25 @@ export function SettingsForm() {
             label="ESCs"
             count={escs.length}
             onPress={() => router.push('/escs')}
+          />
+        </Section>
+        <Section title="Data" footer={<Text modifiers={footerStyle}>{footerText}</Text>}>
+          <ActionRow
+            label="Export data"
+            onPress={() => {
+              void exportData();
+            }}
+          />
+          <ActionRow
+            label="Import data"
+            onPress={() => {
+              void importData();
+            }}
+          />
+          <LibraryRow
+            label="Recently Deleted"
+            count={deletedCount}
+            onPress={() => router.push('/deleted')}
           />
         </Section>
         <Section title="About">

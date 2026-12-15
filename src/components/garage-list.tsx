@@ -3,15 +3,21 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { carStats } from '@/data/display';
-import { deleteCar, type CarWithValues } from '@/data/repo';
-import { useCars, useCoverPhotos, useMutate } from '@/data/store';
+import { deleteCar, listTodos, type CarWithValues } from '@/data/repo';
+import { useCoverPhotos, useDb, useMutate } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
 import { photoUri } from '@/lib/photo-files';
 import { systemColors } from '@/lib/system-colors';
 
+interface GarageListProps {
+  cars: CarWithValues[];
+  /** Reorder is phone-only; the web preview gets search only. */
+  canReorder?: boolean;
+}
+
 /** The garage in the web preview. iOS gets the native SwiftUI list instead. */
-export function GarageList() {
-  const cars = useCars();
+export function GarageList({ cars }: GarageListProps) {
+  const db = useDb();
   const covers = useCoverPhotos();
   const mutate = useMutate();
   const router = useRouter();
@@ -32,7 +38,8 @@ export function GarageList() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}>
       {cars.map((car) => {
-        const stats = carStats(car.values).join(' · ');
+        const openTodos = listTodos(db, car.id).filter((todo) => !todo.done).length;
+        const stats = carStats(car.values, openTodos).join(' · ');
         const cover = covers.get(car.id);
 
         return (

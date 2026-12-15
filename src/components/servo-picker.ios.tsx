@@ -26,12 +26,11 @@ import { StyleSheet } from 'react-native';
 
 import { setValue, type CarWithValues } from '@/data/repo';
 import { carsUsingServo, servoLabel, type Servo } from '@/data/servos';
+import { accentHex } from '@/data/settings';
 import { useMutate, useServos } from '@/data/store';
 
 const primary = { type: 'hierarchical', style: 'primary' } as const;
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
-// iOS system blue in dark mode, the app's tint until the accent setting (M7).
-const accent = '#0A84FF';
 const destructiveRed = '#FF453A';
 const secondaryLine = [font({ textStyle: 'subheadline' }), foregroundStyle(secondary)];
 
@@ -52,6 +51,7 @@ function matchesQuery(servo: Servo, query: string): boolean {
 export function ServoPicker({ car }: { car: CarWithValues }) {
   const router = useRouter();
   const mutate = useMutate();
+  const accent = accentHex();
   const servos = useServos();
   const searchState = useNativeState('');
   const [query, setQuery] = useState('');
