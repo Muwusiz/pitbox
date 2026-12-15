@@ -4,12 +4,13 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8787",
-    "types": "wrangler types",
-    "typecheck": "wrangler types && tsc -p tsconfig.json",
-    "proof": "node test/proof.mjs",
+    "typecheck": "wrangler types --include-env=false && tsc -p tsconfig.json",
+    "test": "node test/server.mjs",
+    "test:local": "sh test/run-local.sh",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "typescript": "~6.0.3",
     "wrangler": "4.173.1"
   }

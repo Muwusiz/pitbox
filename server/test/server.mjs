@@ -1,0 +1,253 @@
+/**
+ * Checks a running sync server: npm test -- http://127.0.0.1:8787
+ *
+ * Reads SETUP_CODE from .dev.vars and deletes the garage it made when it's done.
+ * With a second address (test/fake-github.mjs) it also checks backups.
+ */
+import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const [, , base, github] = process.argv;
+const setupCode = /^SETUP_CODE="?([^"\r\n]+)/m.exec(
+  readFileSync(new URL('../.dev.vars', import.meta.url), 'utf8')
+)[1];
+const garage = randomUUID();
+const garageData = { tables: { note: 'é'.repeat(700_000) } };
+
+const newMember = (name) => ({ id: randomUUID(), name, key: randomBytes(32).toString('base64url') });
+const auth = (member) => ({ Authorization: `Bearer ${member.id}.${member.key}` });
+
+async function call(method, path, { body, headers, id = garage } = {}) {
+  const raw = body instanceof Uint8Array;
+  const response = await fetch(`${base}/garage/${id}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+  });
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const json = response.headers.get('Content-Type')?.includes('json');
+  return { status: response.status, body: json ? JSON.parse(bytes.toString()) : bytes };
+}
+
+async function open() {
+  const socket = new WebSocket(`${base.replace('http', 'ws')}/garage/${garage}`);
+  const queue = [];
+  const waiting = [];
+  const closed = new Promise((resolve) => (socket.onclose = (event) => resolve(event.code)));
+  socket.onmessage = ({ data }) => {
+    const message = data === 'pong' ? data : JSON.parse(data);
+    const next = waiting.shift();
+    if (next) next(message);
+    else queue.push(message);
+  };
+  await new Promise((resolve, reject) => ((socket.onopen = resolve), (socket.onerror = reject)));
+  return {
+    closed,
+    queue,
+    close: () => socket.close(),
+    send: (message) => socket.send(typeof message === 'string' ? message : JSON.stringify(message)),
+    async next(type) {
+      for (;;) {
+        const message =
+          queue.shift() ??
+          (await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error(`No ${type} in 10 s`)), 10_000);
+            waiting.push((value) => (clearTimeout(timer), resolve(value)));
+          }));
+        if (message === type || message.type === type) return message;
+      }
+    },
+  };
+}
+
+async function connect(member, after = 0) {
+  const phone = await open();
+  phone.send({ type: 'hello', member: member.id, key: member.key, after });
+  return { ...phone, welcome: await phone.next('welcome') };
+}
+
+const change = (more = {}) => ({
+  id: randomUUID(),
+  car_id: 'car',
+  kind: 'edit',
+  target: 'value',
+  target_id: 'car',
+  field_key: 'pinion',
+  old_value: null,
+  new_value: '22',
+  undoes_id: null,
+  changed_at: new Date(Date.now() - 1000).toISOString(),
+  author: 'someone else',
+  detail: null,
+  ...more,
+});
+
+const owner = newMember('Ann');
+const bob = newMember('Bob');
+
+// Starting a garage
+assert.equal((await call('POST', '', { body: {} })).status, 403);
+assert.equal((await call('POST', '', { headers: { 'X-Setup-Code': 'wrong' }, body: {} })).status, 403);
+assert.equal((await call('GET', '/photos/x', { headers: auth(owner) })).status, 404);
+const start = { headers: { 'X-Setup-Code': setupCode }, body: { member: owner, base: garageData } };
+assert.equal((await call('POST', '', start)).status, 201);
+assert.equal((await call('POST', '', start)).status, 200);
+assert.equal(
+  (await call('POST', '', { ...start, body: { member: bob, base: {} } })).status,
+  409
+);
+console.log('ok  a garage needs the setup code, and is only made once');
+
+// Inviting and joining
+const invite = (await call('POST', '/invites', { headers: auth(owner) })).body.code;
+assert.equal((await call('POST', '/invites')).status, 401);
+assert.equal((await call('POST', '/join', { body: { member: bob, invite: 'nope' } })).status, 403);
+const joined = await call('POST', '/join', { body: { member: bob, invite } });
+assert.deepEqual(joined.body, { base: garageData, changes: [] });
+assert.equal((await call('POST', '/join', { body: { member: bob, invite } })).status, 200);
+const cat = newMember('Cat');
+assert.equal(
+  (await call('POST', '/join', { body: { member: cat, invite } })).body.error,
+  'invite-used'
+);
+assert.equal((await call('POST', '/invites', { headers: auth(bob) })).body.error, 'owner-only');
+const race = (await call('POST', '/invites', { headers: auth(owner) })).body.code;
+const racers = [newMember('One'), newMember('Two')];
+const results = await Promise.all(
+  racers.map((member) => call('POST', '/join', { body: { member, invite: race } }))
+);
+assert.deepEqual(results.map((result) => result.status).sort(), [200, 403]);
+console.log('ok  an invite works once, and only the owner can make one');
+
+// Live changes
+const silent = await open();
+silent.send({ type: 'push', changes: [change()] });
+assert.equal(await silent.closed, 4001);
+const wrong = await open();
+wrong.send({ type: 'hello', member: bob.id, key: owner.key, after: 0 });
+assert.equal(await wrong.closed, 4001);
+const garbage = await connect(bob);
+garbage.send({ type: 'push', changes: [change({ changed_at: 'yesterday' })] });
+assert.equal(await garbage.closed, 4000);
+console.log('ok  strangers and bad messages are refused');
+
+const a = await connect(owner);
+const b = await connect(bob);
+const lurker = await open();
+assert.deepEqual(
+  a.welcome.people.map((person) => [person.name, person.role]).slice(0, 2),
+  [['Ann', 'owner'], ['Bob', 'member']]
+);
+a.send('ping');
+await a.next('pong');
+const first = change();
+a.send({ type: 'push', changes: [first] });
+const expected = { type: 'changes', changes: [{ seq: 1, change: { ...first, author: 'Ann' } }] };
+assert.deepEqual(await a.next('changes'), expected);
+assert.deepEqual(await b.next('changes'), expected);
+a.send({ type: 'push', changes: [first] });
+assert.deepEqual(await a.next('changes'), expected);
+b.close();
+await b.closed;
+
+const ahead = new Date(Date.now() + 86_400_000).toISOString();
+const early = [change({ changed_at: ahead }), change({ changed_at: ahead })];
+a.send({ type: 'push', changes: early });
+const fixed = (await a.next('changes')).changes.map((item) => item.change.changed_at);
+assert.ok(fixed[0] < fixed[1] && Date.parse(fixed[1]) < Date.now() + 60_000);
+console.log('ok  changes are saved once, signed, and never in the future');
+
+const back = await connect(bob, 1);
+assert.equal(back.welcome.latest, 3);
+assert.deepEqual(
+  (await back.next('changes')).changes.map((item) => item.change.id),
+  early.map((item) => item.id)
+);
+assert.equal(lurker.queue.length, 0);
+console.log('ok  a phone that was away gets only what it missed');
+
+// Photos
+const picture = randomBytes(2_500_000);
+assert.equal((await call('PUT', '/photos/p1', { body: picture })).status, 401);
+assert.equal((await call('PUT', '/photos/p1', { headers: auth(bob), body: picture })).status, 201);
+assert.equal((await a.next('photo')).id, 'p1');
+assert.ok(picture.equals((await call('GET', '/photos/p1', { headers: auth(owner) })).body));
+assert.equal((await call('GET', '/photos/p1')).status, 401);
+assert.equal(
+  (await call('PUT', '/photos/p2', { headers: auth(bob), body: randomBytes(10_000_001) })).body.error,
+  'photo-size'
+);
+const purge = change({ kind: 'purge', target: 'photo', target_id: 'p1', field_key: null });
+back.send({ type: 'push', changes: [purge] });
+assert.equal(await back.closed, 4000);
+console.log('ok  a photo arrives unchanged, and only the owner can remove it for good');
+
+if (github) {
+  const files = async () => (await fetch(`${github}/files`)).json();
+  const backup = () => call('POST', '/backup', { headers: auth(owner) });
+
+  assert.equal(a.welcome.backup.at, null);
+  assert.equal((await call('POST', '/backup', { headers: auth(bob) })).status, 403);
+  assert.ok((await backup()).body.at);
+  const one = await files();
+  const read = (name) => Buffer.from(one.files[`${garage}/${name}`], 'base64');
+  assert.deepEqual(JSON.parse(read('base.json')), garageData);
+  assert.equal(read('changes.jsonl').toString().trim().split('\n').length, 3);
+  assert.ok(picture.equals(read('photos/p1.jpg')));
+  assert.equal(one.commits.length, 2);
+  await backup();
+  assert.equal((await files()).commits.length, 2);
+
+  for (let i = 0; i < 40; i += 1) {
+    await call('PUT', `/photos/many${i}`, { headers: auth(owner), body: randomBytes(1000) });
+  }
+  await backup();
+  const count = async () =>
+    Object.keys((await files()).files).filter((name) => name.includes('photos/many')).length;
+  assert.equal(await count(), 34 + 1);
+  await backup();
+  assert.equal(await count(), 40);
+
+  await fetch(`${github}/break`);
+  assert.equal((await backup()).status, 502);
+  const late = await connect(owner, 3);
+  assert.equal(late.welcome.backup.failed, true);
+  late.close();
+  await fetch(`${github}/break`);
+  assert.equal((await backup()).body.failed, false);
+  console.log('ok  backups hold everything, skip what is there, and report failures');
+}
+
+a.send({ type: 'push', changes: [purge] });
+await a.next('changes');
+assert.equal((await call('GET', '/photos/p1', { headers: auth(owner) })).status, 404);
+
+// Speed
+const reader = await connect(bob, 4);
+const times = [];
+for (let i = 0; i < 20; i += 1) {
+  const began = performance.now();
+  a.send({ type: 'push', changes: [change({ new_value: String(i) })] });
+  await reader.next('changes');
+  times.push(performance.now() - began);
+}
+times.sort((x, y) => x - y);
+console.log(`ok  one way: median ${times[10].toFixed(0)} ms, slowest ${times[19].toFixed(0)} ms`);
+
+// Removing, leaving and stopping
+assert.equal(
+  (await call('DELETE', `/people/${owner.id}`, { headers: auth(bob) })).body.error,
+  'owner-only'
+);
+assert.equal((await call('DELETE', `/people/${bob.id}`, { headers: auth(owner) })).status, 200);
+assert.equal(await reader.closed, 4001);
+assert.equal((await call('GET', '/photos/p1', { headers: auth(bob) })).status, 401);
+const other = racers[results.findIndex((result) => result.status === 200)];
+assert.equal((await call('DELETE', '', { headers: auth(other) })).body.error, 'owner-only');
+assert.equal((await call('DELETE', `/people/${other.id}`, { headers: auth(other) })).status, 200);
+assert.equal((await call('DELETE', '', { headers: auth(owner) })).status, 200);
+assert.equal(await a.closed, 4004);
+assert.equal((await call('GET', '/photos/p1', { headers: auth(owner) })).body.error, 'no-garage');
+console.log('ok  removed people are cut off at once, and stopping deletes the garage');
+lurker.close();

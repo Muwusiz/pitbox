@@ -231,6 +231,36 @@ describe('syncing', () => {
     expect(contents(b)).toEqual(contents(a));
   });
 
+  it('picks the same winner everywhere for edits in the same millisecond', () => {
+    const { server, a, b, carId } = pair();
+    // Each phone's clock has already ticked a different number of times.
+    const same = new Date(realTime + 500).toISOString();
+
+    for (const [phone, value] of [[b, 'from Bob'], [a, 'from Ann']] as const) {
+      phone.do((db) => setValue(db, carId, 'pinion', value));
+      phone.db.run("UPDATE history SET changed_at = ? WHERE field_key = 'pinion'", [same]);
+      phone.db.run("UPDATE car_values SET updated_at = ? WHERE field_key = 'pinion'", [same]);
+    }
+
+    realTime += 1000;
+    syncAll(server, [a, b]);
+    expect(contents(b)).toEqual(contents(a));
+  });
+
+  it('lets a new edit win on a phone whose clock runs slow', () => {
+    const { server, a, b, carId } = pair();
+    const slow = new Phone('Cat', -3_600_000);
+
+    a.do((db) => setValue(db, carId, 'pinion', 'first'));
+    a.send(server);
+    slow.join(server);
+    slow.do((db) => setValue(db, carId, 'pinion', 'second'));
+    syncAll(server, [a, slow, b]);
+    syncAll(server, [a, slow, b]);
+    expect(listCars(a.db)[0].values.pinion).toBe('second');
+    expect(contents(slow)).toEqual(contents(a));
+  });
+
   it('keeps a deleted car deleted, with the edit in it when restored', () => {
     const { server, a, b, carId } = pair();
 
