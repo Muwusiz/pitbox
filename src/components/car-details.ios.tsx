@@ -4,15 +4,21 @@ import {
   HStack,
   Host,
   LabeledContent,
+  Menu,
   Section,
   Text,
   VStack,
 } from '@expo/ui/swift-ui';
 import {
   buttonStyle,
+  contentShape,
   font,
   foregroundStyle,
+  frame,
+  menuIndicator,
+  menuStyle,
   monospacedDigit,
+  shapes,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
@@ -20,9 +26,11 @@ import { StyleSheet } from 'react-native';
 import {
   FIELD_SECTIONS,
   calculatedRows,
+  fieldLabel,
   fieldRows,
   sectionHasValues,
 } from '@/data/display';
+import { editableFieldsInSection, editorFieldKey, emptyEditableFields } from '@/data/edit';
 import { deleteCar, type CarWithValues } from '@/data/repo';
 import { useMutate } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
@@ -46,13 +54,11 @@ export function CarDetails({ car }: { car: CarWithValues }) {
   };
 
   const requestRename = () => {
-    // Renaming arrives with the field editor in M2-2.
-    console.log('Rename', car.id);
+    router.push(`/car/${car.id}/rename`);
   };
 
-  const addDetails = (section: string) => {
-    // The field picker arrives in M2-2.
-    console.log('Add details', car.id, section);
+  const openField = (fieldKey: string) => {
+    router.push(`/car/${car.id}/edit/${editorFieldKey(fieldKey)}`);
   };
 
   return (
@@ -74,19 +80,32 @@ export function CarDetails({ car }: { car: CarWithValues }) {
 
             const rows = fieldRows(car.values, section.key);
             const calculated = section.key === 'performance' ? calculatedRows(car.values) : [];
+            const emptyFields = emptyEditableFields(car.values, section.key);
+            const canAddDetails =
+              editableFieldsInSection(section.key).length > 0 && emptyFields.length > 0;
 
             return (
               <Section key={section.key} title={section.title}>
                 {rows.map((row) => (
-                  <LabeledContent key={row.key} label={row.label}>
-                    <VStack alignment="trailing" spacing={2}>
-                      <HStack spacing={6} alignment="firstTextBaseline">
-                        <Text modifiers={[monospacedDigit()]}>{row.value}</Text>
-                        {row.unit ? <Text modifiers={smallSecondary}>{row.unit}</Text> : null}
-                      </HStack>
-                      {row.detail ? <Text modifiers={smallSecondary}>{row.detail}</Text> : null}
-                    </VStack>
-                  </LabeledContent>
+                  <Button
+                    key={row.key}
+                    onPress={() => openField(row.key)}
+                    modifiers={[buttonStyle('plain')]}>
+                    <LabeledContent
+                      label={row.label}
+                      modifiers={[
+                        frame({ maxWidth: Infinity }),
+                        contentShape(shapes.rectangle()),
+                      ]}>
+                      <VStack alignment="trailing" spacing={2}>
+                        <HStack spacing={6} alignment="firstTextBaseline">
+                          <Text modifiers={[monospacedDigit()]}>{row.value}</Text>
+                          {row.unit ? <Text modifiers={smallSecondary}>{row.unit}</Text> : null}
+                        </HStack>
+                        {row.detail ? <Text modifiers={smallSecondary}>{row.detail}</Text> : null}
+                      </VStack>
+                    </LabeledContent>
+                  </Button>
                 ))}
                 {calculated.map((row) => (
                   <LabeledContent key={row.key} label={row.label}>
@@ -97,11 +116,25 @@ export function CarDetails({ car }: { car: CarWithValues }) {
                     </HStack>
                   </LabeledContent>
                 ))}
-                <Button
-                  onPress={() => addDetails(section.key)}
-                  modifiers={[buttonStyle('plain')]}>
-                  <Text modifiers={[foregroundStyle(secondary)]}>Add details</Text>
-                </Button>
+                {canAddDetails ? (
+                  <Menu
+                    label={<Text modifiers={[foregroundStyle(secondary)]}>Add details</Text>}
+                    modifiers={[
+                      buttonStyle('plain'),
+                      menuStyle('button'),
+                      menuIndicator('hidden'),
+                      frame({ maxWidth: Infinity, alignment: 'leading' }),
+                      contentShape(shapes.rectangle()),
+                    ]}>
+                    {emptyFields.map((field) => (
+                      <Button
+                        key={field.key}
+                        label={fieldLabel(field.key)}
+                        onPress={() => openField(field.key)}
+                      />
+                    ))}
+                  </Menu>
+                ) : null}
               </Section>
             );
           })}

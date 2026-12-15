@@ -1,3 +1,5 @@
+import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
+import { useContext } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,16 +10,23 @@ import { systemColors } from '@/lib/system-colors';
 
 export default function GarageScreen() {
   const insets = useSafeAreaInsets();
+  const headerHeight = useContext(HeaderHeightContext);
   const cars = useCars();
 
   return (
     <View style={styles.screen}>
       {cars.length === 0 ? (
         // The native large title only shows when the screen's content is a
-        // scroll view, so the empty state sits inside one.
+        // scroll view, so the empty state sits inside one. Automatic content
+        // inset starts the content below the large title; the matching bottom
+        // padding centres the message in the visible area below the header.
         <ScrollView
+          style={styles.emptyScroll}
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={styles.emptyState}>
+          contentContainerStyle={[
+            styles.emptyState,
+            { paddingBottom: headerHeight ?? insets.top + 44 },
+          ]}>
           <Text style={styles.emptyTitle}>No cars yet</Text>
           <Text style={styles.emptyBody}>Cars you add will show up here.</Text>
         </ScrollView>
@@ -35,6 +44,9 @@ const styles = StyleSheet.create({
   // No background here: the stack's contentStyle already paints it, and an
   // opaque view at this level sits over the iOS 26 header and hides the title.
   screen: {
+    flex: 1,
+  },
+  emptyScroll: {
     flex: 1,
   },
   emptyState: {

@@ -1,12 +1,15 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   FIELD_SECTIONS,
   calculatedRows,
+  fieldLabel,
   fieldRows,
   sectionHasValues,
 } from '@/data/display';
+import { editableFieldsInSection, editorFieldKey, emptyEditableFields } from '@/data/edit';
 import { deleteCar, type CarWithValues } from '@/data/repo';
 import { useMutate } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
@@ -16,6 +19,7 @@ import { systemColors } from '@/lib/system-colors';
 export function CarDetails({ car }: { car: CarWithValues }) {
   const router = useRouter();
   const mutate = useMutate();
+  const [pickerSection, setPickerSection] = useState<string | null>(null);
 
   const requestDelete = () => {
     confirmDeleteCar(car.name, () => {
@@ -24,14 +28,13 @@ export function CarDetails({ car }: { car: CarWithValues }) {
     });
   };
 
-  const addDetails = (section: string) => {
-    // The field picker arrives in M2-2.
-    console.log('Add details', car.id, section);
+  const openField = (fieldKey: string) => {
+    setPickerSection(null);
+    router.push(`/car/${car.id}/edit/${editorFieldKey(fieldKey)}`);
   };
 
   const rename = () => {
-    // Renaming arrives with the field editor in M2-2.
-    console.log('Rename', car.id);
+    router.push(`/car/${car.id}/rename`);
   };
 
   return (
@@ -43,13 +46,21 @@ export function CarDetails({ car }: { car: CarWithValues }) {
 
         const rows = fieldRows(car.values, section.key);
         const calculated = section.key === 'performance' ? calculatedRows(car.values) : [];
+        const emptyFields = emptyEditableFields(car.values, section.key);
+        const canAddDetails =
+          editableFieldsInSection(section.key).length > 0 && emptyFields.length > 0;
+        const pickerOpen = pickerSection === section.key;
 
         return (
           <View key={section.key} style={styles.section}>
             <Text style={styles.sectionTitle}>{section.title}</Text>
             <View style={styles.group}>
               {rows.map((row) => (
-                <View key={row.key} style={styles.row}>
+                <Pressable
+                  key={row.key}
+                  accessibilityRole="button"
+                  onPress={() => openField(row.key)}
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                   <Text style={styles.label}>{row.label}</Text>
                   <View style={styles.values}>
                     <View style={styles.valueLine}>
@@ -58,7 +69,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
                     </View>
                     {row.detail ? <Text style={styles.secondary}>{row.detail}</Text> : null}
                   </View>
-                </View>
+                </Pressable>
               ))}
               {calculated.map((row) => (
                 <View key={row.key} style={styles.row}>
@@ -70,12 +81,28 @@ export function CarDetails({ car }: { car: CarWithValues }) {
                   </View>
                 </View>
               ))}
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => addDetails(section.key)}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                <Text style={styles.secondary}>Add details</Text>
-              </Pressable>
+              {canAddDetails ? (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: pickerOpen }}
+                    onPress={() => setPickerSection(pickerOpen ? null : section.key)}
+                    style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                    <Text style={styles.secondary}>Add details</Text>
+                  </Pressable>
+                  {pickerOpen
+                    ? emptyFields.map((field) => (
+                        <Pressable
+                          key={field.key}
+                          accessibilityRole="button"
+                          onPress={() => openField(field.key)}
+                          style={({ pressed }) => [styles.pickerRow, pressed && styles.pressed]}>
+                          <Text style={styles.label}>{fieldLabel(field.key)}</Text>
+                        </Pressable>
+                      ))
+                    : null}
+                </>
+              ) : null}
             </View>
           </View>
         );
@@ -128,6 +155,14 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 8,
+  },
+  pickerRow: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingLeft: 32,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: systemColors.separator,
   },
   pressed: {
     opacity: 0.6,

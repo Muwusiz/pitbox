@@ -19,9 +19,30 @@ export default function GarageLayout() {
           headerLargeTitle: false,
           presentation: 'formSheet',
           sheetAllowedDetents: [0.5],
+          sheetExpandsWhenScrolledToEdge: false,
         }}
       />
       <Stack.Screen name="car/[id]" />
+      <Stack.Screen
+        name="car/[id]/edit/[field]"
+        options={{
+          title: 'Edit field',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="car/[id]/rename"
+        options={{
+          title: 'Rename',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
     </Stack>
   );
 }
