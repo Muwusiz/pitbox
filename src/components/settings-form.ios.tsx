@@ -37,9 +37,11 @@ import {
   type ImportMode,
 } from '@/data/backup';
 import { seedBuiltinEscs } from '@/data/escs';
+import { formatHistoryDate } from '@/data/history';
 import { countPurgeablePhotos, purgeDeletedPhotos } from '@/data/photos';
 import { setPref, type PrefKey } from '@/data/prefs';
 import { listDeletedCars } from '@/data/repo';
+import { restoreSavedGarage, savedGarageDate } from '@/data/shared-garage';
 import {
   ACCENT_COLORS,
   GARAGE_STAT_SUMMARY_LABELS,
@@ -56,6 +58,8 @@ import {
 } from '@/lib/backup-files';
 import { deletePhotoFile } from '@/lib/photo-files';
 import { formatVersion } from '@/lib/version';
+import { useSync } from '@/sync/sync-provider';
+import { garageFooter, statusText } from '@/sync/text';
 
 const primary = { type: 'hierarchical', style: 'primary' } as const;
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
@@ -209,6 +213,9 @@ export function SettingsForm() {
   const db = useDb();
   const servos = useServos();
   const escs = useEscs();
+  const { garage, status, leave } = useSync();
+  const isOwner = garage?.role === 'owner';
+  const savedAt = savedGarageDate(db);
   const settings = readSettings(db);
   const deletedCount = listDeletedCars(db).length;
   const lastExportAt = usePref('last_export_at');
@@ -330,9 +337,71 @@ export function SettingsForm() {
     }
   };
 
+  const askLeave = () => {
+    Alert.alert(
+      isOwner ? 'Stop sharing this garage?' : 'Leave this garage?',
+      isOwner
+        ? 'Everyone keeps the cars on their phone, but changes stop syncing. The copy on the server is deleted.'
+        : 'Its cars stay on this phone as your own garage and stop syncing.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: isOwner ? 'Stop sharing' : 'Leave',
+          style: 'destructive',
+          onPress: () => {
+            leave().catch((error: Error) => Alert.alert('Could not leave', error.message));
+          },
+        },
+      ]
+    );
+  };
+
+  const askRestoreGarage = () => {
+    Alert.alert(
+      'Restore your earlier garage?',
+      `It was saved on ${formatHistoryDate(savedAt ?? '')}, before you joined a shared garage. The cars here now are saved in its place.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Restore', onPress: () => mutate((current) => restoreSavedGarage(current)) },
+      ]
+    );
+  };
+
   return (
     <Host style={styles.host} useViewportSizeMeasurement seedColor={accentHex()}>
       <Form>
+        {garage ? (
+          <Section
+            title="Shared garage"
+            footer={<Text modifiers={footerStyle}>{garageFooter(status)}</Text>}>
+            <LabeledContent label="Status">
+              <Text>{statusText(status)}</Text>
+            </LabeledContent>
+            <LibraryRow
+              label="People"
+              count={status.people.length}
+              onPress={() => router.push('/people')}
+            />
+            {isOwner ? (
+              <LinkRow label="Invite someone" onPress={() => router.push('/invite')} />
+            ) : null}
+            <ActionRow label={isOwner ? 'Stop sharing' : 'Leave garage'} onPress={askLeave} />
+          </Section>
+        ) : (
+          <Section
+            title="Shared garage"
+            footer={
+              <Text modifiers={footerStyle}>
+                Keep one garage together. Changes show up on everyone&apos;s phone.
+              </Text>
+            }>
+            <LinkRow label="Share this garage" onPress={() => router.push('/share')} />
+            <LinkRow label="Join a garage" onPress={() => router.push('/join')} />
+            {savedAt ? (
+              <ActionRow label="Restore earlier garage" onPress={askRestoreGarage} />
+            ) : null}
+          </Section>
+        )}
         <Section title="Units">
           <PickerRow
             label="Speed"
@@ -436,7 +505,9 @@ export function SettingsForm() {
             options={PHOTO_QUALITY_OPTIONS}
             onChange={(value) => saveSetting('photo_quality', value)}
           />
-          <ActionRow label="Free up space" onPress={freeUpSpace} />
+          {garage && !isOwner ? null : (
+            <ActionRow label="Free up space" onPress={freeUpSpace} />
+          )}
         </Section>
         <Section title="Libraries">
           <LibraryRow
@@ -457,12 +528,14 @@ export function SettingsForm() {
               void exportData();
             }}
           />
-          <ActionRow
-            label="Import data"
-            onPress={() => {
-              void importData();
-            }}
-          />
+          {garage ? null : (
+            <ActionRow
+              label="Import data"
+              onPress={() => {
+                void importData();
+              }}
+            />
+          )}
           <LibraryRow
             label="Recently Deleted"
             count={deletedCount}

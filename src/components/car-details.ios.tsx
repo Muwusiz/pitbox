@@ -51,7 +51,8 @@ import { servoLabel } from '@/data/servos';
 import { useEsc, useMutate, usePhotos, useServo } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
 import { addPhotoFromCamera, addPhotosFromLibrary } from '@/lib/photo-picker';
-import { photoUri } from '@/lib/photo-files';
+import { photoSource } from '@/lib/photo-files';
+import { systemColors } from '@/lib/system-colors';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const smallSecondary = [font({ textStyle: 'subheadline' }), foregroundStyle(secondary)];
@@ -178,11 +179,12 @@ export function CarDetails({ car }: { car: CarWithValues }) {
                           height: galleryHeight,
                         }}>
                         <Image
-                          source={photoUri(photo.file_path)}
+                          source={photoSource(photo.file_path)}
                           style={{
                             width: galleryWidth,
                             height: galleryHeight,
                             borderRadius: 10,
+                            backgroundColor: systemColors.photoPlaceholder,
                           }}
                           contentFit="cover"
                           transition={150}

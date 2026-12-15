@@ -14,6 +14,7 @@ import { seedBuiltinEscs } from '@/data/escs';
 import { countPurgeablePhotos, purgeDeletedPhotos } from '@/data/photos';
 import { setPref, type PrefKey } from '@/data/prefs';
 import { listDeletedCars } from '@/data/repo';
+import { restoreSavedGarage, savedGarageDate } from '@/data/shared-garage';
 import {
   ACCENT_COLORS,
   GARAGE_STAT_SUMMARY_LABELS,
@@ -31,6 +32,8 @@ import {
 import { deletePhotoFile } from '@/lib/photo-files';
 import { systemColors } from '@/lib/system-colors';
 import { formatVersion } from '@/lib/version';
+import { useSync } from '@/sync/sync-provider';
+import { garageFooter, statusText } from '@/sync/text';
 
 const SPEED_OPTIONS = [
   { value: 'mph', label: 'mph' },
@@ -112,6 +115,38 @@ export function SettingsForm() {
   const db = useDb();
   const servos = useServos();
   const escs = useEscs();
+  const { garage, status, leave } = useSync();
+  const isOwner = garage?.role === 'owner';
+  const savedAt = savedGarageDate(db);
+  const garageRows: { label: string; onPress: () => void }[] = garage
+    ? [
+        { label: `People (${status.people.length})`, onPress: () => router.push('/people') },
+        ...(isOwner ? [{ label: 'Invite someone', onPress: () => router.push('/invite') }] : []),
+        {
+          label: isOwner ? 'Stop sharing' : 'Leave garage',
+          onPress: () => {
+            if (window.confirm(isOwner ? 'Stop sharing this garage?' : 'Leave this garage?')) {
+              leave().catch((error: Error) => window.alert(error.message));
+            }
+          },
+        },
+      ]
+    : [
+        { label: 'Share this garage', onPress: () => router.push('/share') },
+        { label: 'Join a garage', onPress: () => router.push('/join') },
+        ...(savedAt
+          ? [
+              {
+                label: 'Restore earlier garage',
+                onPress: () => {
+                  if (window.confirm('Restore your earlier garage?')) {
+                    mutate((current) => restoreSavedGarage(current));
+                  }
+                },
+              },
+            ]
+          : []),
+      ];
   const settings = readSettings(db);
   const deletedCount = listDeletedCars(db).length;
   const lastExportAt = usePref('last_export_at');
@@ -233,6 +268,27 @@ export function SettingsForm() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Shared garage</Text>
+        <View style={styles.group}>
+          {garage ? (
+            <View style={styles.row}>
+              <Text style={styles.label}>Status</Text>
+              <Text style={styles.value}>{statusText(status)}</Text>
+            </View>
+          ) : null}
+          {garageRows.map((row) => (
+            <Pressable
+              key={row.label}
+              accessibilityRole="button"
+              onPress={row.onPress}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <Text style={styles.label}>{row.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {garage ? <Text style={styles.footer}>{garageFooter(status)}</Text> : null}
+      </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Units</Text>
         <View style={styles.group}>
@@ -368,13 +424,17 @@ export function SettingsForm() {
             options={PHOTO_QUALITY_OPTIONS}
             onChange={(value) => saveSetting('photo_quality', value)}
           />
-          <View style={styles.separator} />
-          <Pressable
-            accessibilityRole="button"
-            onPress={freeUpSpace}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>Free up space</Text>
-          </Pressable>
+          {garage && !isOwner ? null : (
+            <>
+              <View style={styles.separator} />
+              <Pressable
+                accessibilityRole="button"
+                onPress={freeUpSpace}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <Text style={styles.label}>Free up space</Text>
+              </Pressable>
+            </>
+          )}
         </View>
         <Text style={styles.footer}>
           Applies to new photos. Originals stay in your Photos library.
@@ -417,15 +477,19 @@ export function SettingsForm() {
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
             <Text style={styles.label}>Export data</Text>
           </Pressable>
-          <View style={styles.separator} />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              void importData();
-            }}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>Import data</Text>
-          </Pressable>
+          {garage ? null : (
+            <>
+              <View style={styles.separator} />
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  void importData();
+                }}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <Text style={styles.label}>Import data</Text>
+              </Pressable>
+            </>
+          )}
           <View style={styles.separator} />
           <Pressable
             accessibilityRole="button"

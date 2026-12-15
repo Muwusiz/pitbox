@@ -6,7 +6,7 @@ import { carStats } from '@/data/display';
 import { deleteCar, listTodos, type CarWithValues } from '@/data/repo';
 import { useCoverPhotos, useDb, useMutate } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
-import { photoUri } from '@/lib/photo-files';
+import { hasPhotoFile, photoUri } from '@/lib/photo-files';
 import { systemColors } from '@/lib/system-colors';
 
 interface GarageListProps {
@@ -50,7 +50,7 @@ export function GarageList({ cars }: GarageListProps) {
               onPress={() => openCar(car)}
               style={({ pressed }) => [styles.open, pressed && styles.pressed]}>
               <View style={styles.top}>
-                {cover ? (
+                {cover && hasPhotoFile(cover) ? (
                   <Image
                     source={photoUri(cover)}
                     style={styles.cover}

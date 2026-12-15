@@ -15,7 +15,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Alert, ScrollView, StyleSheet, Text as RNText } from 'react-native';
 
-import { carTimeline, describeEntry, groupHistoryByDay } from '@/data/history';
+import { carTimeline, describeEntry, entryDetail, groupHistoryByDay } from '@/data/history';
 import { undo, type HistoryEntry } from '@/data/repo';
 import { useDataVersion, useDb, useMutate } from '@/data/store';
 import { useEmptyStatePadding } from '@/lib/empty-state-padding';
@@ -59,6 +59,7 @@ export function HistoryList({ carId }: { carId: string }) {
           <Section key={group.key} title={group.title}>
             {group.entries.map((entry) => {
               const description = describeEntry(db, entry);
+              const detail = entryDetail(entry, description.detail);
 
               return (
                 <SwipeActions key={entry.id}>
@@ -73,13 +74,13 @@ export function HistoryList({ carId }: { carId: string }) {
                       <Text modifiers={[font({ textStyle: 'body' })]}>
                         {description.title}
                       </Text>
-                      {description.detail ? (
+                      {detail ? (
                         <Text
                           modifiers={[
                             font({ textStyle: 'subheadline' }),
                             foregroundStyle(secondary),
                           ]}>
-                          {description.detail}
+                          {detail}
                         </Text>
                       ) : null}
                     </VStack>

@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 
 import type { Photo } from '@/data/photos';
-import { photoUri } from '@/lib/photo-files';
+import { photoSource } from '@/lib/photo-files';
+import { systemColors } from '@/lib/system-colors';
 
 /** The car screen's photo gallery in the web preview. */
 export function PhotoGallery({
@@ -52,8 +53,13 @@ export function PhotoGallery({
               onPress={() => onPressPhoto(photo.id)}
               style={{ width, height }}>
               <Image
-                source={photoUri(photo.file_path)}
-                style={{ width, height, borderRadius: 10 }}
+                source={photoSource(photo.file_path)}
+                style={{
+                  width,
+                  height,
+                  borderRadius: 10,
+                  backgroundColor: systemColors.photoPlaceholder,
+                }}
                 contentFit="cover"
                 transition={150}
               />

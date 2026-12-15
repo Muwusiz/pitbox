@@ -4,6 +4,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { DataProvider } from '@/data/data-provider';
 import { accentHex } from '@/data/settings';
 import { useDataVersion } from '@/data/store';
+import { SyncProvider } from '@/sync/sync-provider';
 
 function RootTabs() {
   useDataVersion();
@@ -28,7 +29,9 @@ export default function RootLayout() {
     // draws native headers, back buttons and menus in light mode.
     <ThemeProvider value={DarkTheme}>
       <DataProvider>
-        <RootTabs />
+        <SyncProvider>
+          <RootTabs />
+        </SyncProvider>
       </DataProvider>
     </ThemeProvider>
   );

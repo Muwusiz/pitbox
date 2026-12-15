@@ -17,7 +17,7 @@ import { deletePhoto, movePhoto, type Photo } from '@/data/photos';
 import type { CarWithValues } from '@/data/repo';
 import { useMutate, usePhotos } from '@/data/store';
 import { confirmDeletePhoto } from '@/lib/confirm-delete';
-import { photoUri } from '@/lib/photo-files';
+import { photoSource } from '@/lib/photo-files';
 
 /** Full-screen photo viewer in the web preview. */
 export function PhotoViewer({
@@ -120,7 +120,7 @@ export function PhotoViewer({
             renderItem={({ item }) => (
               <View style={{ width: size.width, height: size.height }}>
                 <Image
-                  source={photoUri(item.file_path)}
+                  source={photoSource(item.file_path)}
                   style={{ width: size.width, height: size.height }}
                   contentFit="contain"
                   transition={150}

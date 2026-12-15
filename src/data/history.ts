@@ -410,6 +410,11 @@ function describeUndoDetail(
   }
 }
 
+/** Who made the change, in a shared garage, and the detail line: "Dad · 22T → 24T". */
+export function entryDetail(entry: HistoryEntry, detail: string | null): string | null {
+  return [entry.author, detail].filter(Boolean).join(' · ') || null;
+}
+
 /** Plain wording for one history entry: a title and an optional detail line. */
 export function describeEntry(
   db: Db,

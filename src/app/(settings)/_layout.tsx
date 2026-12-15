@@ -34,6 +34,37 @@ export default function SettingsLayout() {
           sheetExpandsWhenScrolledToEdge: false,
         }}
       />
+      <Stack.Screen
+        name="share"
+        options={{
+          title: 'Share this garage',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.6, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="join"
+        options={{
+          title: 'Join a garage',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.75, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="invite"
+        options={{
+          title: 'Invite someone',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.65],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen name="people" options={{ title: 'People' }} />
       <Stack.Screen name="servos" options={{ title: 'Servos' }} />
       <Stack.Screen name="escs" options={{ title: 'ESCs' }} />
       <Stack.Screen name="deleted" options={{ title: 'Recently Deleted' }} />

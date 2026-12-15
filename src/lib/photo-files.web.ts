@@ -39,6 +39,19 @@ export function photoUri(relativePath: string): string {
   return photos.get(relativePath) ?? relativePath;
 }
 
+export function hasPhotoFile(relativePath: string): boolean {
+  return photos.has(relativePath);
+}
+
+/** What to show for a photo, or null while its file is still on its way. */
+export function photoSource(relativePath: string): string | null {
+  return hasPhotoFile(relativePath) ? photoUri(relativePath) : null;
+}
+
+export async function putPhotoFile(relativePath: string, blob: Blob): Promise<void> {
+  photos.set(relativePath, await toDataUrl(URL.createObjectURL(blob)));
+}
+
 export function deletePhotoFile(relativePath: string): void {
   photos.delete(relativePath);
 }

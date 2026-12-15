@@ -51,6 +51,12 @@
           "cameraPermission": "Pitbox uses the camera to take photos of your cars.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
       ]
     ]
   }

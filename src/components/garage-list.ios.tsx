@@ -34,7 +34,7 @@ import { moveTarget } from '@/data/garage-search';
 import { deleteCar, listTodos, moveCar, type CarWithValues } from '@/data/repo';
 import { useCoverPhotos, useDb, useMutate } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
-import { photoUri } from '@/lib/photo-files';
+import { hasPhotoFile, photoUri } from '@/lib/photo-files';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const placeholderFill = { type: 'hierarchical', style: 'quaternary' } as const;
@@ -128,7 +128,7 @@ export function GarageList({ cars, canReorder, editing }: GarageListProps) {
                       contentShape(shapes.rectangle()),
                     ]}>
                     <HStack spacing={12} alignment="center">
-                      {cover ? (
+                      {cover && hasPhotoFile(cover) ? (
                         <RNHostView matchContents>
                           <Image
                             source={photoUri(cover)}

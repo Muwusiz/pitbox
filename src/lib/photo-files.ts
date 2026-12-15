@@ -57,6 +57,16 @@ export function photoUri(relativePath: string): string {
   return new File(Paths.document, relativePath).uri;
 }
 
+/** Whether the file is on this phone. In a shared garage it can still be on its way. */
+export function hasPhotoFile(relativePath: string): boolean {
+  return new File(Paths.document, relativePath).exists;
+}
+
+/** What to show for a photo, or null while its file is still on its way. */
+export function photoSource(relativePath: string): string | null {
+  return hasPhotoFile(relativePath) ? photoUri(relativePath) : null;
+}
+
 /** Permanently delete a stored photo file. Does nothing if it is already gone. */
 export function deletePhotoFile(relativePath: string): void {
   const file = new File(Paths.document, relativePath);

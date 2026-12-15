@@ -15,4 +15,6 @@ export const systemColors = {
     ? PlatformColor('systemGroupedBackground')
     : '#000000') as ColorValue,
   separator: (isIOS ? PlatformColor('separator') : 'rgba(84, 84, 88, 0.65)') as ColorValue,
+  /** Behind a photo until it shows. */
+  photoPlaceholder: (isIOS ? PlatformColor('tertiarySystemFill') : 'rgba(118, 118, 128, 0.24)') as ColorValue,
 };

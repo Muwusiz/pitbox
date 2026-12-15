@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { carTimeline, describeEntry, groupHistoryByDay } from '@/data/history';
+import { carTimeline, describeEntry, entryDetail, groupHistoryByDay } from '@/data/history';
 import { undo, type HistoryEntry } from '@/data/repo';
 import { useDataVersion, useDb, useMutate } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
@@ -51,13 +51,14 @@ export function HistoryList({ carId }: { carId: string }) {
           <View style={styles.group}>
             {group.entries.map((entry) => {
               const description = describeEntry(db, entry);
+              const detail = entryDetail(entry, description.detail);
 
               return (
                 <View key={entry.id} style={styles.row}>
                   <View style={styles.main}>
                     <Text style={styles.title}>{description.title}</Text>
-                    {description.detail ? (
-                      <Text style={styles.detail}>{description.detail}</Text>
+                    {detail ? (
+                      <Text style={styles.detail}>{detail}</Text>
                     ) : null}
                   </View>
                   <Text style={styles.time}>{formatTime(entry.changed_at)}</Text>
