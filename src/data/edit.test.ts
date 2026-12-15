@@ -57,9 +57,19 @@ describe('editable field list', () => {
       emptyEditableFields({ motor: '1515', cells: '   ' }, 'electronics').map(
         (field) => field.key
       )
-    ).toEqual(['motor_size', 'motor_kv', 'battery_mah', 'cells', 'receiver']);
+    ).toEqual([
+      'motor_size',
+      'motor_kv',
+      'esc_id',
+      'battery_mah',
+      'cells',
+      'receiver',
+      'servo_id',
+    ]);
     expect(emptyEditableFields({ weight_g: '2268' }, 'car')).toEqual([]);
-    expect(emptyEditableFields({ esc_id: 'esc-1' }, 'electronics')).toHaveLength(6);
+    expect(emptyEditableFields({ esc_id: 'esc-1' }, 'electronics')).toHaveLength(7);
+    expect(emptyEditableFields({}, 'servo').map((field) => field.key)).toEqual(['servo_id']);
+    expect(emptyEditableFields({ servo_id: 'servo-1' }, 'servo')).toEqual([]);
   });
 
   it('maps the date row to the best speed editor', () => {

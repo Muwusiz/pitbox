@@ -36,6 +36,7 @@ import {
   calculatedRows,
   fieldRows,
   sectionHasValues,
+  servoRatingRows,
 } from '@/data/display';
 import {
   editableFieldsInSection,
@@ -44,8 +45,10 @@ import {
   stepFieldInfo,
   stepFieldValue,
 } from '@/data/edit';
+import { escLabel } from '@/data/escs';
 import { deleteCar, getCar, setValue, type CarWithValues } from '@/data/repo';
-import { useMutate, usePhotos } from '@/data/store';
+import { servoLabel } from '@/data/servos';
+import { useEsc, useMutate, usePhotos, useServo } from '@/data/store';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
 import { addPhotoFromCamera, addPhotosFromLibrary } from '@/lib/photo-picker';
 import { photoUri } from '@/lib/photo-files';
@@ -61,6 +64,10 @@ export function CarDetails({ car }: { car: CarWithValues }) {
   const router = useRouter();
   const mutate = useMutate();
   const photos = usePhotos(car.id);
+  const esc = useEsc(car.values.esc_id);
+  const servo = useServo(car.values.servo_id);
+  const escName = esc ? escLabel(esc) : (car.values.esc_id ?? '').trim() || undefined;
+  const servoName = servo ? servoLabel(servo) : (car.values.servo_id ?? '').trim() || undefined;
   const { width: windowWidth } = useWindowDimensions();
   const galleryWidth = Math.max(1, windowWidth - 32);
   const galleryHeight = Math.round((galleryWidth * 3) / 4);
@@ -77,6 +84,16 @@ export function CarDetails({ car }: { car: CarWithValues }) {
   };
 
   const openField = (fieldKey: string) => {
+    if (fieldKey === 'esc_id') {
+      router.push(`/car/${car.id}/pick/esc`);
+      return;
+    }
+
+    if (fieldKey === 'servo_id') {
+      router.push(`/car/${car.id}/pick/servo`);
+      return;
+    }
+
     router.push(`/car/${car.id}/edit/${editorFieldKey(fieldKey)}`);
   };
 
@@ -175,7 +192,12 @@ export function CarDetails({ car }: { car: CarWithValues }) {
               return null;
             }
 
-            const rows = fieldRows(car.values, section.key);
+            const rows = fieldRows(car.values, section.key, {
+              esc_id: escName,
+              servo_id: servoName,
+            });
+            const ratingRows =
+              section.key === 'servo' ? servoRatingRows(servo?.ratings ?? []) : [];
             const calculated = section.key === 'performance' ? calculatedRows(car.values) : [];
             const emptyFields = emptyEditableFields(car.values, section.key);
             const canAddDetails =
@@ -243,6 +265,11 @@ export function CarDetails({ car }: { car: CarWithValues }) {
                     </Button>
                   );
                 })}
+                {ratingRows.map((row) => (
+                  <LabeledContent key={row.key} label={row.label}>
+                    <Text modifiers={[monospacedDigit()]}>{row.value}</Text>
+                  </LabeledContent>
+                ))}
                 {calculated.map((row) => (
                   <LabeledContent key={row.key} label={row.label}>
                     <HStack spacing={6} alignment="firstTextBaseline">

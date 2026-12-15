@@ -44,6 +44,46 @@ export default function GarageLayout() {
         }}
       />
       <Stack.Screen
+        name="car/[id]/pick/esc"
+        options={{
+          title: 'Pick ESC',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="car/[id]/pick/servo"
+        options={{
+          title: 'Pick servo',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="car/[id]/pick/new-esc"
+        options={{
+          title: 'New ESC',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="car/[id]/pick/new-servo"
+        options={{
+          title: 'New servo',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
         name="car/[id]/rename"
         options={{
           title: 'Rename',

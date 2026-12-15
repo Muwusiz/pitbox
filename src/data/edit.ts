@@ -102,14 +102,32 @@ export function editableFieldsInSection(section: FieldSection): FieldDef[] {
   return fieldsInSection(section).filter((field) => isEditableFieldKey(field.key));
 }
 
-/** Editable fields in a section that do not have a value yet. */
+/**
+ * Fields offered under "Add details" that do not have a value yet. Includes
+ * the library reference fields (ESC, steering servo) so they can be picked;
+ * the normal editor still leaves them out. Electronics also offers the servo
+ * while it is empty, because the Servo section is hidden until it has one.
+ */
 export function emptyEditableFields(
   values: Record<string, string | undefined> | null | undefined,
   section: FieldSection
 ): FieldDef[] {
   const source = values ?? {};
+  const isEmpty = (key: string) => (source[key] ?? '').trim() === '';
+  const fields = fieldsInSection(section).filter(
+    (field) =>
+      (field.kind === 'ref' || isEditableFieldKey(field.key)) && isEmpty(field.key)
+  );
 
-  return editableFieldsInSection(section).filter((field) => (source[field.key] ?? '').trim() === '');
+  if (section === 'electronics' && isEmpty('servo_id')) {
+    const servoField = getField('servo_id');
+
+    if (servoField && !fields.some((field) => field.key === 'servo_id')) {
+      fields.push(servoField);
+    }
+  }
+
+  return fields;
 }
 
 /** The editor that owns a car-screen row. The date row edits the best speed. */

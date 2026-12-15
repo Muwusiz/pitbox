@@ -41,9 +41,14 @@ export function AddDetailsList({
             {fields.map((field) => (
               <Button
                 key={field.key}
-                onPress={() =>
-                  router.replace(`/car/${car.id}/edit/${editorFieldKey(field.key)}`)
-                }>
+                onPress={() => {
+                  if (field.kind === 'ref') {
+                    const picker = field.key === 'esc_id' ? 'esc' : 'servo';
+                    router.replace(`/car/${car.id}/pick/${picker}`);
+                  } else {
+                    router.replace(`/car/${car.id}/edit/${editorFieldKey(field.key)}`);
+                  }
+                }}>
                 <Text modifiers={[foregroundStyle(primary)]}>{fieldLabel(field.key)}</Text>
               </Button>
             ))}

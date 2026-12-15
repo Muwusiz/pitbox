@@ -10,6 +10,7 @@ import {
   fieldRows,
   formatFieldValue,
   sectionHasValues,
+  servoRatingRows,
 } from './display';
 
 describe('DISPLAY_UNITS', () => {
@@ -189,6 +190,40 @@ describe('fieldRows', () => {
 
   it('returns nothing for a car with no values', () => {
     expect(fieldRows({}, 'gearing')).toEqual([]);
+  });
+
+  it('shows the ESC and servo labels when the car points at a part', () => {
+    expect(
+      fieldRows({ esc_id: 'esc-1', servo_id: 'servo-1' }, 'electronics', {
+        esc_id: 'Castle Creations Mamba X',
+      })
+    ).toEqual([{ key: 'esc_id', label: 'ESC', value: 'Castle Creations Mamba X' }]);
+    expect(
+      fieldRows({ servo_id: 'servo-1' }, 'servo', { servo_id: 'Savöx SB-2290SG' })
+    ).toEqual([{ key: 'servo_id', label: 'Steering servo', value: 'Savöx SB-2290SG' }]);
+  });
+});
+
+describe('servoRatingRows', () => {
+  it('formats voltage, speed and torque in the display units', () => {
+    expect(
+      servoRatingRows([
+        { voltage: 6, speed_s60: 0.1, torque_kgcm: 20 },
+        { voltage: 7.4, speed_s60: 0.08, torque_kgcm: 35 },
+      ])
+    ).toEqual([
+      { key: 'servo-rating-6', label: '6.0 V', value: '0.10 s · 278 oz-in' },
+      { key: 'servo-rating-7.4', label: '7.4 V', value: '0.08 s · 486 oz-in' },
+    ]);
+  });
+
+  it('leaves out missing speed or torque values', () => {
+    expect(servoRatingRows([{ voltage: 6, speed_s60: null, torque_kgcm: 20 }])).toEqual([
+      { key: 'servo-rating-6', label: '6.0 V', value: '278 oz-in' },
+    ]);
+    expect(servoRatingRows([{ voltage: 6, speed_s60: 0.1, torque_kgcm: null }])).toEqual([
+      { key: 'servo-rating-6', label: '6.0 V', value: '0.10 s' },
+    ]);
   });
 });
 

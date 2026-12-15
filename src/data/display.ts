@@ -7,10 +7,12 @@
  */
 import { DEFAULT_VOLTS_PER_CELL, KM_PER_MPH, calcForCar } from './calc';
 import { fieldsInSection, getField, parseNumber, type FieldSection } from './fields';
+import type { ServoRating } from './servos';
 import {
   formatCells,
   lengthFromMm,
   speedFromKmh,
+  torqueFromKgCm,
   weightFromGrams,
   type LengthUnit,
   type SpeedUnit,
@@ -274,29 +276,78 @@ export function carStats(values: Record<string, string | undefined> | null | und
   return stats;
 }
 
+export interface FieldRefLabels {
+  esc_id?: string;
+  servo_id?: string;
+}
+
 /**
- * The filled-in rows of one section. ESC and servo references are left out in
- * M2; they arrive with the libraries in M3.
+ * The filled-in rows of one section. ESC and servo references show the label
+ * supplied by the library when the car points at one; deleted parts still
+ * render because `getEsc` / `getServo` return them.
  */
 export function fieldRows(
   values: Record<string, string | undefined> | null | undefined,
-  section: FieldSection
+  section: FieldSection,
+  refLabels?: FieldRefLabels
 ): FieldRow[] {
   const source = values ?? {};
 
   return fieldsInSection(section).flatMap((field) => {
-    if (field.key === 'esc_id' || field.key === 'servo_id') {
-      return [];
-    }
-
     const stored = source[field.key];
 
     if (stored === undefined || stored.trim() === '') {
       return [];
     }
 
+    if (field.key === 'esc_id' || field.key === 'servo_id') {
+      const label = refLabels?.[field.key]?.trim();
+
+      return label ? [{ key: field.key, label: fieldLabel(field.key), value: label }] : [];
+    }
+
     return [{ key: field.key, label: fieldLabel(field.key), ...formatFieldValue(field.key, stored) }];
   });
+}
+
+export interface ServoRatingRow {
+  key: string;
+  /** The voltage rating, e.g. "6.0 V". */
+  label: string;
+  /** The speed and torque, e.g. "0.10 s · 278 oz-in". */
+  value: string;
+}
+
+/** One servo rating as a car-screen row, in the display torque unit. */
+export function formatServoRating(rating: ServoRating): { label: string; value: string } {
+  const parts: string[] = [];
+
+  if (rating.speed_s60 !== null && Number.isFinite(rating.speed_s60)) {
+    parts.push(`${rating.speed_s60.toFixed(2)} s`);
+  }
+
+  if (rating.torque_kgcm !== null && Number.isFinite(rating.torque_kgcm)) {
+    const torque = torqueFromKgCm(rating.torque_kgcm, DISPLAY_UNITS.torque);
+
+    if (torque !== null) {
+      const amount =
+        DISPLAY_UNITS.torque === 'oz-in' ? String(Math.round(torque)) : trimmed(torque, 1);
+
+      parts.push(`${amount} ${DISPLAY_UNITS.torque}`);
+    }
+  }
+
+  const voltage = Number.isFinite(rating.voltage) ? rating.voltage.toFixed(1) : String(rating.voltage);
+
+  return { label: `${voltage} V`, value: parts.join(' · ') };
+}
+
+/** Every rating of a servo as car-screen rows, lowest voltage first. */
+export function servoRatingRows(ratings: readonly ServoRating[]): ServoRatingRow[] {
+  return ratings.map((rating) => ({
+    key: `servo-rating-${rating.voltage}`,
+    ...formatServoRating(rating),
+  }));
 }
 
 /** Whether any field in the section has a value, shown or not. */

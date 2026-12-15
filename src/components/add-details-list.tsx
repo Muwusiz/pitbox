@@ -28,7 +28,14 @@ export function AddDetailsList({
           key={field.key}
           accessibilityRole="button"
           style={styles.row}
-          onPress={() => router.replace(`/car/${car.id}/edit/${editorFieldKey(field.key)}`)}>
+          onPress={() => {
+            if (field.kind === 'ref') {
+              const picker = field.key === 'esc_id' ? 'esc' : 'servo';
+              router.replace(`/car/${car.id}/pick/${picker}`);
+            } else {
+              router.replace(`/car/${car.id}/edit/${editorFieldKey(field.key)}`);
+            }
+          }}>
           <Text style={styles.label}>{fieldLabel(field.key)}</Text>
         </Pressable>
       ))}
