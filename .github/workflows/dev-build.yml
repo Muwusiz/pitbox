@@ -115,6 +115,8 @@ jobs:
           fi
           ccache --show-stats || true
 
+      # Named after the bundle ID: when an .ipa is installed from Files,
+      # SideStore takes the expected bundle ID from the file name.
       - name: Package IPA
         run: |
           set -euo pipefail
@@ -125,18 +127,18 @@ jobs:
             exit 1
           fi
           APP_NAME=$(basename "$APP_PATH" .app)
-          rm -rf Payload Pitbox-dev.ipa
+          rm -rf Payload com.muwusiz.pitbox.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" "Payload/${APP_NAME}.app"
-          zip -qry Pitbox-dev.ipa Payload
+          zip -qry com.muwusiz.pitbox.ipa Payload
           rm -rf Payload
-          du -h Pitbox-dev.ipa
+          du -h com.muwusiz.pitbox.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: Pitbox-dev-ipa
-          path: Pitbox-dev.ipa
+          path: com.muwusiz.pitbox.ipa
 
       - name: Publish to the dev release in Muwusiz/pitbox-releases
         env:
@@ -145,13 +147,13 @@ jobs:
           set -euo pipefail
           NOTES="Development build from ${GITHUB_SHA::7}. Loads its code from npx expo start on the dev PC. Not for regular use."
           if gh release view dev --repo Muwusiz/pitbox-releases >/dev/null 2>&1; then
-            gh release upload dev Pitbox-dev.ipa --repo Muwusiz/pitbox-releases --clobber
+            gh release upload dev com.muwusiz.pitbox.ipa --repo Muwusiz/pitbox-releases --clobber
             gh release edit dev --repo Muwusiz/pitbox-releases --notes "$NOTES"
           else
-            gh release create dev Pitbox-dev.ipa \
+            gh release create dev com.muwusiz.pitbox.ipa \
               --repo Muwusiz/pitbox-releases \
               --prerelease \
               --title "Pitbox dev build" \
               --notes "$NOTES"
           fi
-          echo "Download: https://github.com/Muwusiz/pitbox-releases/releases/download/dev/Pitbox-dev.ipa"
+          echo "Download: https://github.com/Muwusiz/pitbox-releases/releases/download/dev/com.muwusiz.pitbox.ipa"
