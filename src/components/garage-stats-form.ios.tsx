@@ -21,6 +21,7 @@ import { StyleSheet } from 'react-native';
 import {
   GARAGE_STAT_LABELS,
   GARAGE_STATS,
+  MAX_GARAGE_STATS,
   accentHex,
   readSettings,
   writeSetting,
@@ -46,7 +47,7 @@ export function GarageStatsForm() {
       return;
     }
 
-    if (selected.length >= 3) {
+    if (selected.length >= MAX_GARAGE_STATS) {
       return;
     }
 
@@ -58,7 +59,7 @@ export function GarageStatsForm() {
   return (
     <Host style={styles.host} useViewportSizeMeasurement seedColor={accent}>
       <Form>
-        <Section footer={<Text modifiers={footerStyle}>Pick up to 3.</Text>}>
+        <Section footer={<Text modifiers={footerStyle}>Pick up to {MAX_GARAGE_STATS}.</Text>}>
           {GARAGE_STATS.map((stat) => {
             const checked = selected.includes(stat);
 

@@ -4,6 +4,7 @@
 import {
   calcForCar,
   finalDriveRatio,
+  rolloutMm,
   motorRpm,
   packVoltage,
   topSpeedKmh,
@@ -86,6 +87,29 @@ describe('motorRpm and wheelRpm', () => {
   });
 });
 
+describe('rolloutMm', () => {
+  it('matches the worked example: π × 140 ÷ 8.19375', () => {
+    expect(rolloutMm(140, 8.19375)).toBeCloseTo(53.678, 3);
+  });
+
+  it('agrees with the top speed, which is motor rpm × rollout', () => {
+    const rollout = rolloutMm(
+      EXAMPLE.tireOdMm,
+      finalDriveRatio(EXAMPLE.spur, EXAMPLE.pinion, EXAMPLE.transRatio)
+    )!;
+    const rpm = EXAMPLE.kv * EXAMPLE.cells * EXAMPLE.voltsPerCell;
+
+    expect((rpm * rollout * 60) / 1_000_000).toBeCloseTo(topSpeedKmh(EXAMPLE)!, 6);
+  });
+
+  it('returns null when an input is missing or not positive', () => {
+    expect(rolloutMm(null, 8)).toBeNull();
+    expect(rolloutMm(140, null)).toBeNull();
+    expect(rolloutMm(0, 8)).toBeNull();
+    expect(rolloutMm(140, 0)).toBeNull();
+  });
+});
+
 describe('topSpeed', () => {
   it('matches the worked example in km/h and mph', () => {
     expect(topSpeedKmh(EXAMPLE)).toBeCloseTo(146.6, 1);
@@ -134,9 +158,15 @@ describe('calcForCar', () => {
   });
 
   it('returns nulls for missing or blank values', () => {
-    expect(calcForCar({})).toEqual({ fdr: null, voltage: null, topSpeedKmh: null });
+    expect(calcForCar({})).toEqual({
+      fdr: null,
+      rolloutMm: null,
+      voltage: null,
+      topSpeedKmh: null,
+    });
     expect(calcForCar({ motor_kv: '', cells: '  ', spur: 'abc' })).toEqual({
       fdr: null,
+      rolloutMm: null,
       voltage: null,
       topSpeedKmh: null,
     });

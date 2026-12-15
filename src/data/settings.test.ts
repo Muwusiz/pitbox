@@ -47,6 +47,9 @@ describe('settings', () => {
     expect(settings.accentColor).toBe('orange');
 
     setPref(db, 'volts_per_cell', '-1');
+    // 'todos' was a choice in 0.2.0; the card now always shows it.
+    setPref(db, 'garage_stats', '["voltage","todos"]');
+    expect(readSettings(db).garageStats).toEqual(['voltage']);
     setPref(db, 'garage_stats', 'not json');
 
     expect(readSettings(db).voltsPerCell).toBe(3.7);

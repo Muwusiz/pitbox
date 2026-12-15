@@ -4,8 +4,8 @@ import { useContext, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AddCarButton } from '@/components/add-car-button';
 import { GarageList } from '@/components/garage-list';
+import { GarageToolbar } from '@/components/garage-toolbar';
 import { escLabel, getEsc } from '@/data/escs';
 import { filterCars } from '@/data/garage-search';
 import { useCars, useDb } from '@/data/store';
@@ -17,6 +17,7 @@ export default function GarageScreen() {
   const db = useDb();
   const cars = useCars();
   const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState(false);
 
   const searching = query.trim() !== '';
   const visibleCars = filterCars(cars, query, (escId) => {
@@ -25,8 +26,15 @@ export default function GarageScreen() {
     return esc ? escLabel(esc) : null;
   });
 
+  const canEdit = !searching && cars.length > 1;
+
   return (
     <View style={styles.screen}>
+      <GarageToolbar
+        canEdit={canEdit}
+        editing={editing && canEdit}
+        onToggleEditing={() => setEditing(!editing)}
+      />
       {cars.length > 0 ? (
         <Stack.Screen
           options={{
@@ -64,11 +72,8 @@ export default function GarageScreen() {
           <Text style={styles.emptyBody}>No cars match</Text>
         </ScrollView>
       ) : (
-        <GarageList cars={visibleCars} canReorder={!searching} />
+        <GarageList cars={visibleCars} canReorder={!searching} editing={editing} />
       )}
-      <View style={[styles.floatingAction, { bottom: insets.bottom + 64 }]}>
-        <AddCarButton />
-      </View>
     </View>
   );
 }
@@ -99,9 +104,5 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: systemColors.secondaryLabel,
     textAlign: 'center',
-  },
-  floatingAction: {
-    position: 'absolute',
-    right: 16,
   },
 });

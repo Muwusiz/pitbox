@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   GARAGE_STAT_LABELS,
   GARAGE_STATS,
+  MAX_GARAGE_STATS,
   accentHex,
   readSettings,
   writeSetting,
@@ -26,7 +27,7 @@ export function GarageStatsForm() {
       return;
     }
 
-    if (selected.length >= 3) {
+    if (selected.length >= MAX_GARAGE_STATS) {
       return;
     }
 
@@ -56,7 +57,7 @@ export function GarageStatsForm() {
           );
         })}
       </View>
-      <Text style={styles.footer}>Pick up to 3.</Text>
+      <Text style={styles.footer}>Pick up to {MAX_GARAGE_STATS}.</Text>
     </ScrollView>
   );
 }

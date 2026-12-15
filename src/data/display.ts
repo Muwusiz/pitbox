@@ -5,10 +5,10 @@
  * mm), but screens show the units chosen in Settings (`DISPLAY_UNITS`) and use
  * the volts-per-cell setting for voltages and top speed.
  */
-import { DEFAULT_VOLTS_PER_CELL, KM_PER_MPH, calcForCar } from './calc';
+import { DEFAULT_VOLTS_PER_CELL, calcForCar } from './calc';
 import { fieldsInSection, getField, parseNumber, type FieldSection } from './fields';
 import type { ServoRating } from './servos';
-import { DISPLAY_UNITS, activeSettings, activeVoltsPerCell } from './settings';
+import { DISPLAY_UNITS, activeSettings, activeVoltsPerCell, type GarageStat } from './settings';
 import {
   formatCells,
   lengthFromMm,
@@ -40,7 +40,7 @@ export interface FieldRow extends FormattedFieldValue {
 
 /** One of the Performance rows worked out from the other fields. */
 export interface CalculatedRow {
-  key: 'fdr' | 'top_speed';
+  key: 'fdr' | 'rollout' | 'top_speed';
   label: string;
   value: string;
   unit?: string;
@@ -232,11 +232,24 @@ export function calculatedRows(
     rows.push({ key: 'fdr', label: 'Final drive ratio', value: trimmed(calculation.fdr, 3) });
   }
 
-  if (calculation.topSpeedKmh !== null) {
+  const rollout = lengthFromMm(calculation.rolloutMm, DISPLAY_UNITS.length);
+
+  if (rollout !== null) {
+    rows.push({
+      key: 'rollout',
+      label: 'Rollout',
+      value: withDecimals(rollout, DISPLAY_UNITS.length === 'in' ? 2 : 1),
+      unit: DISPLAY_UNITS.length,
+    });
+  }
+
+  const topSpeed = speedFromKmh(calculation.topSpeedKmh, DISPLAY_UNITS.speed);
+
+  if (topSpeed !== null) {
     rows.push({
       key: 'top_speed',
       label: 'Top speed',
-      value: withDecimals(calculation.topSpeedKmh / KM_PER_MPH, 1),
+      value: withDecimals(topSpeed, 1),
       unit: DISPLAY_UNITS.speed,
     });
   }
@@ -244,16 +257,23 @@ export function calculatedRows(
   return rows;
 }
 
+/** One figure on a garage card: the value with a short label under it. */
+export interface CarStat {
+  key: GarageStat;
+  label: string;
+  value: string;
+  unit?: string;
+}
+
 /**
- * The garage list stats chosen in Settings, in their chosen order. Stats a car
- * has no value for are skipped. `todoCount` is the car's open to-do count.
+ * The garage card stats chosen in Settings, in their chosen order. Stats a car
+ * has no value for are skipped.
  */
 export function carStats(
-  values: Record<string, string | undefined> | null | undefined,
-  todoCount?: number
-): string[] {
+  values: Record<string, string | undefined> | null | undefined
+): CarStat[] {
   const source = values ?? {};
-  const stats: string[] = [];
+  const stats: CarStat[] = [];
   const calculation = calcForCar(source, activeVoltsPerCell());
 
   for (const stat of activeSettings.garageStats) {
@@ -262,22 +282,21 @@ export function carStats(
         const speed = speedFromKmh(calculation.topSpeedKmh, DISPLAY_UNITS.speed);
 
         if (speed !== null) {
-          stats.push(`${withDecimals(speed, 1)} ${DISPLAY_UNITS.speed} calc`);
+          stats.push({
+            key: stat,
+            label: 'Calc. speed',
+            value: withDecimals(speed, 1),
+            unit: DISPLAY_UNITS.speed,
+          });
         }
         break;
       }
       case 'voltage': {
-        const cells = parseNumber(source.cells);
+        const formatted = formatCells(parseNumber(source.cells), activeVoltsPerCell());
 
-        if (cells !== null) {
-          const formatted = formatCells(cells, activeVoltsPerCell());
-
-          // Cell count and pack voltage, as in "6S · 22.2 V".
-          for (const part of [formatted.label, formatted.voltage]) {
-            if (part !== '') {
-              stats.push(part);
-            }
-          }
+        // The pack voltage sits under the cell count, so it needs no other label.
+        if (formatted.label !== '') {
+          stats.push({ key: stat, label: formatted.voltage, value: formatted.label });
         }
         break;
       }
@@ -285,7 +304,12 @@ export function carStats(
         const speed = speedFromKmh(parseNumber(source.best_speed_kmh), DISPLAY_UNITS.speed);
 
         if (speed !== null) {
-          stats.push(`${withDecimals(speed, 1)} ${DISPLAY_UNITS.speed} best`);
+          stats.push({
+            key: stat,
+            label: 'Best speed',
+            value: withDecimals(speed, 1),
+            unit: DISPLAY_UNITS.speed,
+          });
         }
         break;
       }
@@ -293,13 +317,39 @@ export function carStats(
         const kv = parseNumber(source.motor_kv);
 
         if (kv !== null) {
-          stats.push(`${trimmed(kv, 1)} kV`);
+          stats.push({ key: stat, label: 'Motor', value: trimmed(kv, 1), unit: 'kV' });
         }
         break;
       }
-      case 'todos': {
-        if (todoCount !== undefined && Number.isFinite(todoCount) && todoCount > 0) {
-          stats.push(`${todoCount} to do`);
+      case 'fdr': {
+        if (calculation.fdr !== null) {
+          stats.push({ key: stat, label: 'Final drive', value: withDecimals(calculation.fdr, 2) });
+        }
+        break;
+      }
+      case 'rollout': {
+        const rollout = lengthFromMm(calculation.rolloutMm, DISPLAY_UNITS.length);
+
+        if (rollout !== null) {
+          stats.push({
+            key: stat,
+            label: 'Rollout',
+            value: withDecimals(rollout, DISPLAY_UNITS.length === 'in' ? 2 : 1),
+            unit: DISPLAY_UNITS.length,
+          });
+        }
+        break;
+      }
+      case 'weight': {
+        const weight = weightFromGrams(parseNumber(source.weight_g), DISPLAY_UNITS.weight);
+
+        if (weight !== null) {
+          stats.push({
+            key: stat,
+            label: 'Weight',
+            value: withDecimals(weight, 1),
+            unit: DISPLAY_UNITS.weight,
+          });
         }
         break;
       }

@@ -66,13 +66,13 @@ The same rules (from unslop's copy signs) apply to everything other people read:
 - Respect Reduce Motion.
 
 ## 10. Where visual richness goes
-- The car photo is the only "picture" in the app: shown large at the top of a car's screen and as a thumbnail in the garage list.
+- The car photo is the only "picture" in the app: shown large at the top of a car's screen and on each card in the garage list.
 - Everything else stays plain so the photos and the numbers stand out.
 
 ## 11. Liquid Glass: Apple's real material only
 The app requires iOS 26. Every glass surface must be Apple's own Liquid Glass rendered by UIKit or SwiftUI, so it refracts, reacts to touch, and adapts to what's behind it exactly like Apple's apps in dark mode. A screen passes only if it is indistinguishable from a first-party app.
 
-**Where glass goes:** only the navigation layer that floats over content: tab bar, navigation bar and its buttons, toolbars, search field, sheets, menus, and one floating "Add car" button. Content (the garage list, car sections, values, photos) is never on glass.
+**Where glass goes:** only the navigation layer that floats over content: tab bar, navigation bar and its buttons, toolbars, search field, sheets and menus. Content (the garage list, car sections, values, photos) is never on glass.
 
 **Allowed, because they are the real native components:**
 | Need | Use | Why it's real |

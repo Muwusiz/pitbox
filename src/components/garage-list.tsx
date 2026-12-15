@@ -13,6 +13,7 @@ interface GarageListProps {
   cars: CarWithValues[];
   /** Reorder is phone-only; the web preview gets search only. */
   canReorder?: boolean;
+  editing?: boolean;
 }
 
 /** The garage in the web preview. iOS gets the native SwiftUI list instead. */
@@ -39,7 +40,7 @@ export function GarageList({ cars }: GarageListProps) {
       contentContainerStyle={styles.content}>
       {cars.map((car) => {
         const openTodos = listTodos(db, car.id).filter((todo) => !todo.done).length;
-        const stats = carStats(car.values, openTodos).join(' · ');
+        const stats = carStats(car.values);
         const cover = covers.get(car.id);
 
         return (
@@ -48,26 +49,43 @@ export function GarageList({ cars }: GarageListProps) {
               accessibilityRole="button"
               onPress={() => openCar(car)}
               style={({ pressed }) => [styles.open, pressed && styles.pressed]}>
-              {cover ? (
-                <Image
-                  source={photoUri(cover)}
-                  style={styles.cover}
-                  contentFit="cover"
-                  transition={150}
-                />
-              ) : (
-                <View style={styles.placeholder} />
-              )}
-              <View style={styles.text}>
-                <Text style={styles.name} numberOfLines={1}>
-                  {car.name}
-                </Text>
-                {stats === '' ? null : (
-                  <Text style={styles.stats} numberOfLines={1}>
-                    {stats}
-                  </Text>
+              <View style={styles.top}>
+                {cover ? (
+                  <Image
+                    source={photoUri(cover)}
+                    style={styles.cover}
+                    contentFit="cover"
+                    transition={150}
+                  />
+                ) : (
+                  <View style={styles.placeholder} />
                 )}
+                <View style={styles.text}>
+                  <Text style={styles.name} numberOfLines={2}>
+                    {car.name}
+                  </Text>
+                  {openTodos === 0 ? null : (
+                    <Text style={styles.small}>
+                      <Text style={styles.name}>{openTodos}</Text> pending maintenance
+                    </Text>
+                  )}
+                </View>
               </View>
+              {stats.length === 0 ? null : (
+                <View style={styles.stats}>
+                  {stats.map((stat) => (
+                    <View key={stat.key} style={styles.stat}>
+                      <Text style={styles.value} numberOfLines={1}>
+                        {stat.value}
+                        {stat.unit ? <Text style={styles.small}> {stat.unit}</Text> : null}
+                      </Text>
+                      <Text style={styles.small} numberOfLines={1}>
+                        {stat.label}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
             </Pressable>
             <Pressable
               accessibilityRole="button"
@@ -104,6 +122,9 @@ const styles = StyleSheet.create({
   },
   open: {
     flex: 1,
+    gap: 12,
+  },
+  top: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -112,30 +133,43 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   placeholder: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
+    width: 152,
+    height: 104,
+    borderRadius: 16,
     backgroundColor: 'rgba(118, 118, 128, 0.36)',
   },
   cover: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
+    width: 152,
+    height: 104,
+    borderRadius: 16,
     backgroundColor: 'rgba(118, 118, 128, 0.36)',
   },
   text: {
     flex: 1,
+    gap: 4,
   },
   name: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '600',
     color: systemColors.label,
   },
   stats: {
-    marginTop: 2,
-    fontSize: 15,
-    color: systemColors.secondaryLabel,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  stat: {
+    flex: 1,
+  },
+  value: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: systemColors.label,
     fontVariant: ['tabular-nums'],
+  },
+  small: {
+    fontSize: 12,
+    fontWeight: '400',
+    color: systemColors.secondaryLabel,
   },
   deleteButton: {
     minHeight: 44,

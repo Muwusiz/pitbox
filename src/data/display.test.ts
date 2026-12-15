@@ -13,7 +13,7 @@ import {
   sectionHasValues,
   servoRatingRows,
 } from './display';
-import { DEFAULT_SETTINGS, applySettings } from './settings';
+import { DEFAULT_SETTINGS, GARAGE_STATS, applySettings } from './settings';
 
 describe('DISPLAY_UNITS', () => {
   it('uses the pre-Settings defaults', () => {
@@ -139,11 +139,36 @@ describe('calculatedRows', () => {
     ]);
   });
 
-  it('shows both calculated rows when every input is filled in', () => {
+  it('shows every calculated row when every input is filled in', () => {
     expect(calculatedRows(full)).toEqual([
       { key: 'fdr', label: 'Final drive ratio', value: '6.706' },
+      { key: 'rollout', label: 'Rollout', value: '53.9', unit: 'mm' },
       { key: 'top_speed', label: 'Top speed', value: '91.4', unit: 'mph' },
     ]);
+  });
+
+  it('converts rollout and top speed to the units chosen in Settings', () => {
+    applySettings({
+      ...DEFAULT_SETTINGS,
+      units: { ...DEFAULT_SETTINGS.units, length: 'in', speed: 'km/h' },
+    });
+
+    try {
+      expect(calculatedRows(full).slice(1)).toEqual([
+        { key: 'rollout', label: 'Rollout', value: '2.12', unit: 'in' },
+        { key: 'top_speed', label: 'Top speed', value: '147.1', unit: 'km/h' },
+      ]);
+    } finally {
+      applySettings(DEFAULT_SETTINGS);
+    }
+  });
+
+  it('shows rollout without a motor or battery', () => {
+    const keys = calculatedRows({ ...full, motor_kv: undefined, cells: undefined }).map(
+      (row) => row.key
+    );
+
+    expect(keys).toEqual(['fdr', 'rollout']);
   });
 
   it('leaves the top speed out while an input is missing', () => {
@@ -165,57 +190,48 @@ describe('carStats', () => {
 
   afterEach(() => applySettings(DEFAULT_SETTINGS));
 
-  it('shows the default calculated top speed and pack voltage', () => {
-    expect(carStats(full)).toEqual(['91.4 mph calc', '6S', '22.2 V']);
-  });
-
-  it('shows only the pack voltage when the speed cannot be calculated', () => {
-    expect(carStats({ cells: '3' })).toEqual(['3S', '11.1 V']);
+  it('shows the four default stats', () => {
+    expect(carStats(full)).toEqual([
+      { key: 'top_speed', label: 'Calc. speed', value: '91.4', unit: 'mph' },
+      { key: 'voltage', label: '22.2 V', value: '6S' },
+      { key: 'motor_kv', label: 'Motor', value: '2050', unit: 'kV' },
+      { key: 'fdr', label: 'Final drive', value: '6.71' },
+    ]);
   });
 
   it('shows nothing for an empty car', () => {
     expect(carStats({})).toEqual([]);
+    expect(carStats(null)).toEqual([]);
   });
 
-  it('follows the chosen stats and their order, with open to-dos', () => {
-    applySettings({
-      ...DEFAULT_SETTINGS,
-      garageStats: ['todos', 'motor_kv', 'best_speed', 'top_speed', 'voltage'],
-    });
+  it('follows the chosen stats and their order', () => {
+    applySettings({ ...DEFAULT_SETTINGS, garageStats: ['weight', 'rollout', 'best_speed'] });
 
-    expect(carStats({ ...full, best_speed_kmh: '87.2' }, 3)).toEqual([
-      '3 to do',
-      '2050 kV',
-      '54.2 mph best',
-      '91.4 mph calc',
-      '6S',
-      '22.2 V',
+    expect(carStats({ ...full, best_speed_kmh: '87.2', weight_g: '2268' })).toEqual([
+      { key: 'weight', label: 'Weight', value: '5.0', unit: 'lb' },
+      { key: 'rollout', label: 'Rollout', value: '53.9', unit: 'mm' },
+      { key: 'best_speed', label: 'Best speed', value: '54.2', unit: 'mph' },
     ]);
   });
 
   it('skips stats a car has no value for', () => {
-    applySettings({
-      ...DEFAULT_SETTINGS,
-      garageStats: ['top_speed', 'voltage', 'best_speed', 'motor_kv', 'todos'],
-    });
+    applySettings({ ...DEFAULT_SETTINGS, garageStats: [...GARAGE_STATS] });
 
-    expect(carStats({ motor_kv: '2050' }, 0)).toEqual(['2050 kV']);
-    expect(carStats({}, undefined)).toEqual([]);
+    expect(carStats({ motor_kv: '2050' }).map((stat) => stat.key)).toEqual(['motor_kv']);
   });
 
-  it('uses the chosen speed unit and volts per cell', () => {
+  it('uses the chosen units and volts per cell', () => {
     applySettings({
       ...DEFAULT_SETTINGS,
-      units: { ...DEFAULT_SETTINGS.units, speed: 'km/h' },
+      units: { ...DEFAULT_SETTINGS.units, speed: 'km/h', length: 'in' },
       voltsPerCell: 4.2,
-      garageStats: ['top_speed', 'voltage', 'best_speed'],
+      garageStats: ['top_speed', 'voltage', 'rollout'],
     });
 
-    expect(carStats({ ...full, best_speed_kmh: '87.2' })).toEqual([
-      '167.0 km/h calc',
-      '6S',
-      '25.2 V',
-      '87.2 km/h best',
+    expect(carStats(full)).toEqual([
+      { key: 'top_speed', label: 'Calc. speed', value: '167.0', unit: 'km/h' },
+      { key: 'voltage', label: '25.2 V', value: '6S' },
+      { key: 'rollout', label: 'Rollout', value: '2.12', unit: 'in' },
     ]);
   });
 });

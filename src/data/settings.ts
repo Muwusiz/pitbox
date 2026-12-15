@@ -25,7 +25,17 @@ export type CoverPhotoMode = 'first' | 'daily';
 export type PhotoQuality = 'smaller' | 'standard' | 'best';
 
 /** Garage list stats that can show on each car. */
-export type GarageStat = 'top_speed' | 'voltage' | 'best_speed' | 'motor_kv' | 'todos';
+export type GarageStat =
+  | 'top_speed'
+  | 'voltage'
+  | 'best_speed'
+  | 'motor_kv'
+  | 'fdr'
+  | 'rollout'
+  | 'weight';
+
+/** How many stats fit across one garage card. */
+export const MAX_GARAGE_STATS = 4;
 
 export interface Units {
   speed: SpeedUnit;
@@ -41,7 +51,7 @@ export interface AppSettings {
   accentColor: string;
   /** Car screen section order. Sections missing from the list go last. */
   sectionOrder: FieldSection[];
-  /** Two or three stats shown on each garage row, in order. */
+  /** Up to MAX_GARAGE_STATS stats shown on each garage card, in order. */
   garageStats: GarageStat[];
   coverPhoto: CoverPhotoMode;
   photoQuality: PhotoQuality;
@@ -80,7 +90,9 @@ export const GARAGE_STATS: readonly GarageStat[] = [
   'voltage',
   'best_speed',
   'motor_kv',
-  'todos',
+  'fdr',
+  'rollout',
+  'weight',
 ];
 
 /** Full labels for the Garage stats checklist. */
@@ -89,7 +101,9 @@ export const GARAGE_STAT_LABELS: Record<GarageStat, string> = {
   voltage: 'Voltage',
   best_speed: 'Best measured speed',
   motor_kv: 'Motor kV',
-  todos: 'To-dos',
+  fdr: 'Final drive ratio',
+  rollout: 'Rollout',
+  weight: 'Weight',
 };
 
 /** Shorter labels for the Settings row summary. */
@@ -98,7 +112,9 @@ export const GARAGE_STAT_SUMMARY_LABELS: Record<GarageStat, string> = {
   voltage: 'Voltage',
   best_speed: 'Best measured speed',
   motor_kv: 'Motor kV',
-  todos: 'To-dos',
+  fdr: 'Final drive ratio',
+  rollout: 'Rollout',
+  weight: 'Weight',
 };
 
 export const MIN_VOLTS_PER_CELL = 1;
@@ -130,7 +146,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voltsPerCell: 3.7,
   accentColor: 'blue',
   sectionOrder: [...SECTION_KEYS],
-  garageStats: ['top_speed', 'voltage'],
+  garageStats: ['top_speed', 'voltage', 'motor_kv', 'fdr'],
   coverPhoto: 'first',
   photoQuality: 'standard',
 };

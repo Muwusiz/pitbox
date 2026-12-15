@@ -3,6 +3,7 @@
  * missing, zero or negative, so a half-filled car simply shows nothing.
  *
  *   FDR        = (spur ÷ pinion) × transmission ratio
+ *   Rollout    = π × tire OD (mm) ÷ FDR, the distance per motor turn
  *   Voltage    = cell count × volts per cell
  *   Motor rpm  = kV × voltage
  *   Wheel rpm  = motor rpm ÷ FDR
@@ -38,6 +39,21 @@ export function finalDriveRatio(
   }
 
   return (spurTeeth / pinionTeeth) * ratio;
+}
+
+/** How far the car travels for one turn of the motor, in mm. */
+export function rolloutMm(
+  tireOdMm: number | null | undefined,
+  fdr: number | null | undefined
+): number | null {
+  const tireOd = positive(tireOdMm);
+  const gearRatio = positive(fdr);
+
+  if (tireOd === null || gearRatio === null) {
+    return null;
+  }
+
+  return (Math.PI * tireOd) / gearRatio;
 }
 
 export function packVoltage(
@@ -116,6 +132,7 @@ export function topSpeedMph(input: TopSpeedInput): number | null {
 
 export interface CarCalculation {
   fdr: number | null;
+  rolloutMm: number | null;
   voltage: number | null;
   topSpeedKmh: number | null;
 }
@@ -136,9 +153,11 @@ export function calcForCar(
   const pinion = parseNumber(fields.pinion);
   const transRatio = parseNumber(fields.trans_ratio);
   const tireOdMm = parseNumber(fields.tire_od_mm);
+  const fdr = finalDriveRatio(spur, pinion, transRatio);
 
   return {
-    fdr: finalDriveRatio(spur, pinion, transRatio),
+    fdr,
+    rolloutMm: rolloutMm(tireOdMm, fdr),
     voltage: packVoltage(cells, voltsPerCell),
     topSpeedKmh: topSpeedKmh({
       kv,

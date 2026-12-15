@@ -22,13 +22,13 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 ## 2. Version 1 features
 
 ### Garage list (home screen)
-- Scrolling list of every car: photo thumbnail, name, and 2–3 key stats.
+- Scrolling list of cards, one per car: a large photo with the name and pending maintenance count beside it, and up to 4 key stats along the bottom.
 - New cars go at the top by default. Drag and drop to arrange the list however you like; the order is kept.
 - Native iOS search field (Liquid Glass) to find a car by name, motor or ESC.
 - Cover photo: the car's first photo, or a different one of its photos each day (a Settings choice).
-- "Open to-dos" (shown as "3 to do") is one of the stats you can choose to show; off by default.
-- Which stats show on the cards is chosen in Settings (for example calculated top speed, voltage, best measured speed, kV).
-- One floating "Add car" button.
+- The pending maintenance count always shows when there is any.
+- Which stats show on the cards is chosen in Settings (calculated top speed, voltage, best measured speed, kV, final drive ratio, rollout, weight).
+- A plus button in the accent color at the top right adds a car, beside Edit.
 
 ### Car screen
 - Photos at the top (none, one or many), then the car's name.
@@ -56,6 +56,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | Gearing | Pitch / mod | Pick: common pitches (32P, 48P, 64P) and mods (Mod 0.5, Mod 0.8, Mod 1, Mod 1.5), or custom |
 | Gearing | Tire outer diameter | Number (mm) |
 | Performance | Final drive ratio | Calculated |
+| Performance | Rollout | Calculated, in the tire diameter's unit |
 | Performance | Calculated top speed | Calculated |
 | Performance | Best measured top speed | Number plus the date it was set (date filled in automatically, editable) |
 | Maintenance | To-do list | List of items, each with text, done/not done, date added. Ticked items move to a collapsed "Done" group. |
@@ -105,6 +106,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 
 ```
 Final drive ratio (FDR) = (spur ÷ pinion) × transmission ratio
+Rollout                 = π × tire OD ÷ FDR (distance per motor turn)
 Voltage                 = cell count × volts per cell (LiPo; 3.7 V default, adjustable in Settings)
 Motor rpm               = kV × voltage
 Wheel rpm               = motor rpm ÷ FDR
@@ -145,8 +147,7 @@ The garage list order is part of the car data (`sort_order`), so it survives exp
 - **Voice notes into the maintenance list.** First as a link the Action Button opens through a Shortcut (`pitbox://voice-note`), recording straight into the car's maintenance list. Later as a native App Intent, so it can record from the lock screen.
 - **Battery library**, like the servo library.
 - **Li-ion support** (maybe): a battery chemistry choice with its own volts per cell.
-- **Automatic backups to your private server.** The export format is designed so it can be uploaded as-is.
-- **Shared garage** that syncs between phones (you and your dad on the same fleet), through the private server. Version 1 prepares for it: every car, photo, item and change has a unique ID (UUID), so merging and syncing never duplicate anything.
+- **Shared garage** that syncs between phones almost instantly, through Cloudflare, with nightly backups to a private GitHub repo. Plan: [SHARED-GARAGE.md](SHARED-GARAGE.md). Version 1 prepares for it: every car, photo, item and change has a unique ID (UUID), so merging and syncing never duplicate anything.
 
 ## 6. Decided against (for now)
 
@@ -154,7 +155,7 @@ Duplicate car, dual motors / second ESC, tutorial or walkthrough screens, backup
 
 ## 7. Screens
 
-1. **Garage** — list of cars, "Add car" glass button, settings in the nav bar.
+1. **Garage** — list of cars, with a plus button and Edit in the nav bar.
 2. **Car** — photo, name, sections in your order, "Copy from…" and history in the nav bar menu.
 3. **Edit field** — native sheet with the right control for the field type.
 4. **Pick servo / Pick ESC** — searchable native list, "Add new" at the top.
