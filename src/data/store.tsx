@@ -21,6 +21,7 @@ import {
 import type { Db } from './db';
 import { getEsc, listEscs, recentEscIds, type Esc } from './escs';
 import { coverPhotos, listPhotos, type Photo } from './photos';
+import { getPref, type PrefKey } from './prefs';
 import { getServo, listServos, type Servo } from './servos';
 import { listCars, listTodos, type CarWithValues, type Todo } from './repo';
 
@@ -153,4 +154,11 @@ export function useEsc(id: string | null | undefined): Esc | undefined {
   const { db } = useStore();
 
   return id ? getEsc(db, id) : undefined;
+}
+
+/** A preference's stored text, or null when unset. Change it with `mutate` + `setPref`. */
+export function usePref(key: PrefKey): string | null {
+  const { db } = useStore();
+
+  return getPref(db, key);
 }

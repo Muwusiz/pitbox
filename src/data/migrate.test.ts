@@ -13,6 +13,7 @@ const EXPECTED_TABLES = [
   'history',
   'maintenance',
   'photos',
+  'prefs',
   'servo_ratings',
   'servos',
 ];

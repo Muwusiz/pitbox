@@ -97,6 +97,18 @@ export const migrations: Migration[] = [
       CREATE INDEX photos_car ON photos (car_id);
     `,
   },
+  {
+    // Personal preferences for this phone (settings, last export time).
+    // Not part of history and never exported.
+    version: 2,
+    sql: `
+      CREATE TABLE prefs (
+        key        TEXT PRIMARY KEY NOT NULL,
+        value      TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 export const latestVersion: number = migrations.reduce(
