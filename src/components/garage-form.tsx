@@ -12,6 +12,7 @@ export function GarageForm({
   initialCode = '',
   choice,
   submit,
+  next,
 }: {
   action: string;
   codeLabel: string;
@@ -19,6 +20,8 @@ export function GarageForm({
   /** An on/off row, on at first. */
   choice?: string;
   submit: (name: string, code: string, chosen: boolean) => Promise<void>;
+  /** Where to go when it worked, instead of back. */
+  next?: '/recovery-code';
 }) {
   const router = useRouter();
   const [name, setName] = useState('');
@@ -60,7 +63,12 @@ export function GarageForm({
         onPress={() =>
           run(async () => {
             await submit(name, code, chosen);
-            router.back();
+
+            if (next) {
+              router.replace(next);
+            } else {
+              router.back();
+            }
           })
         }>
         <Text style={[styles.text, !ready && styles.disabled]}>{action}</Text>

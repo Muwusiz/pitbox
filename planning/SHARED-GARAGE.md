@@ -10,10 +10,12 @@ Several people keep one garage together. A change on one phone shows up on the o
 ## 1. What people see
 
 **Settings gets a "Shared garage" section.**
-- **Share this garage:** uploads your garage and shows an invite.
-- **Invite someone:** a QR code to scan with the iPhone's Camera app, plus a code to paste. It works once and expires after 24 hours.
+- **Share this garage:** uploads your garage and shows its recovery code to save.
+- **Invite someone:** a QR code to scan with the iPhone's Camera app, plus a link to send that opens Pitbox with the invite filled in. Anyone in the garage can make one. It works once and expires after 24 hours.
 - **People:** everyone in the garage by name. The owner can remove someone.
-- **Recover my garage:** lets the owner back in after a reinstall, on a new iPhone, or when the Keychain key is missing. The setup code finds the garage. The old phone is shut out. Everyone else comes back with a new invite.
+- **Recovery code:** the owner's way back in after a reinstall or on a new iPhone. Each garage has its own, and it opens only that garage. The owner can see it in Settings, or replace it, which stops the old one.
+- **Recover my garage:** asks for the recovery code and nothing else. The owner's old phone is shut out. Everyone else comes back with a new invite.
+- **Without the code,** someone in the garage can invite the owner back, but only as a member. Entering the code later (Use a recovery code) makes them the owner again.
 - **Leave garage:** the cars stay on your phone as your own garage and stop syncing.
 - **Status:** "Up to date", "3 changes waiting", "2 photos not synced" or "Offline", and the date of the last backup.
 
@@ -82,8 +84,10 @@ Database changes only add tables and columns, as always. `expo-secure-store` is 
 - **Each phone gets its own key** when it joins, kept in the iPhone's Keychain. It's never in the app's code, the database or an export.
 - **The server stores only a hash of each key.**
 - **Removing someone** disconnects them at once and stops their key. They keep whatever is already on their phone.
-- **Creating a garage needs a setup code** that only you have. The app and its code are public, so without one, strangers could fill your Cloudflare account.
-- **The setup code also recovers any garage on the server,** so it's as good as owning them all. The server keeps a list of garage IDs for this, and only shows it to someone with the code.
+- **Creating a garage needs the server password,** or the start key if the server has one. The app and its code are public, so without either, strangers could fill your Cloudflare account.
+- **The server password also recovers any garage on the server,** because Pitbox 0.2.1 recovers that way. It's as good as owning them all, so only you should have it. The server still calls it `SETUP_CODE`, its first name.
+- **A recovery code** is 20 random letters and digits. The server stores only its hash. Whoever has the code can take over that garage, so replace it if it gets out.
+- **Removing someone cancels every open invite,** in case they made one to come back with.
 - **Limits** on photo size, number of photos and changes per minute keep a bug from using up the free allowance.
 - The connection is encrypted. The data is readable to anyone who can get into your Cloudflare account or the backup repo.
 
@@ -137,10 +141,26 @@ Backups come last, so until S5 keep using Export data.
 
 Decided: one garage at a time, either your own or a shared one.
 
-1. **Can everyone invite people, or only the owner?** This plan says only the owner.
-2. **Should friends be able to create garages on your server?** This plan says no. They can join yours.
+Also decided: everyone in a garage can invite people.
 
-## 9. Status (15 December 2026)
+1. **Should friends be able to create garages on your server?** With the start key they can, and they can't touch yours. They would use your Cloudflare allowance and your backup repo.
+
+## 10. Version 1.0.0: sharing with nothing to type
+
+The app comes with the start key built in, so "Share this garage" only asks for a name.
+
+- **Build in the start key (`START_KEY`), never the server password.** Anyone can read a key out of a published app. The start key only starts garages, so reading it doesn't open anyone's garage.
+- **The key doesn't keep strangers out.** It can be changed if it's misused, but older versions of the app then can't start garages.
+
+Needed before that release:
+- A limit on new garages per day and per internet address, and on the number of garages in total.
+- A smaller photo allowance per garage.
+- Deleting garages that nobody has opened for a long time, with a warning first.
+- Backups for strangers' garages kept out of your private GitHub repo, or none at all.
+- Turning off recovery with the server password, once nobody uses 0.2.1.
+- A short privacy text: what the server stores, and who can read it.
+
+## 11. Status (15 December 2026)
 
 **Works, tested on the iPhone against the live server with a separate test database:**
 - Joining from an invite link, with and without adding your own cars.
@@ -149,9 +169,9 @@ Decided: one garage at a time, either your own or a shared one.
 - Catching up after the app was in the background.
 - Leaving, and the message when the owner stops sharing.
 
-**Works, tested in two browsers against a server on the PC:** starting a garage, a wrong setup code, inviting, joining with a pasted code, removing someone, offline edits on both sides, stopping.
+**Works, tested in two browsers against a server on the PC:** starting a garage, a wrong server password, inviting, joining with a pasted code, removing someone, offline edits on both sides, stopping.
 
-**Works, tested in the web preview against a server on the PC:** recovering a garage on a phone without it and on one that lost only its key. The old phone is shut out and keeps its cars.
+**Works, tested in the web preview against a server on the PC:** starting a garage with the start key, recovering it on another phone with only its recovery code, a member inviting the owner back, and the code making that person the owner again. A garage started on the 0.2.1 server carries over with its people, changes, photos and open invites. Recovery codes haven't been tested on the iPhone yet.
 
 **Works, tested on the iPhone against a server on the PC:** starting a garage, reconnecting after a restart with the key from the Keychain, and stopping. Finding a garage to recover also works, but the last step wasn't run there.
 

@@ -1,7 +1,7 @@
 /**
  * Personal preferences for this phone: settings and bookkeeping such as the
  * last export time. Stored in the `prefs` table as text. Not recorded in
- * history and never part of an export.
+ * history and never shared. An export holds the settings, not the bookkeeping.
  */
 import type { Db } from './db';
 import { getRepoDeps } from './repo';
@@ -21,6 +21,39 @@ export type PrefKey =
   | 'accent_color'
   | 'cover_photo'
   | 'photo_quality';
+
+/** Everything chosen in Settings, which goes into an export. */
+const SETTING_KEYS: readonly PrefKey[] = [
+  'section_order',
+  'car_layout',
+  'garage_stats',
+  'unit_speed',
+  'unit_weight',
+  'unit_torque',
+  'unit_length',
+  'volts_per_cell',
+  'accent_color',
+  'cover_photo',
+  'photo_quality',
+];
+
+/** The settings that were changed from their defaults, as stored. */
+export function exportSettings(db: Db): Record<string, string> {
+  return Object.fromEntries(
+    SETTING_KEYS.flatMap((key) => {
+      const value = getPref(db, key);
+
+      return value === null ? [] : [[key, value]];
+    })
+  );
+}
+
+/** Put exported settings back. Any that aren't in the export go to their defaults. */
+export function importSettings(db: Db, settings: Record<string, string>): void {
+  for (const key of SETTING_KEYS) {
+    setPref(db, key, settings[key] ?? null);
+  }
+}
 
 /** The stored text for `key`, or null when it was never set. */
 export function getPref(db: Db, key: PrefKey): string | null {

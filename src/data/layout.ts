@@ -4,7 +4,7 @@
  */
 import { FIELDS, type FieldKey, type FieldSection } from './fields';
 
-export type CalculatedKey = 'fdr' | 'rollout' | 'top_speed';
+export type CalculatedKey = 'fdr' | 'rollout' | 'motor_rpm' | 'top_speed';
 
 /** A row that can be moved. The best speed's date always sits under the speed. */
 export type LayoutItem = Exclude<FieldKey, 'best_speed_date'> | CalculatedKey;
@@ -16,7 +16,7 @@ export interface LayoutSection {
   items: LayoutItem[];
 }
 
-const CALCULATED: readonly CalculatedKey[] = ['fdr', 'rollout', 'top_speed'];
+const CALCULATED: readonly CalculatedKey[] = ['fdr', 'rollout', 'motor_rpm', 'top_speed'];
 
 function itemsFor(section: FieldSection): LayoutItem[] {
   const fields = FIELDS.filter((field) => field.section === section).flatMap((field) =>

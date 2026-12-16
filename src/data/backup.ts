@@ -3,7 +3,8 @@
  *
  * The backup is a plain JSON document with every row from the eight data
  * tables (soft-deleted rows and history included) plus the photo files as
- * base64. `prefs` belongs to the phone and is never exported.
+ * base64. An exported file also holds the phone's settings, but a shared garage
+ * and its backups never do.
  *
  * Import can replace the phone's data or merge the backup into it. Merging
  * keeps existing rows (same primary key) and adds only what is missing.
@@ -15,6 +16,7 @@ import { formatDay } from './dates';
 import type { Db, SqlValue } from './db';
 import { latestVersion } from './migrate';
 import { MOTOR_SIZE_MERGED, mergeMotorSize } from './motor-size';
+import { exportSettings, importSettings } from './prefs';
 import { getRepoDeps } from './repo';
 
 export const BACKUP_FORMAT = 'pitbox-backup';
@@ -112,6 +114,8 @@ export interface Backup {
   exportedAt: string;
   tables: BackupTables;
   photoFiles: Record<string, string>;
+  /** Only in files from Export data, since 0.2.2. */
+  settings?: Record<string, string>;
 }
 
 export interface ImportSummary {
@@ -294,6 +298,14 @@ export function buildBackup(
   };
 }
 
+/** The file Export data writes: the garage and this phone's settings. */
+export function buildExport(
+  db: Db,
+  readPhoto: (relativePath: string) => string | null
+): Backup {
+  return { ...buildBackup(db, readPhoto), settings: exportSettings(db) };
+}
+
 /** Validate the JSON text of a backup file and return it. */
 export function parseBackup(text: string): Backup {
   let data: unknown;
@@ -360,6 +372,14 @@ export function parseBackup(text: string): Backup {
     }
   }
 
+  if (
+    data.settings !== undefined &&
+    (!isRecord(data.settings) ||
+      Object.values(data.settings).some((value) => typeof value !== 'string'))
+  ) {
+    throw new Error(BAD_BACKUP);
+  }
+
   return data as unknown as Backup;
 }
 
@@ -367,6 +387,7 @@ export function parseBackup(text: string): Backup {
  * Write a backup into `db` in one transaction: replace wipes the eight tables
  * first; merge keeps rows whose primary key already exists. `writePhoto` is
  * called for every file on replace, and only for inserted photo rows on merge.
+ * Settings in the file are used on replace; a merge keeps the phone's own.
  */
 export function applyBackup(
   db: Db,
@@ -445,6 +466,10 @@ export function applyBackup(
     if (mode === 'replace') {
       for (const [path, base64] of Object.entries(backup.photoFiles)) {
         writePhoto(path, base64);
+      }
+
+      if (backup.settings) {
+        importSettings(db, backup.settings);
       }
     }
 

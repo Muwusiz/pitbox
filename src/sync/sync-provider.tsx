@@ -15,38 +15,48 @@ import {
 import { Alert, AppState } from 'react-native';
 
 import { getRepoDeps } from '@/data/repo';
-import { buildBase, joinGarage, leaveGarage, resumeSharing, startSharing } from '@/data/shared-garage';
+import {
+  becomeOwner,
+  buildBase,
+  joinGarage,
+  leaveGarage,
+  resumeSharing,
+  startSharing,
+} from '@/data/shared-garage';
 import { useDataVersion, useDb, useMutate } from '@/data/store';
 import { getSharedGarage, type NumberedChange, type SharedGarage } from '@/data/sync';
 import { deletePhotoFile } from '@/lib/photo-files';
 import {
   createGarage,
   findInviteCode,
+  findRecoveryCode,
   joinWithInvite,
-  listGarages,
   makeInvite,
+  makeRecoveryCode,
+  recoverGarage,
   removePerson,
-  replaceOwner,
   socketUrl,
   stopSharing,
   SyncError,
   type Credentials,
 } from './api';
 import { SyncClient, type SyncStatus } from './client';
-import { forgetKey, readKey, saveKey } from './key-store';
+import { forgetKey, readKey, saveKey, saveRecoveryCode } from './key-store';
 import { photoTransfer } from './photo-transfer';
-import type { GarageSummary, InviteResponse, NewMember } from './protocol';
+import type { InviteResponse, NewMember } from './protocol';
 
 interface SyncContextValue {
   /** Undefined while the garage is only on this phone. */
   garage: SharedGarage | undefined;
   status: SyncStatus;
-  share(name: string, setupCode: string): Promise<void>;
+  share(name: string, serverPassword: string): Promise<void>;
   join(code: string, name: string, addMine: boolean): Promise<void>;
-  /** The garages this setup code can recover. */
-  findGarages(setupCode: string): Promise<GarageSummary[]>;
-  /** Get the owner back in after the phone lost its key. */
-  recover(garage: GarageSummary, setupCode: string, addMine: boolean): Promise<void>;
+  /** True when this phone has the garage but not its key, so it can't sync. */
+  lostKey: boolean;
+  /** Become the garage's owner with its recovery code. */
+  recover(text: string, addMine: boolean): Promise<void>;
+  /** Earlier recovery codes stop working. Only for the owner. */
+  newRecoveryCode(): Promise<string>;
   invite(): Promise<InviteResponse>;
   remove(memberId: string): Promise<void>;
   /** Leave, or stop sharing for everyone when this is the owner's phone. */
@@ -169,12 +179,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const share = useCallback(
-    async (name: string, setupCode: string) => {
+    async (name: string, serverPassword: string) => {
       const member = newMember(name);
       const id = attempt.current?.garageId ?? '';
       const base = buildBase(db);
 
-      await createGarage(id, setupCode.trim(), member, base);
+      await createGarage(id, serverPassword.trim(), member, base);
       saveKey(member.key);
       mutate((current) =>
         startSharing(
@@ -184,6 +194,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         )
       );
       attempt.current = null;
+
+      try {
+        saveRecoveryCode(id, await makeRecoveryCode({ garageId: id, memberId: member.id, key: member.key }));
+      } catch {
+        // The garage is shared all the same. Its Recovery code screen can make one.
+      }
     },
     [db, mutate, newMember]
   );
@@ -219,27 +235,67 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [mutate, newMember]
   );
 
+  const newRecoveryCode = useCallback(async () => {
+    const who = credentials();
+    const code = await makeRecoveryCode(who);
+
+    saveRecoveryCode(who.garageId, code);
+
+    return code;
+  }, [credentials]);
+
   const recover = useCallback(
-    async ({ id, people }: GarageSummary, setupCode: string, addMine: boolean) => {
-      const member = newMember(people[0] ?? '');
-      const { base, changes } = await replaceOwner(id, setupCode.trim(), member);
+    async (text: string, addMine: boolean) => {
+      const code = findRecoveryCode(text);
+
+      if (code === null) {
+        throw new SyncError("That isn't a recovery code.");
+      }
+
+      const me = getSharedGarage(db);
+
+      if (me && readKey() !== null) {
+        await recoverGarage(code, { who: credentials() });
+        saveRecoveryCode(me.garage_id, code);
+        mutate((current) => becomeOwner(current));
+        return;
+      }
+
+      const member = newMember('');
+      const found = await recoverGarage(code, { member });
+
+      if (found.promoted) {
+        throw new SyncError('Something went wrong on the server. Try again later.');
+      }
 
       saveKey(member.key);
+      saveRecoveryCode(found.garageId, code);
       mutate((current) =>
         joinGarage(
           current,
-          { garage_id: id, member_id: member.id, member_name: member.name, role: 'owner' },
-          base,
-          changes as NumberedChange[],
+          {
+            garage_id: found.garageId,
+            member_id: member.id,
+            member_name: found.name,
+            role: 'owner',
+          },
+          found.base,
+          found.changes as NumberedChange[],
           addMine
         )
       );
       attempt.current = null;
     },
-    [mutate, newMember]
+    [credentials, db, mutate, newMember]
   );
 
   const leave = useCallback(async () => {
+    // Without a key the server can't be told, and there's nothing to disconnect.
+    if (readKey() === null) {
+      mutate((current) => leaveGarage(current));
+      return;
+    }
+
     const who = credentials();
     const me = getSharedGarage(db);
 
@@ -263,13 +319,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       status: garage ? (key === null ? NO_KEY : status) : OFFLINE,
       share,
       join,
-      findGarages: (setupCode: string) => listGarages(setupCode.trim()),
+      lostKey: garage !== undefined && key === null,
       recover,
+      newRecoveryCode,
       invite: async () => makeInvite(credentials()),
       remove: async (memberId: string) => removePerson(credentials(), memberId),
       leave,
     }),
-    [credentials, garage, join, key, leave, recover, share, status]
+    [credentials, garage, join, key, leave, newRecoveryCode, recover, share, status]
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

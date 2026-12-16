@@ -5,5 +5,5 @@ import { useSync } from '@/sync/sync-provider';
 export function ShareGarageForm() {
   const { share } = useSync();
 
-  return <GarageForm action="Share" codeLabel="Setup code" submit={share} />;
+  return <GarageForm action="Share" codeLabel="Server password" submit={share} next="/recovery-code" />;
 }

@@ -31,7 +31,7 @@ import { Alert, StyleSheet } from 'react-native';
 
 import {
   applyBackup,
-  buildBackup,
+  buildExport,
   formatBackupDate,
   parseBackup,
   type Backup,
@@ -219,8 +219,10 @@ export function SettingsForm() {
   const router = useRouter();
   const mutate = useMutate();
   const db = useDb();
-  const { garage, status, leave } = useSync();
+  const { garage, status, leave, lostKey } = useSync();
   const isOwner = garage?.role === 'owner';
+  // Without the key, the owner can only leave.
+  const endsSharing = isOwner && !lostKey;
   const savedAt = savedGarageDate(db);
   const settings = readSettings(db);
   const deletedCount = listDeletedCars(db).length;
@@ -282,7 +284,7 @@ export function SettingsForm() {
   const confirmReplace = (backup: Backup) => {
     Alert.alert(
       'Replace everything on this phone?',
-      'Cars, photos and history on this phone are deleted and replaced by the backup.',
+      `Cars, photos${backup.settings ? ', settings' : ''} and history on this phone are deleted and replaced by the backup.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -332,7 +334,7 @@ export function SettingsForm() {
 
   const exportData = async () => {
     try {
-      const backup = mutate((current) => buildBackup(current, readPhotoBase64));
+      const backup = mutate((current) => buildExport(current, readPhotoBase64));
 
       await exportBackup(JSON.stringify(backup));
       mutate((current) => {
@@ -343,20 +345,29 @@ export function SettingsForm() {
     }
   };
 
+  const leaveNow = () => {
+    leave().catch((error: Error) => Alert.alert('Could not leave', error.message));
+  };
+
+  const askAgainToStop = () => {
+    Alert.alert('Are you sure?', 'Sharing stops for everyone in the garage.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Stop sharing', style: 'destructive', onPress: leaveNow },
+    ]);
+  };
+
   const askLeave = () => {
     Alert.alert(
-      isOwner ? 'Stop sharing this garage?' : 'Leave this garage?',
-      isOwner
+      endsSharing ? 'Stop sharing this garage?' : 'Leave this garage?',
+      endsSharing
         ? 'Everyone keeps the cars on their phone, but changes stop syncing. The copy on the server is deleted.'
         : 'Its cars stay on this phone as your own garage and stop syncing.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: isOwner ? 'Stop sharing' : 'Leave',
+          text: endsSharing ? 'Stop sharing' : 'Leave',
           style: 'destructive',
-          onPress: () => {
-            leave().catch((error: Error) => Alert.alert('Could not leave', error.message));
-          },
+          onPress: endsSharing ? askAgainToStop : leaveNow,
         },
       ]
     );
@@ -376,42 +387,20 @@ export function SettingsForm() {
   return (
     <Host style={styles.host} useViewportSizeMeasurement seedColor={accentHex()}>
       <Form>
-        {garage ? (
-          <Section
-            title="Shared garage"
-            footer={<Text modifiers={footerStyle}>{garageFooter(status, isOwner)}</Text>}>
-            <LabeledContent label="Status">
-              <Text>{statusText(status)}</Text>
-            </LabeledContent>
-            <CountRow
-              label="People"
-              count={status.people.length}
-              onPress={() => router.push('/people')}
-            />
-            {isOwner ? (
-              <LinkRow label="Invite someone" onPress={() => router.push('/invite')} />
-            ) : null}
-            {isOwner && status.connection === 'refused' ? (
-              <LinkRow label="Recover my garage" onPress={() => router.push('/recover')} />
-            ) : null}
-            <ActionRow label={isOwner ? 'Stop sharing' : 'Leave garage'} onPress={askLeave} />
-          </Section>
-        ) : (
-          <Section
-            title="Shared garage"
-            footer={
-              <Text modifiers={footerStyle}>
-                Keep one garage together. Changes show up on everyone&apos;s phone.
-              </Text>
-            }>
-            <LinkRow label="Share this garage" onPress={() => router.push('/share')} />
-            <LinkRow label="Join a garage" onPress={() => router.push('/join')} />
-            <LinkRow label="Recover my garage" onPress={() => router.push('/recover')} />
-            {savedAt ? (
-              <ActionRow label="Restore earlier garage" onPress={askRestoreGarage} />
-            ) : null}
-          </Section>
-        )}
+        <Section title="Appearance">
+          <PickerRow
+            label="Accent color"
+            value={settings.accentColor}
+            options={ACCENT_COLORS.map((color) => ({ value: color.name, label: color.label }))}
+            onChange={(value) => saveSetting('accent_color', value)}
+          />
+          <LinkRow
+            label="Stats on each car"
+            value={garageStatsSummary}
+            onPress={() => router.push('/garage-stats')}
+          />
+          <LinkRow label="Car screen layout" onPress={() => router.push('/car-layout')} />
+        </Section>
         <Section title="Units">
           <PickerRow
             label="Speed"
@@ -442,7 +431,7 @@ export function SettingsForm() {
           title="Battery"
           footer={
             <Text modifiers={footerStyle}>
-              Used for pack voltage and calculated top speed. 3.7 V is nominal; 4.2 V is a full
+              Used for pack voltage, motor RPM and calculated top speed. 3.7 V is nominal; 4.2 V is a full
               charge.
             </Text>
           }>
@@ -473,24 +462,6 @@ export function SettingsForm() {
               modifiers={[labelsHidden(), accessibilityLabel('Volts per cell')]}
             />
           </HStack>
-        </Section>
-        <Section title="Garage">
-          <LinkRow
-            label="Stats on each car"
-            value={garageStatsSummary}
-            onPress={() => router.push('/garage-stats')}
-          />
-        </Section>
-        <Section title="Car screen">
-          <LinkRow label="Car screen layout" onPress={() => router.push('/car-layout')} />
-        </Section>
-        <Section title="Appearance">
-          <PickerRow
-            label="Accent color"
-            value={settings.accentColor}
-            options={ACCENT_COLORS.map((color) => ({ value: color.name, label: color.label }))}
-            onChange={(value) => saveSetting('accent_color', value)}
-          />
         </Section>
         <Section
           title="Photos"
@@ -536,6 +507,44 @@ export function SettingsForm() {
             onPress={() => router.push('/deleted')}
           />
         </Section>
+        {garage ? (
+          <Section
+            title="Shared garage"
+            footer={<Text modifiers={footerStyle}>{garageFooter(status, isOwner)}</Text>}>
+            <LabeledContent label="Status">
+              <Text>{statusText(status)}</Text>
+            </LabeledContent>
+            <CountRow
+              label="People"
+              count={status.people.length}
+              onPress={() => router.push('/people')}
+            />
+            {lostKey ? null : (
+              <LinkRow label="Invite someone" onPress={() => router.push('/invite')} />
+            )}
+            {endsSharing ? (
+              <LinkRow label="Recovery code" onPress={() => router.push('/recovery-code')} />
+            ) : (
+              <LinkRow label="Use a recovery code" onPress={() => router.push('/recover')} />
+            )}
+            <ActionRow label={endsSharing ? 'Stop sharing' : 'Leave garage'} onPress={askLeave} />
+          </Section>
+        ) : (
+          <Section
+            title="Shared garage"
+            footer={
+              <Text modifiers={footerStyle}>
+                Keep one garage together. Changes show up on everyone&apos;s phone.
+              </Text>
+            }>
+            <LinkRow label="Share this garage" onPress={() => router.push('/share')} />
+            <LinkRow label="Join a garage" onPress={() => router.push('/join')} />
+            <LinkRow label="Recover my garage" onPress={() => router.push('/recover')} />
+            {savedAt ? (
+              <ActionRow label="Restore earlier garage" onPress={askRestoreGarage} />
+            ) : null}
+          </Section>
+        )}
         <Section title="About">
           <LabeledContent label="Version">
             <Text>{formatVersion(version, build)}</Text>

@@ -122,14 +122,22 @@ assert.equal(
   (await call('POST', '/join', { body: { member: cat, invite } })).body.error,
   'invite-used'
 );
-assert.equal((await call('POST', '/invites', { headers: auth(bob) })).body.error, 'owner-only');
 const race = (await call('POST', '/invites', { headers: auth(owner) })).body.code;
 const racers = [newMember('One'), newMember('Two')];
 const results = await Promise.all(
   racers.map((member) => call('POST', '/join', { body: { member, invite: race } }))
 );
 assert.deepEqual(results.map((result) => result.status).sort(), [200, 403]);
-console.log('ok  an invite works once, and only the owner can make one');
+const fromBob = (await call('POST', '/invites', { headers: auth(bob) })).body.code;
+const dee = newMember('Dee');
+assert.equal((await call('POST', '/join', { body: { member: dee, invite: fromBob } })).status, 200);
+const spare = (await call('POST', '/invites', { headers: auth(dee) })).body.code;
+assert.equal((await call('DELETE', `/people/${dee.id}`, { headers: auth(owner) })).status, 200);
+assert.equal(
+  (await call('POST', '/join', { body: { member: newMember('Dee'), invite: spare } })).body.error,
+  'invite-unknown'
+);
+console.log('ok  anyone can invite, an invite works once, and removing someone cancels theirs');
 
 // Live changes
 const silent = await open();
@@ -275,20 +283,78 @@ a2.send({ type: 'push', changes: [after] });
 assert.equal((await reader.next('changes')).changes[0].change.id, after.id);
 console.log('ok  the setup code lets an owner back in, and shuts the old phone out');
 
+// The page an invite link opens
+const page = await fetch(`${base}/join`);
+assert.equal(page.status, 200);
+assert.match(page.headers.get('Content-Type'), /^text\/html/);
+assert.match(await page.text(), /pitbox:\/\/join\?code=/);
+
+// Recovery codes
+const useCode = (body, headers) => call('POST', '', { path: '/recover', headers, body });
+assert.equal((await call('POST', '/recovery', { headers: auth(bob) })).body.error, 'owner-only');
+const oldCode = (await call('POST', '/recovery', { headers: auth(owner2) })).body.code;
+const newCode = (await call('POST', '/recovery', { headers: auth(owner2) })).body.code;
+assert.match(newCode, /^([0-9A-HJKMNP-TV-Z]{4}-){4}[0-9A-HJKMNP-TV-Z]{4}$/);
+const nameless = { ...newMember(''), name: '' };
+for (const wrongCode of [oldCode, '', 'AAAA-AAAA-AAAA-AAAA-AAAA', setupCode]) {
+  assert.equal((await useCode({ code: wrongCode, member: nameless })).body.error, 'recovery-code');
+}
+assert.equal((await useCode({ member: nameless })).status, 400);
+const stranger = newMember('Eve');
+assert.equal((await useCode({ code: newCode }, auth(stranger))).body.error, 'other-garage');
+const byCode = await useCode({ code: newCode.toLowerCase().replaceAll('-', ' '), member: nameless });
+assert.equal(byCode.body.garageId, garage);
+assert.equal(byCode.body.name, 'Ann');
+assert.deepEqual(byCode.body.base, garageData);
+assert.equal(byCode.body.changes.length, 25);
+assert.equal((await useCode({ code: newCode, member: nameless })).status, 200);
+assert.equal(await a2.closed, 4001);
+assert.equal((await call('POST', '/invites', { headers: auth(owner2) })).status, 401);
+console.log('ok  a recovery code opens its own garage, and a new one replaces it');
+
+// Invited back first, then the code
+const again = (await call('POST', '/invites', { headers: auth(bob) })).body.code;
+const owner3 = newMember('Ann');
+await call('POST', '/join', { body: { member: owner3, invite: again } });
+const a3 = await connect(owner3, 25);
+assert.equal((await call('POST', '/recovery', { headers: auth(owner3) })).status, 403);
+assert.deepEqual((await useCode({ code: newCode }, auth(owner3))).body, { promoted: true });
+assert.equal((await useCode({ code: newCode }, auth(owner3))).status, 200);
+const { people } = await a3.next('people');
+assert.deepEqual(
+  people.filter((person) => person.role === 'owner').map((person) => person.id),
+  [owner3.id]
+);
+assert.equal((await call('POST', '/invites', { headers: auth(nameless) })).status, 401);
+console.log('ok  someone invited back becomes the owner again with the code');
+
+if (github) {
+  const start2 = { 'X-Setup-Code': 'start-key-for-local-tests' };
+  const path = `/garage/${randomUUID()}`;
+  const zoe = newMember('Zoe');
+  const body = { member: zoe, base: {} };
+  assert.equal((await call('POST', '', { path, headers: start2, body })).status, 201);
+  assert.equal((await call('POST', '', { path: `${path}/owner`, headers: start2, body })).status, 403);
+  assert.equal((await call('GET', '', { path: '/garages', headers: start2 })).status, 403);
+  assert.equal((await call('DELETE', '', { path, headers: auth(zoe) })).status, 200);
+  console.log('ok  the start key starts garages and nothing else');
+}
+
 // Removing, leaving and stopping
 assert.equal(
-  (await call('DELETE', `/people/${owner2.id}`, { headers: auth(bob) })).body.error,
+  (await call('DELETE', `/people/${owner3.id}`, { headers: auth(bob) })).body.error,
   'owner-only'
 );
-assert.equal((await call('DELETE', `/people/${bob.id}`, { headers: auth(owner2) })).status, 200);
+assert.equal((await call('DELETE', `/people/${bob.id}`, { headers: auth(owner3) })).status, 200);
 assert.equal(await reader.closed, 4001);
 assert.equal((await call('GET', '/photos/p1', { headers: auth(bob) })).status, 401);
 const other = racers[results.findIndex((result) => result.status === 200)];
 assert.equal((await call('DELETE', '', { headers: auth(other) })).body.error, 'owner-only');
 assert.equal((await call('DELETE', `/people/${other.id}`, { headers: auth(other) })).status, 200);
-assert.equal((await call('DELETE', '', { headers: auth(owner2) })).status, 200);
-assert.equal(await a2.closed, 4004);
-assert.equal((await call('GET', '/photos/p1', { headers: auth(owner2) })).body.error, 'no-garage');
+assert.equal((await call('DELETE', '', { headers: auth(owner3) })).status, 200);
+assert.equal(await a3.closed, 4004);
+assert.equal((await call('GET', '/photos/p1', { headers: auth(owner3) })).body.error, 'no-garage');
 assert.equal(await listed(), undefined);
+assert.equal((await useCode({ code: newCode, member: nameless })).body.error, 'recovery-code');
 console.log('ok  removed people are cut off at once, and stopping deletes the garage');
 lurker.close();

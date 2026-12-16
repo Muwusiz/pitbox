@@ -29,6 +29,7 @@ import {
 import { addServo, deleteServo, listServos, updateServo } from './servos';
 import {
   buildBase,
+  becomeOwner,
   joinGarage,
   leaveGarage,
   restoreSavedGarage,
@@ -393,6 +394,17 @@ describe('joining and leaving', () => {
     expect(contents(c)).toEqual(before);
     c.do((db) => restoreSavedGarage(db));
     expect(listCars(c.db).map((car) => car.name)).toEqual(['Kraton']);
+  });
+
+  it('makes a member the owner without touching anything else', () => {
+    const { b } = pair();
+    const before = contents(b);
+    const { role, ...rest } = getSharedGarage(b.db)!;
+
+    expect(role).toBe('member');
+    b.do((db) => becomeOwner(db));
+    expect(getSharedGarage(b.db)).toEqual({ ...rest, role: 'owner' });
+    expect(contents(b)).toEqual(before);
   });
 
   it('merges edits made between leaving and joining again', () => {

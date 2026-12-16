@@ -7,6 +7,7 @@ node test/fake-github.mjs 9911 &
 github=$!
 node node_modules/wrangler/bin/wrangler.js dev --port 8787 --persist-to "$(mktemp -d)" \
   --var GITHUB_API:http://127.0.0.1:9911 --var GITHUB_REPO:me/backup --var GITHUB_TOKEN:test \
+  --var START_KEY:start-key-for-local-tests \
   "$@" > "$log" 2>&1 &
 server=$!
 tries=0

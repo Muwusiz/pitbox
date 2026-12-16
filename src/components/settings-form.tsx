@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   applyBackup,
-  buildBackup,
+  buildExport,
   formatBackupDate,
   parseBackup,
   type Backup,
@@ -113,20 +113,27 @@ export function SettingsForm() {
   const router = useRouter();
   const mutate = useMutate();
   const db = useDb();
-  const { garage, status, leave } = useSync();
+  const { garage, status, leave, lostKey } = useSync();
   const isOwner = garage?.role === 'owner';
+  // Without the key, the owner can only leave.
+  const endsSharing = isOwner && !lostKey;
   const savedAt = savedGarageDate(db);
   const garageRows: { label: string; onPress: () => void }[] = garage
     ? [
         { label: `People (${status.people.length})`, onPress: () => router.push('/people') },
-        ...(isOwner ? [{ label: 'Invite someone', onPress: () => router.push('/invite') }] : []),
-        ...(isOwner && status.connection === 'refused'
-          ? [{ label: 'Recover my garage', onPress: () => router.push('/recover') }]
-          : []),
+        ...(lostKey ? [] : [{ label: 'Invite someone', onPress: () => router.push('/invite') }]),
+        endsSharing
+          ? { label: 'Recovery code', onPress: () => router.push('/recovery-code') }
+          : { label: 'Use a recovery code', onPress: () => router.push('/recover') },
         {
-          label: isOwner ? 'Stop sharing' : 'Leave garage',
+          label: endsSharing ? 'Stop sharing' : 'Leave garage',
           onPress: () => {
-            if (window.confirm(isOwner ? 'Stop sharing this garage?' : 'Leave this garage?')) {
+            const confirmed = endsSharing
+              ? window.confirm('Stop sharing this garage?') &&
+                window.confirm('Are you sure? Sharing stops for everyone in the garage.')
+              : window.confirm('Leave this garage?');
+
+            if (confirmed) {
               leave().catch((error: Error) => window.alert(error.message));
             }
           },
@@ -247,7 +254,7 @@ export function SettingsForm() {
     }
 
     const replace = window.confirm(
-      'Replace everything on this phone? Cars, photos and history on this phone are deleted and replaced by the backup.\n\nPress OK to replace, or Cancel to stop.'
+      `Replace everything on this phone? Cars, photos${backup.settings ? ', settings' : ''} and history on this phone are deleted and replaced by the backup.\n\nPress OK to replace, or Cancel to stop.`
     );
 
     if (replace) {
@@ -257,7 +264,7 @@ export function SettingsForm() {
 
   const exportData = async () => {
     try {
-      const backup = mutate((current) => buildBackup(current, readPhotoBase64));
+      const backup = mutate((current) => buildExport(current, readPhotoBase64));
 
       await exportBackup(JSON.stringify(backup));
       mutate((current) => {
@@ -271,25 +278,36 @@ export function SettingsForm() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Shared garage</Text>
+        <Text style={styles.sectionTitle}>Appearance</Text>
         <View style={styles.group}>
-          {garage ? (
-            <View style={styles.row}>
-              <Text style={styles.label}>Status</Text>
-              <Text style={styles.value}>{statusText(status)}</Text>
+          <ChoiceRow
+            label="Accent color"
+            value={settings.accentColor}
+            options={ACCENT_COLORS.map((color) => ({ value: color.name, label: color.label }))}
+            onChange={(value) => saveSetting('accent_color', value)}
+          />
+          <View style={styles.separator} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/garage-stats')}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Text style={styles.label}>Stats on each car</Text>
+            <View style={styles.trailing}>
+              <Text style={styles.value}>{garageStatsSummary}</Text>
+              <Text style={styles.chevron}>›</Text>
             </View>
-          ) : null}
-          {garageRows.map((row) => (
-            <Pressable
-              key={row.label}
-              accessibilityRole="button"
-              onPress={row.onPress}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-              <Text style={styles.label}>{row.label}</Text>
-            </Pressable>
-          ))}
+          </Pressable>
+          <View style={styles.separator} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/car-layout')}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Text style={styles.label}>Car screen layout</Text>
+            <View style={styles.trailing}>
+              <Text style={styles.chevron}>›</Text>
+            </View>
+          </Pressable>
         </View>
-        {garage ? <Text style={styles.footer}>{garageFooter(status, isOwner)}</Text> : null}
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Units</Text>
@@ -367,48 +385,8 @@ export function SettingsForm() {
           </View>
         </View>
         <Text style={styles.footer}>
-          Used for pack voltage and calculated top speed. 3.7 V is nominal; 4.2 V is a full charge.
+          Used for pack voltage, motor RPM and calculated top speed. 3.7 V is nominal; 4.2 V is a full charge.
         </Text>
-      </View>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Garage</Text>
-        <View style={styles.group}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/garage-stats')}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>Stats on each car</Text>
-            <View style={styles.trailing}>
-              <Text style={styles.value}>{garageStatsSummary}</Text>
-              <Text style={styles.chevron}>›</Text>
-            </View>
-          </Pressable>
-        </View>
-      </View>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Car screen</Text>
-        <View style={styles.group}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/car-layout')}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>Car screen layout</Text>
-            <View style={styles.trailing}>
-              <Text style={styles.chevron}>›</Text>
-            </View>
-          </Pressable>
-        </View>
-      </View>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Appearance</Text>
-        <View style={styles.group}>
-          <ChoiceRow
-            label="Accent color"
-            value={settings.accentColor}
-            options={ACCENT_COLORS.map((color) => ({ value: color.name, label: color.label }))}
-            onChange={(value) => saveSetting('accent_color', value)}
-          />
-        </View>
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Photos</Text>
@@ -479,6 +457,27 @@ export function SettingsForm() {
           </Pressable>
         </View>
         <Text style={styles.footer}>{footerText}</Text>
+      </View>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Shared garage</Text>
+        <View style={styles.group}>
+          {garage ? (
+            <View style={styles.row}>
+              <Text style={styles.label}>Status</Text>
+              <Text style={styles.value}>{statusText(status)}</Text>
+            </View>
+          ) : null}
+          {garageRows.map((row) => (
+            <Pressable
+              key={row.label}
+              accessibilityRole="button"
+              onPress={row.onPress}
+              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+              <Text style={styles.label}>{row.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {garage ? <Text style={styles.footer}>{garageFooter(status, isOwner)}</Text> : null}
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>About</Text>

@@ -82,13 +82,25 @@ export interface JoinResponse {
   changes: WireNumberedChange[];
 }
 
-/** An owner taking their place again on a phone that lost its key. */
+/**
+ * Sent with a recovery code. With a key of someone in the garage they become the
+ * owner; without one, `member` takes the owner's place and gets the garage.
+ */
 export interface RecoverRequest {
-  /** With the old owner's name. */
-  member: NewMember;
+  code: string;
+  /** Without a name, because a new phone doesn't know it. */
+  member?: Omit<NewMember, 'name'>;
 }
 
-/** One garage in the list that the setup code opens. */
+export type RecoverResponse =
+  | { promoted: true }
+  | (JoinResponse & { promoted?: undefined; garageId: string; name: string });
+
+export interface RecoveryCodeResponse {
+  code: string;
+}
+
+/** One garage in the list that the server password opens. Only Pitbox 0.2.1 asks for it. */
 export interface GarageSummary {
   id: string;
   /** Everyone's name, the owner first. */

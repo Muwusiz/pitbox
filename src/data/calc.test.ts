@@ -150,6 +150,7 @@ describe('calcForCar', () => {
 
     expect(calculation.fdr).toBeCloseTo(8.19375, 6);
     expect(calculation.voltage).toBeCloseTo(22.2, 10);
+    expect(calculation.motorRpm).toBeCloseTo(45510, 6);
     expect(calculation.topSpeedKmh).toBeCloseTo(146.6, 1);
   });
 
@@ -162,12 +163,14 @@ describe('calcForCar', () => {
       fdr: null,
       rolloutMm: null,
       voltage: null,
+      motorRpm: null,
       topSpeedKmh: null,
     });
     expect(calcForCar({ motor_kv: '', cells: '  ', spur: 'abc' })).toEqual({
       fdr: null,
       rolloutMm: null,
       voltage: null,
+      motorRpm: null,
       topSpeedKmh: null,
     });
   });

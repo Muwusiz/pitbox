@@ -1,17 +1,20 @@
 /** The sync server's one-off requests. The live connection is in client.ts. */
 import type {
   CreateRequest,
-  GarageList,
-  GarageSummary,
   InviteResponse,
   JoinRequest,
   JoinResponse,
   NewMember,
   RecoverRequest,
+  RecoverResponse,
+  RecoveryCodeResponse,
 } from './protocol';
 
 export const SERVER_URL =
   process.env.EXPO_PUBLIC_SYNC_URL ?? 'https://pitbox-sync.pitboxx.workers.dev';
+
+/** The server password's header. It keeps its first name for apps already out. */
+const PASSWORD_HEADER = 'X-Setup-Code';
 
 const TIMEOUT_MS = 30_000;
 /** The first share and joining move the whole garage. */
@@ -21,13 +24,15 @@ const INVITE_CODE = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[0-9a-f]{32}/;
 
 /** What to tell the person, by the server's error code. */
 const MESSAGES: Record<string, string> = {
-  'setup-code': "That setup code isn't right.",
+  'setup-code': "That server password isn't right.",
   'invite-unknown': "That invite isn't right. Ask for a new one.",
   'invite-used': 'That invite has been used. Ask for a new one.',
   'invite-expired': 'That invite has expired. Ask for a new one.',
   'no-garage': "That garage isn't shared any more.",
   'not-member': "You're not in this garage any more.",
   full: 'That garage is full.',
+  'recovery-code': "That recovery code isn't right.",
+  'other-garage': 'That code is for a different garage. Leave this one first.',
 };
 
 export class SyncError extends Error {}
@@ -56,6 +61,24 @@ export function findInviteCode(text: string): string | null {
   return INVITE_CODE.exec(text.trim().toLowerCase())?.[0] ?? null;
 }
 
+/** A typed or pasted recovery code as the server writes it, or null when it's not one. */
+export function findRecoveryCode(text: string): string | null {
+  const letters = text
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, '')
+    // The server never uses the letters that look like digits.
+    .replace(/O/g, '0')
+    .replace(/[IL]/g, '1');
+
+  return letters.length === 20 ? (letters.match(/.{4}/g) ?? []).join('-') : null;
+}
+
+/** A link to send. Its page on the server opens Pitbox with the invite filled in. */
+export function inviteWebLink(code: string): string {
+  return `${SERVER_URL}/join#${code}`;
+}
+
+/** Opens Pitbox directly, for the QR code. */
 export function inviteLink(code: string): string {
   return `pitbox://join?code=${code}`;
 }
@@ -95,14 +118,14 @@ async function request<T>(
 
 export async function createGarage(
   garageId: string,
-  setupCode: string,
+  serverPassword: string,
   member: NewMember,
   base: unknown
 ): Promise<void> {
   const body: CreateRequest = { member, base };
 
   await request('POST', garageUrl(garageId), {
-    headers: { 'X-Setup-Code': setupCode },
+    headers: { [PASSWORD_HEADER]: serverPassword },
     body,
     timeout: LONG_TIMEOUT_MS,
   });
@@ -117,28 +140,28 @@ export function joinWithInvite(invite: string, member: NewMember): Promise<JoinR
   });
 }
 
-/** Every garage on the server, for an owner looking for theirs. */
-export async function listGarages(setupCode: string): Promise<GarageSummary[]> {
-  const { garages } = await request<GarageList>('GET', `${SERVER_URL}/garages`, {
-    headers: { 'X-Setup-Code': setupCode },
-  });
+/** With `who`, someone already in the garage becomes its owner. */
+export function recoverGarage(
+  code: string,
+  as: { who: Credentials } | { member: NewMember }
+): Promise<RecoverResponse> {
+  const body: RecoverRequest =
+    'who' in as ? { code } : { code, member: { id: as.member.id, key: as.member.key } };
 
-  return garages;
-}
-
-/** Take the owner's place. The owner's old key stops working. */
-export function replaceOwner(
-  garageId: string,
-  setupCode: string,
-  member: NewMember
-): Promise<JoinResponse> {
-  const body: RecoverRequest = { member };
-
-  return request('POST', `${garageUrl(garageId)}/owner`, {
-    headers: { 'X-Setup-Code': setupCode },
+  return request('POST', `${SERVER_URL}/recover`, {
+    headers: 'who' in as ? authHeader(as.who) : undefined,
     body,
     timeout: LONG_TIMEOUT_MS,
   });
+}
+
+/** A new recovery code. Earlier ones stop working. */
+export async function makeRecoveryCode(who: Credentials): Promise<string> {
+  const { code } = await request<RecoveryCodeResponse>('POST', `${garageUrl(who.garageId)}/recovery`, {
+    headers: authHeader(who),
+  });
+
+  return code;
 }
 
 export function makeInvite(who: Credentials): Promise<InviteResponse> {

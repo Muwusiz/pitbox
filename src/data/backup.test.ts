@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { applyBackup, buildBackup, formatBackupDate, parseBackup } from './backup';
+import { applyBackup, buildBackup, buildExport, formatBackupDate, parseBackup } from './backup';
 import type { Db } from './db';
 import { seedBuiltinEscs } from './escs';
 import { latestVersion, migrate } from './migrate';
@@ -318,6 +318,41 @@ describe('export and import', () => {
     expect(() =>
       parseBackup(JSON.stringify({ ...backup, schemaVersion: latestVersion + 1 }))
     ).toThrow('This backup is from a newer version of Pitbox. Update the app first.');
+  });
+
+  it('carries settings in an export, and uses them only on replace', () => {
+    const source = setup();
+
+    setPref(source, 'accent_color', 'green');
+    setPref(source, 'volts_per_cell', '4.2');
+    setPref(source, 'last_export_at', '2026-12-01T00:00:00.000Z');
+
+    const backup = parseBackup(JSON.stringify(buildExport(source, () => null)));
+
+    expect(backup.settings).toEqual({ accent_color: 'green', volts_per_cell: '4.2' });
+    expect(buildBackup(source, () => null)).not.toHaveProperty('settings');
+
+    const target = setup();
+
+    setPref(target, 'accent_color', 'red');
+    setPref(target, 'unit_speed', 'km/h');
+    setPref(target, 'last_export_at', '2026-12-10T00:00:00.000Z');
+
+    applyBackup(target, backup, 'merge', () => {});
+    expect(getPref(target, 'accent_color')).toBe('red');
+    expect(getPref(target, 'volts_per_cell')).toBeNull();
+
+    applyBackup(target, backup, 'replace', () => {});
+    expect(getPref(target, 'accent_color')).toBe('green');
+    expect(getPref(target, 'volts_per_cell')).toBe('4.2');
+    expect(getPref(target, 'unit_speed')).toBeNull();
+    expect(getPref(target, 'last_export_at')).toBe('2026-12-10T00:00:00.000Z');
+  });
+
+  it('refuses settings that are not text', () => {
+    const backup = { ...buildExport(setup(), () => null), settings: { accent_color: 3 } };
+
+    expect(() => parseBackup(JSON.stringify(backup))).toThrow("This isn't a Pitbox backup.");
   });
 
   it('leaves prefs untouched on replace and merge', () => {

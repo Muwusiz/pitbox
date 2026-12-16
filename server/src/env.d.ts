@@ -4,6 +4,8 @@ interface Env {
   DIRECTORY: DurableObjectNamespace<import('./directory').Directory>;
   /** Needed to start or recover a garage. At least 16 characters. */
   SETUP_CODE?: string;
+  /** Optional. Starts garages too, but can't recover them. At least 16 characters. */
+  START_KEY?: string;
   /** "owner/name" of the private backup repo. */
   GITHUB_REPO?: string;
   /** A key that can only write to that repo. */

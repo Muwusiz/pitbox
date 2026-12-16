@@ -97,6 +97,11 @@ function trimmed(value: number, places: number): string {
   return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
 }
 
+/** A whole number with commas ("45,510"). */
+function withCommas(value: number): string {
+  return value.toFixed(0).replace(/\B(?=(\d{3})+$)/g, ',');
+}
+
 function formatDate(raw: string): string {
   const time = Date.parse(raw);
 
@@ -225,6 +230,10 @@ export function calculatedRows(
     });
   }
 
+  if (calculation.motorRpm !== null) {
+    rows.push({ key: 'motor_rpm', label: 'Motor RPM', value: withCommas(calculation.motorRpm) });
+  }
+
   const topSpeed = speedFromKmh(calculation.topSpeedKmh, DISPLAY_UNITS.speed);
 
   if (topSpeed !== null) {
@@ -329,6 +338,12 @@ export function carStats(
             value: withDecimals(rollout, DISPLAY_UNITS.length === 'in' ? 2 : 1),
             unit: DISPLAY_UNITS.length,
           });
+        }
+        break;
+      }
+      case 'motor_rpm': {
+        if (calculation.motorRpm !== null) {
+          stats.push({ key: stat, label: 'Motor RPM', value: withCommas(calculation.motorRpm) });
         }
         break;
       }

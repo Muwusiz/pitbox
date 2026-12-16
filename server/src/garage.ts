@@ -23,7 +23,16 @@ import {
 } from '../../src/sync/protocol';
 import { backUp, backupsAreSetUp } from './github';
 import { PhotoStore } from './photos';
-import { actionOf, failure, hash, isRecord, sameText } from './util';
+import {
+  actionOf,
+  failure,
+  hash,
+  hashRecoveryCode,
+  isRecord,
+  newRecoveryCode,
+  readJson,
+  sameText,
+} from './util';
 
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
@@ -68,7 +77,7 @@ export class Garage extends DurableObject<Env> {
     }
 
     if (action === 'POST owner') {
-      // The setup code was checked on the way in (index.ts).
+      // The setup code or recovery code was checked on the way in (index.ts).
       return this.replaceOwner(request);
     }
 
@@ -84,7 +93,9 @@ export class Garage extends DurableObject<Env> {
 
     switch (action) {
       case 'POST invites':
-        return person.role === 'owner' ? this.invite(garageId) : failure(403, 'owner-only');
+        return this.invite(garageId);
+      case 'POST recovery':
+        return person.role === 'owner' ? this.makeRecoveryCode() : failure(403, 'owner-only');
       case 'POST backup':
         return person.role === 'owner' ? this.backupNow() : failure(403, 'owner-only');
       case 'GET photos':
@@ -203,11 +214,31 @@ export class Garage extends DurableObject<Env> {
 
   /**
    * The owner is back on a phone that lost its key. The new key takes the old
-   * one's place, so a lost phone can't get in any more.
+   * one's place, so a lost phone can't get in any more. Someone who was invited
+   * back first already has a key, and only becomes the owner.
    */
   private async replaceOwner(request: Request): Promise<Response> {
+    const header = request.headers.get('Authorization');
+
+    if (header !== null) {
+      const person = await this.authenticate(header);
+
+      if (!person) {
+        return failure(409, 'other-garage');
+      }
+
+      this.removeOwners(person.id, () =>
+        this.sql.exec("UPDATE people SET role = 'owner' WHERE id = ?", person.id)
+      );
+
+      return Response.json({ promoted: true });
+    }
+
     const body = await readJson(request, 10_000);
-    const member = isRecord(body) ? readMember(body.member) : null;
+    const owner = this.people().find((person) => person.role === 'owner');
+    const sent = isRecord(body) && isRecord(body.member) ? body.member : {};
+    // A new phone doesn't know the owner's name.
+    const member = readMember({ ...sent, name: sent.name || owner?.name });
 
     if (!member) {
       return failure(400, 'bad-request');
@@ -222,21 +253,39 @@ export class Garage extends DurableObject<Env> {
 
     // Known already when the phone tries again because the answer got lost.
     if (!known) {
-      const before = this.people().filter((person) => person.role === 'owner');
-
-      this.ctx.storage.transactionSync(() => {
-        this.sql.exec("DELETE FROM people WHERE role = 'owner'");
-        this.addPerson(member, keyHash, 'owner');
-      });
-
-      for (const person of before) {
-        this.disconnect(CLOSE.notMember, person.id);
-      }
-
-      this.broadcast({ type: 'people', people: this.people() });
+      this.removeOwners(member.id, () => this.addPerson(member, keyHash, 'owner'));
     }
 
-    return this.everything();
+    return this.everything({ garageId: this.meta('garage'), name: member.name });
+  }
+
+  /** Shut the old owner out and put another in place, in one step. */
+  private removeOwners(except: string, addNext: () => void): void {
+    const before = this.people().filter(
+      (person) => person.role === 'owner' && person.id !== except
+    );
+
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM people WHERE role = 'owner' AND id <> ?", except);
+      addNext();
+    });
+
+    for (const person of before) {
+      this.disconnect(CLOSE.notMember, person.id);
+    }
+
+    this.broadcast({ type: 'people', people: this.people() });
+  }
+
+  private async makeRecoveryCode(): Promise<Response> {
+    const code = newRecoveryCode();
+
+    await this.env.DIRECTORY.getByName('all').setCode(
+      this.meta('garage') ?? '',
+      await hashRecoveryCode(code)
+    );
+
+    return Response.json({ code }, { status: 201 });
   }
 
   /** What tells this garage apart in a list, or null when it isn't shared. */
@@ -258,8 +307,11 @@ export class Garage extends DurableObject<Env> {
   }
 
   /** The garage for a phone that has none of it yet. */
-  private everything(): Response {
-    return new Response(`{"base":${this.base()},"changes":${JSON.stringify(this.changes(0))}}`, {
+  private everything(more: Record<string, string | null> = {}): Response {
+    const rest = JSON.stringify({ ...more, changes: this.changes(0) });
+
+    // The base is JSON already, and can be large.
+    return new Response(`{"base":${this.base()},${rest.slice(1)}`, {
       headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -328,6 +380,12 @@ export class Garage extends DurableObject<Env> {
     }
 
     this.sql.exec('DELETE FROM people WHERE id = ?', id);
+
+    if (id !== person.id) {
+      // They could have made themselves an invite to come back with.
+      this.sql.exec('DELETE FROM invites');
+    }
+
     this.disconnect(CLOSE.notMember, id);
     this.broadcast({ type: 'people', people: this.people() });
 
@@ -667,20 +725,6 @@ function send(socket: WebSocket, message: ServerMessage): void {
 
 function memberOf(socket: WebSocket): string | null {
   return (socket.deserializeAttachment() as { member?: string } | null)?.member ?? null;
-}
-
-async function readJson(request: Request, limit: number): Promise<unknown> {
-  const text = await request.text();
-
-  if (text.length > limit) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
 }
 
 function readMember(value: unknown): NewMember | null {

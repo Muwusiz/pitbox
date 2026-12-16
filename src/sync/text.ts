@@ -35,7 +35,7 @@ export function statusText({ connection, waiting, photos, failedPhotos }: SyncSt
 export function garageFooter({ connection, failedPhotos, backup }: SyncStatus, isOwner: boolean): string {
   if (connection === 'refused') {
     if (isOwner) {
-      return "Update Pitbox if you can. If that doesn't help, recover the garage with the setup code.";
+      return "Update Pitbox if you can. If that doesn't help, use your recovery code, or leave the garage and ask for an invite.";
     }
 
     return "Update Pitbox if you can. If that doesn't help, leave the garage and join again.";

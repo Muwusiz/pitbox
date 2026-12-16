@@ -24,16 +24,17 @@ export function ShareGarageForm() {
   const router = useRouter();
   const { share } = useSync();
   const [name, setName] = useState('');
-  const [setupCode, setSetupCode] = useState('');
+  const [serverPassword, setServerPassword] = useState('');
   const nameState = useNativeState('');
   const codeState = useNativeState('');
   const { busy, error, run } = useRequest();
-  const ready = !busy && name.trim() !== '' && setupCode.trim() !== '';
+  const ready = !busy && name.trim() !== '' && serverPassword.trim() !== '';
 
   const submit = () =>
     run(async () => {
-      await share(name, setupCode);
-      router.back();
+      await share(name, serverPassword);
+      // The sheet closes, and the code to save opens in its place.
+      router.replace('/recovery-code');
     });
 
   return (
@@ -65,7 +66,7 @@ export function ShareGarageForm() {
                 {error ?? "From whoever runs the sync server. People you invite don't need it."}
               </Text>
             }>
-            <SecureField text={codeState} placeholder="Setup code" onTextChange={setSetupCode} />
+            <SecureField text={codeState} placeholder="Server password" onTextChange={setServerPassword} />
           </Section>
         </Form>
       </Host>

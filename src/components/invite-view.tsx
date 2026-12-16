@@ -6,11 +6,11 @@ import { accentHex } from '@/data/settings';
 import { qrSvg } from '@/lib/qr';
 import { systemColors } from '@/lib/system-colors';
 import { useRequest } from '@/lib/use-request';
-import { inviteLink } from '@/sync/api';
+import { inviteLink, inviteWebLink } from '@/sync/api';
 import type { InviteResponse } from '@/sync/protocol';
 import { useSync } from '@/sync/sync-provider';
 
-/** A new invite each time the sheet opens: a QR code, and the same link to send. */
+/** A new invite each time the sheet opens: a QR code, and a link to send. */
 export function InviteView() {
   const { invite } = useSync();
   const [made, setMade] = useState<InviteResponse | null>(null);
@@ -48,9 +48,9 @@ export function InviteView() {
       </Text>
       <Pressable
         accessibilityRole="button"
-        onPress={() => void Share.share({ message: made.code })}
+        onPress={() => void Share.share({ url: inviteWebLink(made.code) })}
         hitSlop={12}>
-        <Text style={[styles.action, { color: accentHex() }]}>Send invite code</Text>
+        <Text style={[styles.action, { color: accentHex() }]}>Send invite link</Text>
       </Pressable>
     </ScrollView>
   );

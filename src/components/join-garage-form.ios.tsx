@@ -70,7 +70,7 @@ export function JoinGarageForm({ code }: { code?: string }) {
           <Section
             footer={
               <Text modifiers={problem ? errorFooter : footer}>
-                {problem ?? 'The garage owner makes one in Settings. It works once.'}
+                {problem ?? 'Anyone in the garage can make one in Settings. It works once.'}
               </Text>
             }>
             <TextField

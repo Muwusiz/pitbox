@@ -27,7 +27,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - Native iOS search field (Liquid Glass) to find a car by name, motor or ESC.
 - Cover photo: the car's first photo, or a different one of its photos each day (a Settings choice).
 - The pending maintenance count always shows when there is any.
-- Which stats show on the cards is chosen in Settings (calculated top speed, voltage, best measured speed, kV, final drive ratio, rollout, weight).
+- Which stats show on the cards is chosen in Settings (calculated top speed, voltage, best measured speed, kV, final drive ratio, rollout, motor RPM, weight).
 - A plus button in the accent color at the top right adds a car, beside Edit.
 
 ### Car screen
@@ -56,6 +56,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | Gearing | Tire outer diameter | Number (mm) |
 | Performance | Final drive ratio | Calculated |
 | Performance | Rollout | Calculated, in the tire diameter's unit |
+| Performance | Motor RPM | Calculated from kV, cell count and volts per cell |
 | Performance | Calculated top speed | Calculated |
 | Performance | Best measured top speed | Number plus the date it was set (date filled in automatically, editable) |
 | Maintenance | To-do list | List of items, each with text, done/not done, date added. Ticked items move to a collapsed "Done" group. |
@@ -98,8 +99,8 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - **Export data / Import data** (below).
 
 ### Import and export
-- Export writes one file with every car, the libraries, history and photos, and saves or shares it through the iOS share sheet (Files, AirDrop, etc.).
-- Import reads that file back and asks each time: **replace** everything on the phone, or **merge** with it.
+- Export writes one file with every car, the libraries, history, photos and this phone's settings, and saves or shares it through the iOS share sheet (Files, AirDrop, etc.).
+- Import reads that file back and asks each time: **replace** everything on the phone, or **merge** with it. Replacing also brings back the settings; merging keeps the phone's own.
 - This matters with sideloading: if the app gets deleted, its data goes with it. Settings shows when you last exported.
 
 ## 3. Calculations
@@ -114,7 +115,7 @@ Top speed (mph)         = wheel rpm × π × tire OD (mm) × 60 ÷ 1,609,344
 Top speed (km/h)        = wheel rpm × π × tire OD (mm) × 60 ÷ 1,000,000
 ```
 - It's a theoretical no-load figure, labelled "calculated", shown next to your best measured speed.
-- Shown only when kV, cell count, pinion, spur, transmission ratio and tire OD are all filled in.
+- Motor RPM needs only kV and cell count. Top speed is shown only when kV, cell count, pinion, spur, transmission ratio and tire OD are all filled in.
 - Calculations get unit tests with worked examples.
 
 ## 4. Data and durability
@@ -161,7 +162,7 @@ Duplicate car, dual motors / second ESC, tutorial or walkthrough screens, backup
 4. **Pick servo / Pick ESC** — searchable native list, "Add new" at the top.
 5. **Library** — its own tab between Garage and Settings, with a switch between ESCs and servos.
 6. **History** — a car's changes, newest first, each with Undo. Deleted cars are listed in a "Recently deleted" area to restore.
-7. **Settings** — car screen layout, list stats, units, volts per cell, cover photo mode, photo quality, free up space, export, import.
+7. **Settings** — in this order: appearance (accent color, list stats, car screen layout), units, volts per cell, photos (cover photo mode, quality, free up space), data (export, import, Recently Deleted), shared garage, version.
 
 First launch shows an empty garage ("No cars yet" + "Add car"). No tutorial screens: clear empty states, plain labels and field hints do the explaining.
 

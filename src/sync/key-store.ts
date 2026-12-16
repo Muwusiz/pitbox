@@ -7,6 +7,7 @@ import { File, Paths } from 'expo-file-system';
 
 // Both apps share one Keychain, so a test garage needs its own name in it.
 const NAME = __DEV__ ? 'shared-garage-key-dev' : 'shared-garage-key';
+const CODE_NAME = __DEV__ ? 'recovery-code-dev' : 'recovery-code';
 
 function secureStore(): typeof import('expo-secure-store') | null {
   // Loading the package throws in a dev build from before it was added.
@@ -62,4 +63,15 @@ export function forgetKey(): void {
   if (file.exists) {
     file.delete();
   }
+}
+
+/** This garage's recovery code, if it was made or used on this phone. */
+export function readRecoveryCode(garageId: string): string | null {
+  const [id, code] = (secureStore()?.getItem(CODE_NAME) ?? '').split(' ');
+
+  return id === garageId ? code : null;
+}
+
+export function saveRecoveryCode(garageId: string, code: string): void {
+  secureStore()?.setItem(CODE_NAME, `${garageId} ${code}`);
 }

@@ -65,6 +65,16 @@ export default function SettingsLayout() {
         }}
       />
       <Stack.Screen
+        name="recovery-code"
+        options={{
+          title: 'Recovery code',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.65],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
         name="invite"
         options={{
           title: 'Invite someone',

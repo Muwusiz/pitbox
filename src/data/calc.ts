@@ -134,6 +134,7 @@ export interface CarCalculation {
   fdr: number | null;
   rolloutMm: number | null;
   voltage: number | null;
+  motorRpm: number | null;
   topSpeedKmh: number | null;
 }
 
@@ -154,11 +155,13 @@ export function calcForCar(
   const transRatio = parseNumber(fields.trans_ratio);
   const tireOdMm = parseNumber(fields.tire_od_mm);
   const fdr = finalDriveRatio(spur, pinion, transRatio);
+  const voltage = packVoltage(cells, voltsPerCell);
 
   return {
     fdr,
     rolloutMm: rolloutMm(tireOdMm, fdr),
-    voltage: packVoltage(cells, voltsPerCell),
+    voltage,
+    motorRpm: motorRpm(kv, voltage),
     topSpeedKmh: topSpeedKmh({
       kv,
       cells,

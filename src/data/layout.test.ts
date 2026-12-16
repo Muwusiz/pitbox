@@ -40,7 +40,7 @@ describe('completeLayout', () => {
     expect(layout[0].items).toEqual([]);
     expect(layout[1].items).toEqual(['motor', 'weight_g']);
     expect(layout[2].items).not.toContain('motor');
-    expect(layout[5].items).toEqual(['best_speed_kmh', 'fdr', 'rollout', 'top_speed']);
+    expect(layout[5].items).toEqual(['best_speed_kmh', 'fdr', 'rollout', 'motor_rpm', 'top_speed']);
   });
 
   it('reads a stored layout, an older section order, or nothing usable', () => {

@@ -76,6 +76,11 @@ export function joinGarage(
   });
 }
 
+/** This phone used the garage's recovery code, so its person is the owner now. */
+export function becomeOwner(db: Db): void {
+  db.run("UPDATE shared_garage SET role = 'owner'");
+}
+
 /** Stop syncing. The cars stay on the phone as its own garage. */
 export function leaveGarage(db: Db): void {
   db.transaction(() => clearSync(db));
