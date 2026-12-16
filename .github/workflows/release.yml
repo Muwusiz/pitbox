@@ -227,7 +227,9 @@ jobs:
           cp "$ICON_SRC" releases/icon.png
 
           DOWNLOAD_URL="https://github.com/Muwusiz/pitbox-releases/releases/download/v${APP_VERSION}/$(basename "$IPA_PATH")"
-          ICON_URL="https://raw.githubusercontent.com/Muwusiz/pitbox-releases/main/icon.png"
+          # SideStore keeps an image for its address, so a new icon needs a new one.
+          ICON_HASH=$(git hash-object releases/icon.png | cut -c1-8)
+          ICON_URL="https://raw.githubusercontent.com/Muwusiz/pitbox-releases/main/icon.png?v=${ICON_HASH}"
 
           node scripts/release/update-source.mjs \
             --source releases/source.json \
