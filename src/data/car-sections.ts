@@ -1,6 +1,6 @@
 /** What each section of the car screen shows, from the layout and the car's values. */
-import { calculatedRows, sectionTitle, type CalculatedRow } from './display';
-import { isCalculated, type LayoutItem, type LayoutSectionKey } from './layout';
+import { calculatedRows, type CalculatedRow } from './display';
+import { isCalculated, sectionTitle, type LayoutItem, type LayoutSectionKey } from './layout';
 import type { CarWithValues } from './repo';
 import { activeSettings } from './settings';
 

@@ -7,7 +7,6 @@ import {
   Image,
   List,
   Menu,
-  Section,
   Spacer,
   Text,
   UnevenRoundedRectangle,
@@ -30,21 +29,21 @@ import {
   padding,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
-import { SECTION_TITLES, sectionTitle } from '@/data/display';
+import { customId, isCustomKey, type CustomKey } from '@/data/fields';
 import {
   addSection,
   cleanTitle,
   dropSnapped,
   layoutRows,
   moveLayoutRow,
-  removedSections,
   removeSection,
   renameSection,
   sectionTakingOver,
+  sectionTitle,
   type LayoutRow,
   type LayoutSection,
 } from '@/data/layout';
@@ -53,6 +52,7 @@ import { setPref } from '@/data/prefs';
 import { getRepoDeps } from '@/data/repo';
 import { accentHex, activeSettings } from '@/data/settings';
 import { useDataVersion, useMutate } from '@/data/store';
+import { confirmDeleteValue } from '@/lib/confirm-delete-value';
 import { removeSectionMessage } from '@/lib/layout-sections';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
@@ -107,7 +107,7 @@ export function CarLayoutForm() {
   };
 
   const reset = () => {
-    Alert.alert('Reset the layout?', 'Every section and value goes back to its usual place. Sections you added are removed.', [
+    Alert.alert('Reset the layout?', 'The sections and values go back to how they started. Sections you added are removed.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset',
@@ -161,10 +161,9 @@ export function CarLayoutForm() {
               ...plainRow,
               listRowInsets({ top: 20, leading: 2 * MARGIN, bottom: 20, trailing: 2 * MARGIN }),
             ]}>
-            <AddSection
-              onNew={addNew}
-              onPutBack={(key) => save(addSection(activeSettings.carLayout, key))}
-            />
+            <Button onPress={addNew} modifiers={[buttonStyle('plain')]}>
+              <Text modifiers={[foregroundStyle(accentHex())]}>Add section</Text>
+            </Button>
             <Spacer />
           </HStack>
         </List>
@@ -193,37 +192,6 @@ function askName(title: string, action: string, name: string, onName: (name: str
     ],
     'plain-text',
     name
-  );
-}
-
-/** Adds a section. Built-in ones that were removed can be put back. */
-function AddSection({
-  onNew,
-  onPutBack,
-}: {
-  onNew: () => void;
-  onPutBack: (key: LayoutSection['key']) => void;
-}) {
-  const removed = removedSections(activeSettings.carLayout);
-  const label = <Text modifiers={[foregroundStyle(accentHex())]}>Add section</Text>;
-
-  if (removed.length === 0) {
-    return (
-      <Button onPress={onNew} modifiers={[buttonStyle('plain')]}>
-        {label}
-      </Button>
-    );
-  }
-
-  return (
-    <Menu label={label}>
-      <Button label="New section" systemImage="plus" onPress={onNew} />
-      <Section title="Put back">
-        {removed.map((key) => (
-          <Button key={key} label={SECTION_TITLES[key]} onPress={() => onPutBack(key)} />
-        ))}
-      </Section>
-    </Menu>
   );
 }
 
@@ -308,27 +276,22 @@ function SectionMenu({
   onRename: (section: LayoutSection) => void;
   onRemove: (section: LayoutSection) => void;
 }) {
-  const canRename = section.key !== 'maintenance';
+  const router = useRouter();
   // Values need somewhere to go, so the last section for them stays.
   const canRemove = sectionTakingOver(activeSettings.carLayout, section.key) !== undefined;
 
   return (
     <Menu
-      label={
-        <Image
-          systemName="ellipsis"
-          size={17}
-          modifiers={[
-            foregroundStyle(accentHex()),
-            frame({ width: 44, height: 32 }),
-            contentShape(shapes.rectangle()),
-          ]}
-        />
-      }
+      label={<MenuDots />}
       modifiers={[accessibilityLabel(`${sectionTitle(section)} options`)]}>
-      {canRename ? (
-        <Button label="Rename" systemImage="pencil" onPress={() => onRename(section)} />
-      ) : null}
+      <Button label="Rename" systemImage="pencil" onPress={() => onRename(section)} />
+      {section.key === 'maintenance' ? null : (
+        <Button
+          label="Add value"
+          systemImage="plus"
+          onPress={() => router.push(`/value/new?section=${encodeURIComponent(section.key)}`)}
+        />
+      )}
       {canRemove ? (
         <Button
           label="Remove"
@@ -352,8 +315,42 @@ function ItemContent({ row }: { row: Extract<LayoutRow, { type: 'item' }> }) {
         <Text modifiers={[monospacedDigit(), foregroundStyle(secondary), lineLimit(1)]}>{value}</Text>
         {unit ? <Text modifiers={[...smallSecondary, lineLimit(1)]}>{unit}</Text> : null}
       </HStack>
+      {isCustomKey(row.item) ? <ValueMenu item={row.item} name={label} /> : null}
       <Handle />
     </>
+  );
+}
+
+/** For a value people added: its name and unit can change, and it can go. */
+function ValueMenu({ item, name }: { item: CustomKey; name: string }) {
+  const router = useRouter();
+  const mutate = useMutate();
+  const id = customId(item);
+
+  return (
+    <Menu label={<MenuDots />} modifiers={[accessibilityLabel(`${name} options`)]}>
+      <Button label="Edit" systemImage="pencil" onPress={() => router.push(`/value/${id}`)} />
+      <Button
+        label="Delete"
+        systemImage="trash"
+        role="destructive"
+        onPress={() => confirmDeleteValue(mutate, id, name)}
+      />
+    </Menu>
+  );
+}
+
+function MenuDots() {
+  return (
+    <Image
+      systemName="ellipsis"
+      size={17}
+      modifiers={[
+        foregroundStyle(accentHex()),
+        frame({ width: 44, height: 32 }),
+        contentShape(shapes.rectangle()),
+      ]}
+    />
   );
 }
 

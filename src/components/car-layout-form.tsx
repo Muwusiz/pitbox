@@ -1,15 +1,16 @@
+import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { SECTION_TITLES, sectionTitle } from '@/data/display';
+import { customId, isCustomKey } from '@/data/fields';
 import {
   addSection,
   cleanTitle,
   layoutRows,
   moveLayoutRow,
-  removedSections,
   removeSection,
   renameSection,
   sectionTakingOver,
+  sectionTitle,
   type LayoutSection,
 } from '@/data/layout';
 import { sampleRow } from '@/data/layout-sample';
@@ -17,6 +18,7 @@ import { setPref } from '@/data/prefs';
 import { getRepoDeps } from '@/data/repo';
 import { activeSettings } from '@/data/settings';
 import { useDataVersion, useMutate } from '@/data/store';
+import { confirmDeleteValue } from '@/lib/confirm-delete-value';
 import { removeSectionMessage } from '@/lib/layout-sections';
 import { systemColors } from '@/lib/system-colors';
 
@@ -26,6 +28,7 @@ export function CarLayoutForm() {
   const mutate = useMutate();
   const rows = layoutRows(activeSettings.carLayout);
 
+  const router = useRouter();
   const layout = activeSettings.carLayout;
 
   const save = (next: LayoutSection[]) =>
@@ -85,6 +88,8 @@ export function CarLayoutForm() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       {rows.map((row, index) => {
+        const custom =
+          row.type === 'item' && isCustomKey(row.item) ? customId(row.item) : undefined;
         const isSection = row.type === 'section';
         const sample = row.type === 'item' ? sampleRow(row.item) : undefined;
         const name =
@@ -98,7 +103,18 @@ export function CarLayoutForm() {
             <Text style={styles.value}>
               {[sample?.value, sample?.unit].filter(Boolean).join(' ')}
             </Text>
-            {row.type === 'section' && row.section.key !== 'maintenance' ? (
+            {row.type === 'section' && row.section.key !== 'maintenance'
+              ? action('Add value', name, () =>
+                  router.push(`/value/new?section=${encodeURIComponent(row.section.key)}`)
+                )
+              : null}
+            {custom ? (
+              <>
+                {action('Edit', name, () => router.push(`/value/${custom}`))}
+                {action('Delete', name, () => confirmDeleteValue(mutate, custom, name))}
+              </>
+            ) : null}
+            {row.type === 'section' ? (
               <Pressable accessibilityRole="button" onPress={() => rename(row.section)}>
                 <Text style={styles.label}>Rename</Text>
               </Pressable>
@@ -132,16 +148,15 @@ export function CarLayoutForm() {
       <Pressable accessibilityRole="button" onPress={addNew} style={[styles.row, styles.section]}>
         <Text style={styles.label}>Add section</Text>
       </Pressable>
-      {removedSections(layout).map((key) => (
-        <Pressable
-          key={key}
-          accessibilityRole="button"
-          onPress={() => save(addSection(layout, key))}
-          style={styles.row}>
-          <Text style={styles.label}>{`Put back ${SECTION_TITLES[key]}`}</Text>
-        </Pressable>
-      ))}
     </ScrollView>
+  );
+}
+
+function action(title: string, name: string, onPress: () => void) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title} ${name}`} onPress={onPress}>
+      <Text style={styles.label}>{title}</Text>
+    </Pressable>
   );
 }
 

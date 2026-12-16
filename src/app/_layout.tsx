@@ -15,6 +15,10 @@ function RootTabs() {
         <NativeTabs.Trigger.Label>Garage</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'car', selected: 'car.fill' }} />
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(todos)">
+        <NativeTabs.Trigger.Label>To-dos</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="checklist" />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(library)">
         <NativeTabs.Trigger.Label>Library</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'books.vertical', selected: 'books.vertical.fill' }} />

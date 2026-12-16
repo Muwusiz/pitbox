@@ -7,7 +7,9 @@
  * code can read it (through `DISPLAY_UNITS` and `activeVoltsPerCell()`) without
  * each screen passing settings around.
  */
+import { allCustomFields, type CustomField } from './custom-fields';
 import type { Db } from './db';
+import { customKey, setCustomFields } from './fields';
 import { completeLayout, parseLayout, type LayoutSection } from './layout';
 import { getPref, setPref, type PrefKey } from './prefs';
 import {
@@ -52,6 +54,8 @@ export interface AppSettings {
   accentColor: string;
   /** The car screen's sections and the rows in each. */
   carLayout: LayoutSection[];
+  /** The values people added, deleted ones included. Part of the garage, not a preference. */
+  customFields: CustomField[];
   /** Up to MAX_GARAGE_STATS stats shown on each garage card, in order. */
   garageStats: GarageStat[];
   coverPhoto: CoverPhotoMode;
@@ -145,6 +149,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voltsPerCell: 3.7,
   accentColor: 'blue',
   carLayout: completeLayout(null),
+  customFields: [],
   garageStats: ['top_speed', 'voltage', 'motor_kv', 'fdr'],
   coverPhoto: 'first',
   photoQuality: 'standard',
@@ -186,6 +191,7 @@ function pickList<T extends string>(
 /** Every setting, from prefs with defaults filled in. Bad stored values fall back. */
 export function readSettings(db: Db): AppSettings {
   const volts = Number(getPref(db, 'volts_per_cell'));
+  const customFields = allCustomFields(db);
 
   return {
     units: {
@@ -203,7 +209,14 @@ export function readSettings(db: Db): AppSettings {
       ACCENT_COLORS.map((color) => color.name),
       DEFAULT_SETTINGS.accentColor
     ),
-    carLayout: parseLayout(getPref(db, 'car_layout'), getPref(db, 'section_order')),
+    carLayout: parseLayout(
+      getPref(db, 'car_layout'),
+      getPref(db, 'section_order'),
+      customFields
+        .filter((field) => field.deleted_at === null)
+        .map((field) => ({ key: customKey(field.id), section: field.section }))
+    ),
+    customFields,
     garageStats: pickList(getPref(db, 'garage_stats'), GARAGE_STATS, DEFAULT_SETTINGS.garageStats),
     coverPhoto: pick(getPref(db, 'cover_photo'), ['first', 'daily'], DEFAULT_SETTINGS.coverPhoto),
     photoQuality: pick(
@@ -237,6 +250,8 @@ export function applySettings(next: AppSettings): void {
   activeSettings.voltsPerCell = next.voltsPerCell;
   activeSettings.accentColor = next.accentColor;
   activeSettings.carLayout = next.carLayout;
+  activeSettings.customFields = next.customFields;
+  setCustomFields(next.customFields);
   activeSettings.garageStats = [...next.garageStats];
   activeSettings.coverPhoto = next.coverPhoto;
   activeSettings.photoQuality = next.photoQuality;

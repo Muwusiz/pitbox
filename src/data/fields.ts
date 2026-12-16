@@ -17,7 +17,9 @@ export type FieldKind =
   | 'cells'
   | 'pitch'
   | 'ref'
-  | 'date-number';
+  | 'date-number'
+  /** One people added: text, shown with its unit. */
+  | 'custom';
 
 /** Canonical storage unit for the numeric field kinds. */
 export type FieldUnit =
@@ -34,7 +36,8 @@ export type FieldUnit =
 
 export interface FieldDef {
   key: string;
-  section: FieldSection;
+  /** Custom values don't have one: each phone's layout places them. */
+  section?: FieldSection;
   kind: FieldKind;
   unit?: FieldUnit;
 }
@@ -57,18 +60,54 @@ export const FIELDS = [
   { key: 'best_speed_date', section: 'performance', kind: 'date-number', unit: 'date' },
 ] as const satisfies readonly FieldDef[];
 
-export type FieldKey = (typeof FIELDS)[number]['key'];
+/** A value people added, by the id of its row in `custom_fields`. */
+export type CustomKey = `field-${string}`;
 
-export const FIELD_KEYS: readonly FieldKey[] = FIELDS.map((field) => field.key);
+export type BuiltInFieldKey = (typeof FIELDS)[number]['key'];
+
+export type FieldKey = BuiltInFieldKey | CustomKey;
+
+export const FIELD_KEYS: readonly BuiltInFieldKey[] = FIELDS.map((field) => field.key);
 
 const fieldsByKey = new Map<string, FieldDef>(FIELDS.map((field) => [field.key, field]));
 
+const CUSTOM_PREFIX = 'field-';
+
+interface CustomInfo {
+  id: string;
+  name: string;
+  unit: string | null;
+}
+
+let customByKey = new Map<string, CustomInfo>();
+
+export function customKey(id: string): CustomKey {
+  return `${CUSTOM_PREFIX}${id}`;
+}
+
+export function isCustomKey(key: string): key is CustomKey {
+  return key.startsWith(CUSTOM_PREFIX);
+}
+
+export function customId(key: CustomKey): string {
+  return key.slice(CUSTOM_PREFIX.length);
+}
+
+/** The garage's custom values, kept current by `applySettings` for display code. */
+export function setCustomFields(fields: readonly CustomInfo[]): void {
+  customByKey = new Map(fields.map((field) => [customKey(field.id), field]));
+}
+
+export function customInfo(key: string): CustomInfo | undefined {
+  return customByKey.get(key);
+}
+
 export function isFieldKey(key: string): key is FieldKey {
-  return fieldsByKey.has(key);
+  return fieldsByKey.has(key) || isCustomKey(key);
 }
 
 export function getField(key: string): FieldDef | undefined {
-  return fieldsByKey.get(key);
+  return fieldsByKey.get(key) ?? (customByKey.has(key) ? { key, kind: 'custom' } : undefined);
 }
 
 export function fieldsInSection(section: FieldSection): FieldDef[] {

@@ -87,7 +87,10 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - Deleting a car can be undone too: deleted cars stay in history and can be restored.
 
 ### Settings
-- **Car screen layout:** looks like the car screen, filled with a made-up car. Hold and drag a value to anywhere, or a section title to move the whole section (Maintenance too). Sections can be added, renamed and removed. A removed section's values move to the one above, and built-in sections can be put back. Applies to every car. Stored as a personal device preference, not in the car database. An export includes it.
+- **Custom values:** people can add their own, with a name and an optional unit, from a section on the car screen or in Car screen layout. Each one is on every car and shared with the garage; each car has its own value. Changing the unit doesn't convert numbers. Deleting one keeps the cars' values, and adding it again with the same name and unit brings them back.
+- **Duplicate a car:** copies every value except the best measured speed, under a new name. Photos and to-dos aren't copied.
+- **To-dos tab:** every car's open to-dos, between Garage and Library. Ticked ones stay until you leave the tab. A car's name opens the car.
+- **Car screen layout:** looks like the car screen, filled with a made-up car. Hold and drag a value to anywhere, or a section title to move the whole section (Maintenance too). Sections can be added, renamed and removed. Maintenance holds the to-dos, so it can't be removed. A removed section's values move to the one above. Applies to every car. Stored as a personal device preference, not in the car database. An export includes it.
 - **Garage list stats:** pick which 2–3 stats show on each car in the list.
 - **Units:** every unit is set on its own, so any mix of imperial and metric works. Defaults: mph, lb, oz-in.
 - **Accent color:** the tint used across the whole app (buttons, links, the Add car button). A short list of system colors; system blue by default.
@@ -152,7 +155,7 @@ The garage list order is part of the car data (`sort_order`), so it survives exp
 
 ## 6. Decided against (for now)
 
-Duplicate car, dual motors / second ESC, tutorial or walkthrough screens, backup reminders, purchase price and date, suspension settings (too different between cars), tire library (OD is enough), setup snapshots (history covers it), run log, maintenance reminders, archive of sold or retired cars, brand / model / scale, diff oils, transmitter, connector type, ESC firmware, motor timing, ESC amp rating, battery C rating, 2WD / 4WD, sensored / sensorless.
+Dual motors / second ESC, tutorial or walkthrough screens, backup reminders, purchase price and date, suspension settings (too different between cars), tire library (OD is enough), setup snapshots (history covers it), run log, maintenance reminders, archive of sold or retired cars, brand / model / scale, diff oils, transmitter, connector type, ESC firmware, motor timing, ESC amp rating, battery C rating, 2WD / 4WD, sensored / sensorless.
 
 ## 7. Screens
 
@@ -160,7 +163,7 @@ Duplicate car, dual motors / second ESC, tutorial or walkthrough screens, backup
 2. **Car** — name with the calculated top speed beside it, photos, sections in your order, values edited in their rows, history in the nav bar menu.
 3. **Copy value** — native sheet with the other cars that have a value for a field.
 4. **Pick servo / Pick ESC** — searchable native list, "Add new" at the top.
-5. **Library** — its own tab between Garage and Settings, with a switch between ESCs and servos.
+5. **Library** — its own tab between To-dos and Settings, with a switch between ESCs and servos.
 6. **History** — a car's changes, newest first, each with Undo. Deleted cars are listed in a "Recently deleted" area to restore.
 7. **Settings** — in this order: appearance (accent color, list stats, car screen layout), units, volts per cell, photos (cover photo mode, quality, free up space), data (export, import, Recently Deleted), shared garage, version.
 

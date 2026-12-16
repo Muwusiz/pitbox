@@ -9,6 +9,7 @@ import type { Db } from './db';
 const EXPECTED_TABLES = [
   'car_values',
   'cars',
+  'custom_fields',
   'escs',
   'history',
   'maintenance',

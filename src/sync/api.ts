@@ -35,7 +35,15 @@ const MESSAGES: Record<string, string> = {
   'other-garage': 'That code is for a different garage. Leave this one first.',
 };
 
-export class SyncError extends Error {}
+export class SyncError extends Error {
+  constructor(
+    message: string,
+    /** The server's error code. Missing when the server didn't answer. */
+    readonly code?: string
+  ) {
+    super(message);
+  }
+}
 
 /** A person in a garage, and the key that proves it's them. */
 export interface Credentials {
@@ -110,7 +118,10 @@ async function request<T>(
   if (!response.ok) {
     const code = (body as { error?: string } | null)?.error ?? '';
 
-    throw new SyncError(MESSAGES[code] ?? 'Something went wrong on the server. Try again later.');
+    throw new SyncError(
+      MESSAGES[code] ?? 'Something went wrong on the server. Try again later.',
+      code
+    );
   }
 
   return body as T;
@@ -177,4 +188,23 @@ export async function removePerson(who: Credentials, memberId: string): Promise<
 
 export async function stopSharing(who: Credentials): Promise<void> {
   await request('DELETE', garageUrl(who.garageId), { headers: authHeader(who) });
+}
+
+/**
+ * True only when the server says so. A phone that was offline when sharing
+ * stopped can't tell from its live connection, which just fails to open.
+ */
+export async function garageEnded(garageId: string): Promise<boolean> {
+  try {
+    await request('GET', garageUrl(garageId));
+  } catch (error) {
+    return error instanceof SyncError && error.code === 'no-garage';
+  }
+
+  return false;
+}
+
+/** Leaving fails this way when the server has already let go of this phone. */
+export function alreadyOut(error: unknown): boolean {
+  return error instanceof SyncError && (error.code === 'no-garage' || error.code === 'not-member');
 }

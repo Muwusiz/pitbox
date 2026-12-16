@@ -8,6 +8,7 @@
  */
 import { DISPLAY_UNITS } from './display';
 import {
+  customInfo,
   getField,
   parseNumber,
 } from './fields';
@@ -63,7 +64,7 @@ export function unitForField(fieldKey: string): string | undefined {
     case 'best_speed_kmh':
       return DISPLAY_UNITS.speed;
     default:
-      return undefined;
+      return customInfo(fieldKey)?.unit ?? undefined;
   }
 }
 
@@ -276,6 +277,7 @@ export function parseFieldInput(fieldKey: string, input: string): string | null 
 
   switch (field.kind) {
     case 'text':
+    case 'custom':
       return text;
     case 'integer': {
       const value = parsePositiveInteger(text);

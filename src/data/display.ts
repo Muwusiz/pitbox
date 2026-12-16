@@ -7,8 +7,8 @@
  */
 import { formatDay } from './dates';
 import { DEFAULT_VOLTS_PER_CELL, calcForCar } from './calc';
-import { getField, parseNumber } from './fields';
-import type { BuiltInSectionKey, CalculatedKey, LayoutSection } from './layout';
+import { customInfo, getField, isCustomKey, parseNumber } from './fields';
+import type { CalculatedKey } from './layout';
 import type { ServoRating } from './servos';
 import { DISPLAY_UNITS, activeSettings, activeVoltsPerCell, type GarageStat } from './settings';
 import {
@@ -40,19 +40,6 @@ export interface CalculatedRow {
   label: string;
   value: string;
   unit?: string;
-}
-
-export const SECTION_TITLES: Record<BuiltInSectionKey, string> = {
-  car: 'Car',
-  electronics: 'Electronics',
-  servo: 'Servo',
-  gearing: 'Gearing',
-  performance: 'Performance',
-  maintenance: 'Maintenance',
-};
-
-export function sectionTitle({ key, title }: Pick<LayoutSection, 'key' | 'title'>): string {
-  return title ?? SECTION_TITLES[key as BuiltInSectionKey] ?? '';
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -120,7 +107,10 @@ function formatDate(raw: string): string {
 
 /** Label for a field key, in sentence case. */
 export function fieldLabel(fieldKey: string): string {
-  return FIELD_LABELS[fieldKey] ?? fieldKey;
+  return (
+    FIELD_LABELS[fieldKey] ??
+    (isCustomKey(fieldKey) ? (customInfo(fieldKey)?.name ?? 'Custom value') : fieldKey)
+  );
 }
 
 /** A short hint for fields that aren't obvious, or undefined. */
@@ -146,6 +136,10 @@ export function formatFieldValue(
 
   if (!field) {
     return { value: raw };
+  }
+
+  if (field.kind === 'custom') {
+    return { value: raw, unit: customInfo(fieldKey)?.unit ?? undefined };
   }
 
   switch (fieldKey) {

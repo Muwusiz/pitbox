@@ -5,7 +5,6 @@ import {
   layoutRows,
   moveLayoutRow,
   parseLayout,
-  removedSections,
   removeSection,
   renameSection,
   sectionTakingOver,
@@ -67,7 +66,8 @@ describe('adding and removing sections', () => {
     let layout = addSection(usual, 'custom-1', 'Body');
 
     layout = renameSection(layout, 'car', 'Chassis');
-    layout = removeSection(removeSection(layout, 'servo'), 'maintenance');
+    layout = renameSection(layout, 'maintenance', 'To fix');
+    layout = removeSection(layout, 'servo');
 
     const read = stored(layout);
 
@@ -77,16 +77,20 @@ describe('adding and removing sections', () => {
       'electronics',
       'gearing',
       'performance',
+      'To fix',
       'Body',
     ]);
-    expect(removedSections(read)).toEqual(['servo', 'maintenance']);
     expect(everyItem(read)).toEqual(everyItem(usual));
-    expect(removedSections(stored(addSection(read, 'servo')))).toEqual(['maintenance']);
   });
 
   it('moves values to the section above, or below for the first', () => {
     expect(show(removeSection(small, 'gearing'))).toBe('car:weight_g,pinion,spur servo: maintenance:');
     expect(show(removeSection(small, 'car'))).toBe('gearing:pinion,spur,weight_g servo: maintenance:');
+  });
+
+  it('always has Maintenance', () => {
+    expect(removeSection(usual, 'maintenance')).toEqual(usual);
+    expect(stored([small[0]]).map((section) => section.key)).toEqual(['car', 'maintenance']);
   });
 
   it('never removes the last section for values', () => {

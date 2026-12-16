@@ -1,5 +1,7 @@
 /** The made-up car the layout editor shows, so the rows look like a real car's. */
 import { calculatedRows, fieldLabel, formatFieldValue, type CalculatedRow } from './display';
+import { unitForField } from './edit';
+import { isCustomKey } from './fields';
 import { isCalculated, type LayoutItem } from './layout';
 
 const SAMPLE: Partial<Record<LayoutItem, string>> = {
@@ -22,6 +24,10 @@ export function sampleRow(item: LayoutItem): { label: string; value: string; uni
     const row = calculatedRows(SAMPLE).find((entry) => entry.key === item) as CalculatedRow;
 
     return { label: row.label, value: row.value, unit: [row.unit, 'calculated'].filter(Boolean).join(' ') };
+  }
+
+  if (isCustomKey(item)) {
+    return { label: fieldLabel(item), value: '', unit: unitForField(item) };
   }
 
   if (item === 'esc_id' || item === 'servo_id') {

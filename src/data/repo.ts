@@ -11,11 +11,11 @@
  */
 import { randomUUID } from 'expo-crypto';
 import type { Db } from './db';
-import { isFieldKey, parseNumber } from './fields';
+import { customId, isCustomKey, isFieldKey, parseNumber } from './fields';
 
 export type HistoryKind = 'create' | 'edit' | 'delete' | 'restore' | 'reorder' | 'undo' | 'purge';
 
-export type HistoryTarget = 'car' | 'value' | 'maintenance' | 'photo' | 'servo' | 'esc';
+export type HistoryTarget = 'car' | 'value' | 'maintenance' | 'photo' | 'servo' | 'esc' | 'field';
 
 export interface Car {
   id: string;
@@ -420,6 +420,32 @@ function requireName(name: string): string {
 /* Field values                                                               */
 /* -------------------------------------------------------------------------- */
 
+/** Whether a car can have a value for this key. */
+function knowsField(db: Db, fieldKey: string): boolean {
+  return isCustomKey(fieldKey)
+    ? db.get('SELECT 1 FROM custom_fields WHERE id = ?', [customId(fieldKey)]) !== undefined
+    : isFieldKey(fieldKey);
+}
+
+/** What was measured on one car, so a copy of it doesn't have it. */
+const NOT_DUPLICATED = ['best_speed_kmh', 'best_speed_date'];
+
+/** A new car with another car's values. Photos, to-dos and best speed stay behind. */
+export function duplicateCar(db: Db, carId: string, name: string): CarWithValues {
+  return db.transaction(() => {
+    const { values } = requireCarWithValues(db, carId);
+    const copy = createCar(db, name);
+
+    for (const [key, value] of Object.entries(values)) {
+      if (!NOT_DUPLICATED.includes(key) && knowsField(db, key)) {
+        setValue(db, copy.id, key, value);
+      }
+    }
+
+    return requireCarWithValues(db, copy.id);
+  });
+}
+
 /**
  * Store one field value for a car, or remove it when `value` is null or blank.
  * Unknown field keys are rejected. Returns true when something changed (and a
@@ -431,7 +457,7 @@ export function setValue(
   fieldKey: string,
   value: string | null
 ): boolean {
-  if (!isFieldKey(fieldKey)) {
+  if (!knowsField(db, fieldKey)) {
     throw new Error(`Unknown car field key: ${fieldKey}`);
   }
 
@@ -614,6 +640,41 @@ export function listTodos(db: Db, carId: string): Todo[] {
   );
 
   return rows.map(toTodo);
+}
+
+export interface OpenTodos {
+  car: Pick<Car, 'id' | 'name'>;
+  todos: Todo[];
+}
+
+/** Every car's to-dos that aren't done, in garage order. `keep` adds ones just ticked off. */
+export function listOpenTodos(db: Db, keep: ReadonlySet<string> = new Set()): OpenTodos[] {
+  const rows = db.all<TodoRow & { car_name: string }>(
+    `SELECT ${TODO_COLUMNS.split(', ')
+      .map((column) => `maintenance.${column}`)
+      .join(', ')}, cars.name AS car_name
+     FROM maintenance JOIN cars ON cars.id = maintenance.car_id
+     WHERE maintenance.deleted_at IS NULL AND cars.deleted_at IS NULL
+     ORDER BY cars.sort_order ASC, cars.created_at ASC, cars.id ASC,
+       maintenance.created_at ASC, maintenance.id ASC`
+  );
+  const groups: OpenTodos[] = [];
+
+  for (const { car_name: name, ...row } of rows) {
+    const todo = toTodo(row);
+
+    if (todo.done && !keep.has(todo.id)) {
+      continue;
+    }
+
+    if (groups.at(-1)?.car.id !== todo.car_id) {
+      groups.push({ car: { id: todo.car_id, name }, todos: [] });
+    }
+
+    groups.at(-1)?.todos.push(todo);
+  }
+
+  return groups;
 }
 
 function requireTodo(db: Db, todoId: string): Todo {
@@ -856,7 +917,7 @@ function applyValueChange(
   }
 
   // Motor size is gone, and fields from a newer version can't be shown.
-  if (!isFieldKey(entry.field_key)) {
+  if (!knowsField(db, entry.field_key)) {
     throw new Error(`Cannot undo: unknown car field key ${entry.field_key}.`);
   }
 

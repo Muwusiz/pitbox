@@ -7,7 +7,7 @@ import { useMutate, useTodos } from '@/data/store';
 import { doneGroupLabel, groupTodos } from '@/data/todos';
 import { systemColors } from '@/lib/system-colors';
 
-function TodoRow({
+export function TodoRow({
   todo,
   onToggle,
   onEdit,
@@ -48,7 +48,7 @@ function TodoRow({
 }
 
 /** The maintenance to-do section of a car in the web preview. */
-export function TodoSection({ car }: { car: CarWithValues }) {
+export function TodoSection({ car, title }: { car: CarWithValues; title: string }) {
   const router = useRouter();
   const mutate = useMutate();
   const todos = useTodos(car.id);
@@ -73,7 +73,7 @@ export function TodoSection({ car }: { car: CarWithValues }) {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Maintenance</Text>
+      <Text style={styles.sectionTitle}>{title}</Text>
       <View style={styles.group}>
         {open.map((todo) => (
           <TodoRow

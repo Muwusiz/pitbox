@@ -58,6 +58,8 @@ export interface SyncClientOptions {
   db: Db;
   memberKey: string;
   openSocket: () => Socket;
+  /** Ask whether sharing has stopped, when the connection won't open. */
+  hasEnded: () => Promise<boolean>;
   files: PhotoFiles;
   /** Write to the database and refresh the screens. */
   mutate: <T>(fn: (db: Db) => T) => T;
@@ -83,6 +85,8 @@ export class SyncClient {
     backup: null,
   };
   private active = false;
+  /** Whether the current connection got as far as opening. */
+  private opened = false;
   private attempts = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private pingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -121,6 +125,7 @@ export class SyncClient {
 
   private connect(): void {
     this.drop();
+    this.opened = false;
     this.report({ connection: 'connecting' });
 
     const socket = this.options.openSocket();
@@ -129,6 +134,10 @@ export class SyncClient {
     this.expectAnswer();
 
     socket.onopen = () => {
+      if (this.socket === socket) {
+        this.opened = true;
+      }
+
       const garage = getSharedGarage(this.options.db);
 
       if (garage && this.socket === socket) {
@@ -223,9 +232,7 @@ export class SyncClient {
     this.drop();
 
     if (code === CLOSE.notMember || code === CLOSE.ended) {
-      this.active = false;
-      this.options.mutate((db) => leaveGarage(db));
-      this.options.onEnded(code === CLOSE.ended ? 'stopped' : 'removed');
+      this.end(code === CLOSE.ended ? 'stopped' : 'removed');
       return;
     }
 
@@ -242,7 +249,26 @@ export class SyncClient {
 
       this.attempts += 1;
       this.retryTimer = setTimeout(() => this.connect(), wait);
+
+      if (!this.opened) {
+        void this.checkEnded();
+      }
     }
+  }
+
+  private async checkEnded(): Promise<void> {
+    const ended = await this.options.hasEnded();
+
+    if (ended && this.active) {
+      this.drop();
+      this.end('stopped');
+    }
+  }
+
+  private end(why: 'removed' | 'stopped'): void {
+    this.active = false;
+    this.options.mutate((db) => leaveGarage(db));
+    this.options.onEnded(why);
   }
 
   private drop(): void {

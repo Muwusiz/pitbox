@@ -26,7 +26,7 @@ import {
   tag,
 } from '@expo/ui/swift-ui/modifiers';
 import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { Alert, StyleSheet } from 'react-native';
 
 import {
@@ -59,6 +59,7 @@ import {
 } from '@/lib/backup-files';
 import { deletePhotoFile } from '@/lib/photo-files';
 import { formatVersion } from '@/lib/version';
+import { readRecoveryCode } from '@/sync/key-store';
 import { useSync } from '@/sync/sync-provider';
 import { garageFooter, statusText } from '@/sync/text';
 
@@ -220,6 +221,8 @@ export function SettingsForm() {
   const mutate = useMutate();
   const db = useDb();
   const { garage, status, leave, lostKey } = useSync();
+  // Read the recovery code again after its screen closes.
+  useIsFocused();
   const isOwner = garage?.role === 'owner';
   // Without the key, the owner can only leave.
   const endsSharing = isOwner && !lostKey;
@@ -523,7 +526,11 @@ export function SettingsForm() {
               <LinkRow label="Invite someone" onPress={() => router.push('/invite')} />
             )}
             {endsSharing ? (
-              <LinkRow label="Recovery code" onPress={() => router.push('/recovery-code')} />
+              <LinkRow
+                label="Recovery code"
+                value={readRecoveryCode(garage.garage_id) ? undefined : 'Not on this phone'}
+                onPress={() => router.push('/recovery-code')}
+              />
             ) : (
               <LinkRow label="Use a recovery code" onPress={() => router.push('/recover')} />
             )}

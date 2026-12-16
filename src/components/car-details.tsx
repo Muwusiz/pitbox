@@ -5,10 +5,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { carSections } from '@/data/car-sections';
 import { servoSpecs, topSpeedStat } from '@/data/display';
 import { escLabel } from '@/data/escs';
-import { deleteCar, type CarWithValues } from '@/data/repo';
+import { deleteCar, duplicateCar, type CarWithValues } from '@/data/repo';
 import { servoLabel } from '@/data/servos';
 import { accentHex } from '@/data/settings';
 import { useEsc, useMutate, usePhotos, useServo } from '@/data/store';
+import { askDuplicateName } from '@/lib/ask-duplicate-name';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
 import { addPhotosFromLibrary } from '@/lib/photo-picker';
 import { systemColors } from '@/lib/system-colors';
@@ -43,6 +44,14 @@ export function CarDetails({ car }: { car: CarWithValues }) {
     router.push(`/car/${car.id}/rename`);
   };
 
+  const duplicate = () => {
+    askDuplicateName(car.name, (name) => {
+      const copy = mutate((db) => duplicateCar(db, car.id, name));
+
+      router.push(`/car/${copy.id}`);
+    });
+  };
+
   const openHistory = () => {
     router.push(`/car/${car.id}/history`);
   };
@@ -68,7 +77,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
       ) : null}
       {carSections(car).map((section) => {
         if (section.key === 'maintenance') {
-          return <TodoSection key={section.key} car={car} />;
+          return <TodoSection key={section.key} car={car} title={section.title} />;
         }
 
         const adding = addingTo.includes(section.key);
@@ -97,7 +106,19 @@ export function CarDetails({ car }: { car: CarWithValues }) {
                   </Fragment>
                 ) : null
               )}
-              {section.hasEmpty ? (
+              {adding ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() =>
+                    router.push(
+                      `/car/${car.id}/value/new?section=${encodeURIComponent(section.key)}`
+                    )
+                  }
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                  <Text style={[styles.label, { color: accentHex() }]}>New value</Text>
+                </Pressable>
+              ) : null}
+              {section.hasEmpty || adding ? (
                 <Pressable
                   accessibilityRole="button"
                   onPress={() =>
@@ -129,6 +150,12 @@ export function CarDetails({ car }: { car: CarWithValues }) {
           onPress={rename}
           style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
           <Text style={styles.actionLabel}>Rename</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={duplicate}
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+          <Text style={styles.actionLabel}>Duplicate</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"

@@ -27,9 +27,11 @@ import { useDataVersion, useDb, useMutate } from '@/data/store';
 import { getSharedGarage, type NumberedChange, type SharedGarage } from '@/data/sync';
 import { deletePhotoFile } from '@/lib/photo-files';
 import {
+  alreadyOut,
   createGarage,
   findInviteCode,
   findRecoveryCode,
+  garageEnded,
   joinWithInvite,
   makeInvite,
   makeRecoveryCode,
@@ -126,6 +128,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       db,
       memberKey: key,
       openSocket: () => new WebSocket(socketUrl(garageId)) as never,
+      hasEnded: () => garageEnded(garageId),
       files: photoTransfer(credentials),
       mutate,
       onStatus: setStatus,
@@ -305,8 +308,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     try {
       await (me?.role === 'owner' ? stopSharing(who) : removePerson(who, who.memberId));
     } catch (error) {
-      client.current?.setActive(true);
-      throw error;
+      if (!alreadyOut(error)) {
+        client.current?.setActive(true);
+        throw error;
+      }
     }
 
     mutate((current) => leaveGarage(current));

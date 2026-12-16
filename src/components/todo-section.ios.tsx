@@ -27,7 +27,7 @@ import { doneGroupLabel, groupTodos } from '@/data/todos';
 const primary = { type: 'hierarchical', style: 'primary' } as const;
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 
-function TodoRow({
+export function TodoRow({
   todo,
   onToggle,
   onEdit,
@@ -75,7 +75,7 @@ function TodoRow({
  * The maintenance to-do section of a car's form. Open items come first and
  * tick off in place; done items sit in a collapsed group below.
  */
-export function TodoSection({ car }: { car: CarWithValues }) {
+export function TodoSection({ car, title }: { car: CarWithValues; title: string }) {
   const router = useRouter();
   const mutate = useMutate();
   const todos = useTodos(car.id);
@@ -99,7 +99,7 @@ export function TodoSection({ car }: { car: CarWithValues }) {
   };
 
   return (
-    <Section title="Maintenance">
+    <Section title={title}>
       {open.map((todo) => (
         <TodoRow
           key={todo.id}

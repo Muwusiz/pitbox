@@ -53,6 +53,8 @@ let carId: string;
 let sockets: FakeSocket[];
 let status: SyncStatus;
 let ended: string[];
+let garageGone: boolean;
+let checks: number;
 let files: Set<string>;
 let uploads: string[];
 let client: SyncClient;
@@ -82,6 +84,8 @@ beforeEach(() => {
   );
   sockets = [];
   ended = [];
+  garageGone = false;
+  checks = 0;
   uploads = [];
   files = new Set();
   seq = 0;
@@ -92,6 +96,11 @@ beforeEach(() => {
       sockets.push(new FakeSocket());
 
       return socket();
+    },
+    hasEnded: async () => {
+      checks += 1;
+
+      return garageGone;
     },
     files: {
       has: (path) => files.has(path),
@@ -209,6 +218,42 @@ it.each([
   expect(listCars(db)).toHaveLength(1);
   jest.advanceTimersByTime(60_000);
   expect(sockets).toHaveLength(1);
+});
+
+it('finds out on connecting that sharing stopped while it was away', async () => {
+  garageGone = true;
+  client.setActive(true);
+  socket().onclose?.({ code: 1006 });
+  await flush();
+  expect(ended).toEqual(['stopped']);
+  expect(getSharedGarage(db)).toBeUndefined();
+  expect(listCars(db)).toHaveLength(1);
+  jest.advanceTimersByTime(60_000);
+  expect(sockets).toHaveLength(1);
+});
+
+it('stays in the garage and keeps trying when it is only offline', async () => {
+  client.setActive(true);
+  socket().onclose?.({ code: 1006 });
+  await flush();
+  expect(checks).toBe(1);
+  expect(ended).toEqual([]);
+  expect(getSharedGarage(db)).toBeDefined();
+  jest.advanceTimersByTime(1000);
+  expect(sockets).toHaveLength(2);
+  // One that opened and then dropped isn't a garage that's gone.
+  socket().welcome();
+  socket().onclose?.({ code: 1006 });
+  expect(checks).toBe(1);
+});
+
+it('ignores a late answer after leaving or going to the background', async () => {
+  garageGone = true;
+  client.setActive(true);
+  socket().onclose?.({ code: 1006 });
+  client.setActive(false);
+  await flush();
+  expect(ended).toEqual([]);
 });
 
 it('gives up instead of looping when the server refuses its messages', () => {

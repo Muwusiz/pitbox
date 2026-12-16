@@ -157,6 +157,21 @@ export const migrations: Migration[] = [
     version: 4,
     sql: MERGE_MOTOR_SIZE_SQL,
   },
+  {
+    // Values people add themselves. Cars' values for them are in car_values,
+    // under `field-<id>`.
+    version: 5,
+    sql: `
+      CREATE TABLE custom_fields (
+        id         TEXT PRIMARY KEY NOT NULL,
+        name       TEXT NOT NULL,
+        unit       TEXT,
+        section    TEXT,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+    `,
+  },
 ];
 
 export const latestVersion: number = migrations.reduce(

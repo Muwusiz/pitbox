@@ -1,7 +1,7 @@
 /**
  * Export and import for the whole garage.
  *
- * The backup is a plain JSON document with every row from the eight data
+ * The backup is a plain JSON document with every row from the nine data
  * tables (soft-deleted rows and history included) plus the photo files as
  * base64. An exported file also holds the phone's settings, but a shared garage
  * and its backups never do.
@@ -12,6 +12,7 @@
  * match by brand + model instead of id and imported car values are pointed at
  * the local ESC id.
  */
+import { matchCustomFields } from './custom-fields';
 import { formatDay } from './dates';
 import type { Db, SqlValue } from './db';
 import { latestVersion } from './migrate';
@@ -80,6 +81,15 @@ export interface BackupEscRow {
   deleted_at: string | null;
 }
 
+export interface BackupCustomFieldRow {
+  id: string;
+  name: string;
+  unit: string | null;
+  section: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
 export interface BackupHistoryRow {
   id: string;
   car_id: string | null;
@@ -104,6 +114,8 @@ export interface BackupTables {
   servos: BackupServoRow[];
   servo_ratings: BackupServoRatingRow[];
   escs: BackupEscRow[];
+  /** Empty for files from before 0.2.3, which don't have it. */
+  custom_fields: BackupCustomFieldRow[];
   history: BackupHistoryRow[];
 }
 
@@ -133,6 +145,7 @@ const TABLE_ORDER = [
   'servos',
   'servo_ratings',
   'escs',
+  'custom_fields',
   'history',
 ] as const;
 
@@ -200,6 +213,14 @@ const TABLE_COLUMNS: Record<TableName, readonly ColumnSpec[]> = {
     { name: 'created_at', type: 'string' },
     { name: 'deleted_at', type: 'string', nullable: true },
   ],
+  custom_fields: [
+    { name: 'id', type: 'string' },
+    { name: 'name', type: 'string' },
+    { name: 'unit', type: 'string', nullable: true },
+    { name: 'section', type: 'string', nullable: true },
+    { name: 'created_at', type: 'string' },
+    { name: 'deleted_at', type: 'string', nullable: true },
+  ],
   history: [
     { name: 'id', type: 'string' },
     { name: 'car_id', type: 'string', nullable: true },
@@ -220,6 +241,7 @@ const INSERT_ORDER: readonly TableName[] = [
   'cars',
   'escs',
   'servos',
+  'custom_fields',
   'photos',
   'car_values',
   'maintenance',
@@ -236,6 +258,7 @@ const DELETE_ORDER: readonly TableName[] = [
   'cars',
   'servos',
   'escs',
+  'custom_fields',
 ];
 
 const BAD_BACKUP = "This isn't a Pitbox backup.";
@@ -254,7 +277,7 @@ export function formatBackupDate(raw: string): string {
   return formatDay(date);
 }
 
-/** Every row from the eight data tables, plus any photo file `readPhoto` can find. */
+/** Every row from the nine data tables, plus any photo file `readPhoto` can find. */
 export function buildBackup(
   db: Db,
   readPhoto: (relativePath: string) => string | null
@@ -348,6 +371,8 @@ export function parseBackup(text: string): Backup {
 
   const rawTables = data.tables;
 
+  rawTables.custom_fields ??= [];
+
   for (const table of TABLE_ORDER) {
     const rows = rawTables[table];
 
@@ -384,7 +409,7 @@ export function parseBackup(text: string): Backup {
 }
 
 /**
- * Write a backup into `db` in one transaction: replace wipes the eight tables
+ * Write a backup into `db` in one transaction: replace wipes the nine tables
  * first; merge keeps rows whose primary key already exists. `writePhoto` is
  * called for every file on replace, and only for inserted photo rows on merge.
  * Settings in the file are used on replace; a merge keeps the phone's own.
@@ -404,11 +429,12 @@ export function applyBackup(
 
     const localEscIds = mode === 'merge' ? buildLocalEscIds(db) : new Map<string, string>();
     const importedEscIds = new Map<string, string>();
+    const tables = mode === 'merge' ? matchCustomFields(db, backup.tables) : backup.tables;
     let cars = 0;
     let photos = 0;
 
     for (const table of INSERT_ORDER) {
-      let rows = backup.tables[table] as unknown as BackupRow[];
+      let rows = tables[table] as unknown as BackupRow[];
 
       if (table === 'car_values' && backup.schemaVersion < MOTOR_SIZE_MERGED) {
         rows = mergeMotorSize(rows);

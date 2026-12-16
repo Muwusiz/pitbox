@@ -4,6 +4,7 @@
  * `saved_garages` so it can be brought back. Photo files stay on the phone.
  */
 import { applyBackup, buildBackup, parseBackup, type Backup, type BackupTables } from './backup';
+import { matchCustomFields } from './custom-fields';
 import type { Db, SqlValue } from './db';
 import { seedBuiltinEscs } from './escs';
 import {
@@ -71,7 +72,7 @@ export function joinGarage(
     receiveChanges(db, changes);
 
     if (addMine) {
-      addGarage(db, mine.tables, membership.member_name);
+      addGarage(db, matchCustomFields(db, mine.tables), membership.member_name);
     }
   });
 }
@@ -177,6 +178,7 @@ const THINGS = [
   ['car', 'cars'],
   ['servo', 'servos'],
   ['esc', 'escs'],
+  ['field', 'custom_fields'],
   ['photo', 'photos'],
   ['maintenance', 'maintenance'],
 ] as const;
@@ -315,6 +317,11 @@ function stateOf(
     }
     case 'esc':
       return [['data', JSON.stringify({ brand: row.brand, model: row.model })], deleted];
+    case 'field':
+      return [
+        ['data', JSON.stringify({ name: row.name, unit: row.unit, section: row.section })],
+        deleted,
+      ];
   }
 }
 

@@ -25,6 +25,26 @@ export default function SettingsLayout() {
       <Stack.Screen name="garage-stats" options={{ title: 'Stats on each car' }} />
       <Stack.Screen name="car-layout" options={{ title: 'Car screen', headerLargeTitle: false }} />
       <Stack.Screen
+        name="value/new"
+        options={{
+          title: 'New value',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="value/[valueId]"
+        options={{
+          title: 'Edit value',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
         name="volts"
         options={{
           title: 'Volts per cell',

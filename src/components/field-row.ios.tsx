@@ -392,7 +392,13 @@ function ValueField({
       modifiers={[
         accessibilityLabel(fieldLabel(fieldKey)),
         keyboardType(
-          kind === 'integer' ? 'numeric' : kind === 'number' ? 'decimal-pad' : 'default'
+          kind === 'integer'
+            ? 'numeric'
+            : kind === 'number'
+              ? 'decimal-pad'
+              : kind === 'custom' && unitForField(fieldKey)
+                ? 'numbers-and-punctuation'
+                : 'default'
         ),
         ...(kind === 'number' || kind === 'integer' ? [monospacedDigit()] : []),
         foregroundStyle(secondary),

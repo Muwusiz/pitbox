@@ -42,10 +42,11 @@ import { TodoSection } from '@/components/todo-section';
 import { carSections } from '@/data/car-sections';
 import { servoSpecs, topSpeedStat } from '@/data/display';
 import { escLabel } from '@/data/escs';
-import { deleteCar, type CarWithValues } from '@/data/repo';
+import { deleteCar, duplicateCar, type CarWithValues } from '@/data/repo';
 import { servoLabel } from '@/data/servos';
 import { accentHex } from '@/data/settings';
 import { useEsc, useMutate, usePhotos, useServo } from '@/data/store';
+import { askDuplicateName } from '@/lib/ask-duplicate-name';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
 import { addPhotoFromCamera, addPhotosFromLibrary } from '@/lib/photo-picker';
 import { photoSource } from '@/lib/photo-files';
@@ -98,6 +99,14 @@ export function CarDetails({ car }: { car: CarWithValues }) {
     router.push(`/car/${car.id}/rename`);
   };
 
+  const requestDuplicate = () => {
+    askDuplicateName(car.name, (name) => {
+      const copy = mutate((db) => duplicateCar(db, car.id, name));
+
+      router.push(`/car/${copy.id}`);
+    });
+  };
+
   const openHistory = () => {
     router.push(`/car/${car.id}/history`);
   };
@@ -141,6 +150,9 @@ export function CarDetails({ car }: { car: CarWithValues }) {
             </Stack.Toolbar.MenuAction>
             <Stack.Toolbar.MenuAction icon="pencil" onPress={requestRename}>
               Rename
+            </Stack.Toolbar.MenuAction>
+            <Stack.Toolbar.MenuAction icon="plus.square.on.square" onPress={requestDuplicate}>
+              Duplicate
             </Stack.Toolbar.MenuAction>
             <Stack.Toolbar.MenuAction icon="clock.arrow.circlepath" onPress={openHistory}>
               History
@@ -209,7 +221,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
           ) : null}
           {carSections(car).map((section) => {
             if (section.key === 'maintenance') {
-              return <TodoSection key={section.key} car={car} />;
+              return <TodoSection key={section.key} car={car} title={section.title} />;
             }
 
             const adding = addingTo.includes(section.key);
@@ -242,7 +254,25 @@ export function CarDetails({ car }: { car: CarWithValues }) {
                     </Fragment>
                   );
                 })}
-                {section.hasEmpty ? (
+                {adding ? (
+                  <Button
+                    onPress={() =>
+                      router.push(
+                        `/car/${car.id}/value/new?section=${encodeURIComponent(section.key)}`
+                      )
+                    }
+                    modifiers={[buttonStyle('plain')]}>
+                    <Text
+                      modifiers={[
+                        foregroundStyle(accentHex()),
+                        frame({ maxWidth: Infinity, alignment: 'leading' }),
+                        contentShape(shapes.rectangle()),
+                      ]}>
+                      New value
+                    </Text>
+                  </Button>
+                ) : null}
+                {section.hasEmpty || adding ? (
                   <Button
                     onPress={() => toggleAdding(section.key)}
                     modifiers={[buttonStyle('plain')]}>

@@ -2,14 +2,14 @@
   "expo": {
     "name": "Pitbox",
     "slug": "pitbox",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "pitbox",
     "userInterfaceStyle": "dark",
     "ios": {
       "bundleIdentifier": "com.muwusiz.pitbox",
-      "buildNumber": "5",
+      "buildNumber": "6",
       "supportsTablet": false
     },
     "android": {

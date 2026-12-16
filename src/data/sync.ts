@@ -155,6 +155,7 @@ const TABLES = {
   photo: 'photos',
   servo: 'servos',
   esc: 'escs',
+  field: 'custom_fields',
 } as const;
 
 /** Photo files live in one folder; a path from another phone can't leave it. */
@@ -176,7 +177,7 @@ export function registersOf(change: HistoryEntry): Setting[] | null {
     return null;
   }
 
-  const library = target === 'servo' || target === 'esc';
+  const library = target === 'servo' || target === 'esc' || target === 'field';
 
   switch (kind) {
     case 'create':
@@ -371,6 +372,16 @@ function setLibraryData(db: Db, table: string, id: string, raw: string): void {
   const number = (value: unknown) =>
     typeof value === 'number' && Number.isFinite(value) ? value : null;
 
+  if (table === 'custom_fields') {
+    db.run('UPDATE custom_fields SET name = ?, unit = ?, section = ? WHERE id = ?', [
+      text(data.name) ?? '',
+      text(data.unit),
+      text(data.section),
+      id,
+    ]);
+    return;
+  }
+
   db.run(`UPDATE ${table} SET brand = ?, model = ? WHERE id = ?`, [
     text(data.brand),
     text(data.model),
@@ -432,6 +443,9 @@ function addMissing(db: Db, change: HistoryEntry): boolean {
     case 'servo':
     case 'esc':
       db.run(`INSERT INTO ${TABLES[change.target]} (id, created_at) VALUES (?, ?)`, [id, at]);
+      return true;
+    case 'field':
+      db.run("INSERT INTO custom_fields (id, name, created_at) VALUES (?, '', ?)", [id, at]);
       return true;
     case 'photo':
       if (carId !== null) {

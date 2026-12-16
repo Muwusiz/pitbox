@@ -1,8 +1,15 @@
 /**
  * @jest-environment node
  */
+import {
+  allCustomFields,
+  createCustomField,
+  deleteCustomField,
+  editCustomField,
+} from './custom-fields';
 import type { Db } from './db';
 import { addEsc, builtinEscId, deleteEsc, listEscs, seedBuiltinEscs, updateEsc } from './escs';
+import { customKey } from './fields';
 import { migrate } from './migrate';
 import { addPhoto, deletePhoto, listPhotos, movePhoto, purgeDeletedPhotos } from './photos';
 import {
@@ -44,6 +51,7 @@ import {
   retryHeldChanges,
   type NumberedChange,
 } from './sync';
+import { readSettings } from './settings';
 import { openTestDb } from './test-db';
 
 let realTime = Date.UTC(2026, 11, 15, 9);
@@ -135,7 +143,7 @@ class Phone {
 function contents(phone: Phone): Record<string, unknown[]> {
   const result: Record<string, unknown[]> = {};
 
-  for (const table of ['cars', 'photos', 'maintenance', 'servos', 'history']) {
+  for (const table of ['cars', 'photos', 'maintenance', 'servos', 'custom_fields', 'history']) {
     result[table] = phone.db.all(`SELECT * FROM ${table} ORDER BY id`);
   }
 
@@ -470,7 +478,7 @@ function randomEdit(phone: Phone, roll: (max: number) => number): void {
     const todo = pick(listTodos(db, car.id));
     const photo = pick(listPhotos(db, car.id));
 
-    switch (roll(17)) {
+    switch (roll(19)) {
       case 0: renameCar(db, car.id, label); break;
       case 1: deleteCar(db, car.id); break;
       case 2: { const gone = pick(listDeletedCars(db)); if (gone) restoreCar(db, gone.id); break; }
@@ -486,6 +494,20 @@ function randomEdit(phone: Phone, roll: (max: number) => number): void {
       case 13: { const s = addServo(db, { brand: 'S', model: label, ratings: [] }); setValue(db, car.id, 'servo_id', s.id); break; }
       case 14: if (servo) { if (roll(3)) updateServo(db, servo.id, { brand: 'S', model: label, ratings: [{ voltage: 1 + roll(5), speed_s60: 1, torque_kgcm: null }] }); else deleteServo(db, servo.id); } break;
       case 15: if (esc) { if (roll(3)) updateEsc(db, esc.id, { brand: 'E', model: `${label}-${roll(1e6)}` }); else deleteEsc(db, esc.id); } else addEsc(db, { brand: 'E', model: `${label}-${roll(1e6)}` }); break;
+      case 17: {
+        const field = pick(allCustomFields(db));
+        const named = { name: label, unit: pick(['', 'wt', 'mm'])! };
+
+        try {
+          if (!field || !roll(4)) createCustomField(db, named, 'Gearing');
+          else if (roll(3)) editCustomField(db, field.id, named);
+          else deleteCustomField(db, field.id);
+        } catch {
+          // The name is taken.
+        }
+        break;
+      }
+      case 18: { const field = pick(allCustomFields(db)); if (field) setValue(db, car.id, customKey(field.id), roll(4) ? label : null); break; }
       case 16: {
         const entry = pick(db.all<{ id: string }>("SELECT id FROM history WHERE kind <> 'purge'"));
 
@@ -499,6 +521,102 @@ function randomEdit(phone: Phone, roll: (max: number) => number): void {
     }
   });
 }
+
+describe('custom values in a shared garage', () => {
+  it('puts one value on every car on every phone, in the section it was added to', () => {
+    const { server, a, b, carId } = pair();
+    const key = a.do((db) => createCustomField(db, { name: ' Shock oil ', unit: 'wt' }, 'Gearing'));
+
+    a.do((db) => setValue(db, carId, key, '35'));
+    syncAll(server, [a, b]);
+
+    expect(allCustomFields(b.db)).toEqual(allCustomFields(a.db));
+    expect(allCustomFields(b.db)).toMatchObject([{ name: 'Shock oil', unit: 'wt', section: 'Gearing' }]);
+    expect(listCars(b.db)[0].values[key]).toBe('35');
+    expect(
+      readSettings(b.db).carLayout.find((section) => section.key === 'gearing')?.items.at(-1)
+    ).toBe(key);
+
+    // Bob fills it in on another car without making it again.
+    const other = b.do((db) => createCar(db, 'Slash')).id;
+
+    b.do((db) => setValue(db, other, key, '40'));
+    syncAll(server, [a, b]);
+    expect(listCars(a.db).find((car) => car.id === other)?.values[key]).toBe('40');
+    expect(contents(a)).toEqual(contents(b));
+  });
+
+  it('renames, deletes and brings back a value everywhere', () => {
+    const { server, a, b, carId } = pair();
+    const key = a.do((db) => createCustomField(db, { name: 'Shock oil', unit: 'wt' }, null));
+    const { id } = allCustomFields(a.db)[0];
+
+    a.do((db) => setValue(db, carId, key, '35'));
+    syncAll(server, [a, b]);
+    b.do((db) => editCustomField(db, id, { name: 'Front shock oil', unit: 'cSt' }));
+    syncAll(server, [a, b]);
+    expect(allCustomFields(a.db)).toMatchObject([{ name: 'Front shock oil', unit: 'cSt' }]);
+
+    b.do((db) => deleteCustomField(db, id));
+    syncAll(server, [a, b]);
+    expect(allCustomFields(a.db)[0].deleted_at).not.toBeNull();
+
+    expect(a.do((db) => createCustomField(db, { name: 'front shock oil', unit: 'cst' }, null))).toBe(key);
+    syncAll(server, [a, b]);
+    expect(allCustomFields(b.db)).toMatchObject([{ name: 'Front shock oil', deleted_at: null }]);
+    expect(listCars(b.db)[0].values[key]).toBe('35');
+  });
+
+  it('uses the same value when someone joins with one of the same name', () => {
+    const { server, a, carId } = pair();
+    const c = new Phone('Cat');
+    const key = a.do((db) => createCustomField(db, { name: 'Shock oil', unit: 'wt' }, 'Car'));
+
+    a.do((db) => setValue(db, carId, key, '35'));
+    a.send(server);
+
+    const mine = c.do((db) => {
+      const id = createCar(db, 'Mine').id;
+
+      setValue(db, id, createCustomField(db, { name: 'shock oil', unit: 'WT' }, 'Car'), '50');
+      setValue(db, id, createCustomField(db, { name: 'Body', unit: '' }, 'Car'), 'Clear');
+
+      return id;
+    });
+
+    c.join(server, true);
+    syncAll(server, [c, a]);
+    syncAll(server, [c, a]);
+
+    expect(allCustomFields(a.db).map((field) => field.name)).toEqual(['Shock oil', 'Body']);
+    expect(listCars(a.db).find((car) => car.id === mine)?.values[key]).toBe('50');
+    expect(contents(a)).toEqual(contents(c));
+  });
+
+  it('takes in values added while the phone was on an older version', () => {
+    const { server, a, b, carId } = pair();
+    const key = a.do((db) => createCustomField(db, { name: 'Shock oil', unit: 'wt' }, 'Car'));
+
+    a.do((db) => setValue(db, carId, key, '35'));
+    a.send(server);
+
+    // An older version stores the car's value and sets the definition aside.
+    b.do((db) => {
+      const [definition, value] = server.log.slice(-2);
+
+      receiveChanges(db, [value]);
+      db.run('INSERT INTO sync_held (id, seq, body) VALUES (?, ?, ?)', [
+        definition.change.id,
+        definition.seq,
+        JSON.stringify(definition.change),
+      ]);
+      retryHeldChanges(db);
+    });
+
+    expect(allCustomFields(b.db)).toMatchObject([{ name: 'Shock oil', unit: 'wt' }]);
+    expect(listCars(b.db)[0].values[key]).toBe('35');
+  });
+});
 
 describe('random edits on several phones', () => {
   it.each(Array.from({ length: 40 }, (_, seed) => seed + 1))(
