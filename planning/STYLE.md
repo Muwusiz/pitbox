@@ -50,7 +50,7 @@ The same rules (from unslop's copy signs) apply to everything other people read:
 
 ## 7. Layout
 - Data first. The car screen is a list of sections with label-value rows, like the iOS Settings app.
-- Empty fields don't show as a wall of blanks. A section shows only filled values, with one "Add details" row in the accent color that opens the empty ones in place.
+- Empty fields don't show as a wall of blanks. The car screen shows only filled values. One glass Edit button at the bottom right shows the empty ones in place, in every section at once.
 - No cards inside cards, no badges or pills unless they carry information.
 - Calculated values (gear ratio, top speed) look the same as entered values, marked only with a small secondary label such as "calculated".
 - Edit in place when you can. If a value doesn't need a sheet or menu to change, its controls sit in its row: a − / + stepper for counts that move in small steps (cell count, pinion, spur), a toggle for on/off, an inline picker for a few fixed choices. Text and numbers are typed in the row itself, at the trailing edge, and saved when the keyboard closes; emptying the row clears the value, and an invalid one goes back to what it was. Swiping a row also clears it. Sheets are for picking from a list and for forms with several fields.

@@ -32,8 +32,8 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 
 ### Car screen
 - The car's name at the top, then its photos (none, one or many), half as tall as they are wide.
-- Sections in the order set in Settings (same order for every car).
-- Every field is optional. Empty fields are hidden; each section has one quiet "Add details" row to fill in the rest. No walls of blanks.
+- Sections in the order set in Settings (same order for every car). Maintenance is first until you move it.
+- Every field is optional. Empty fields, and sections with nothing filled in, are hidden. One Edit button at the bottom right shows every field under its own section, ready to fill in, and a New value row at the end that asks which section it goes in. Done hides the empty ones again. Filled values can be changed without it. A car with nothing filled in opens with everything showing.
 
 ### Fields
 
@@ -59,6 +59,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | Performance | Motor RPM | Calculated from kV, cell count and volts per cell |
 | Performance | Calculated top speed | Calculated |
 | Performance | Best measured top speed | Number plus the date it was set (date filled in automatically, editable) |
+| (top right) | Notes | Free text, as long as you like, separate from the to-dos. A button beside the … menu opens it in a sheet; its icon shows whether there are any. |
 | Maintenance | To-do list | List of items, each with text, done/not done, date added. Ticked items move to a collapsed "Done" group. |
 
 **Battery:** one battery spec per car: total cell count and mAh. When two packs run in series (2×3S), you enter the combined total (6S). Voltage is always cell count × the volts-per-cell setting.
@@ -68,7 +69,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 **Hints:** fields that aren't obvious get a short hint line, for example under Transmission ratio: "Internal gear ratio of the transmission, listed in the car's manual."
 
 ### Servo library
-- A separate list of servo models: brand, model number, and for each voltage rating its speed (s/60°) and torque (oz-in or kg-cm, per units setting).
+- A separate list of servo models: brand, model number, size (Micro, Mini, Shorty, Standard, Tall boy or 1/5th, optional), and for each voltage rating its speed (s/60°) and torque (oz-in or kg-cm, per units setting).
 - On a car you pick a servo from the library, or take the one another car uses. You never retype specs. The car doesn't record which voltage the servo runs at; the car screen shows its speed and torque at the highest voltage listed, without the voltage.
 - Starts empty; you add servos as you go.
 - Typing a brand (for a servo or an ESC) offers matching names: the common RC brands and the ones already in the library. Tapping one fills it in and moves on to the model.
@@ -88,7 +89,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 
 ### Settings
 - **Custom values:** people can add their own, with a name and an optional unit, from a section on the car screen or in Car screen layout. Each one is on every car and shared with the garage; each car has its own value. Changing the unit doesn't convert numbers. Deleting one keeps the cars' values, and adding it again with the same name and unit brings them back.
-- **Duplicate a car:** copies every value except the best measured speed, under a new name. Photos and to-dos aren't copied.
+- **Duplicate a car:** copies every value except the best measured speed, under a new name. Photos, to-dos and notes aren't copied.
 - **To-dos tab:** every car's open to-dos, between Garage and Library. Ticked ones stay until you leave the tab. A car's name opens the car.
 - **Car screen layout:** looks like the car screen, filled with a made-up car. Hold and drag a value to anywhere, or a section title to move the whole section (Maintenance too). Sections can be added, renamed and removed. Maintenance holds the to-dos, so it can't be removed. A removed section's values move to the one above. Applies to every car. Stored as a personal device preference, not in the car database. An export includes it.
 - **Garage list stats:** pick which 2–3 stats show on each car in the list.
@@ -138,7 +139,7 @@ photos          id, car_id, file_path, sort_order, created_at, deleted_at
 car_values      car_id, field_key, value, updated_at
 history         id, car_id, field_key, old_value, new_value, changed_at, kind (edit / create / delete / restore / undo)
 maintenance     id, car_id, text, done, created_at, done_at
-servos          id, brand, model, created_at
+servos          id, brand, model, size, created_at
 servo_ratings   servo_id, voltage, speed_s60, torque_oz_in
 escs            id, brand, model, builtin, created_at
 meta            schema_version, last_export_at

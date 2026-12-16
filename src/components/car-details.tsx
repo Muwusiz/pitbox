@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { carSections } from '@/data/car-sections';
+import { carSections, hasDetails } from '@/data/car-sections';
 import { servoSpecs, topSpeedStat } from '@/data/display';
 import { escLabel } from '@/data/escs';
 import { deleteCar, duplicateCar, type CarWithValues } from '@/data/repo';
@@ -30,8 +30,8 @@ export function CarDetails({ car }: { car: CarWithValues }) {
   const escName = esc ? escLabel(esc) : (car.values.esc_id ?? '').trim() || undefined;
   const servoName = servo ? servoLabel(servo) : (car.values.servo_id ?? '').trim() || undefined;
   const partNames: Partial<Record<string, string>> = { esc_id: escName, servo_id: servoName };
-  /** Sections showing their empty rows. */
-  const [addingTo, setAddingTo] = useState<string[]>([]);
+  /** Whether the empty rows show too, so they can be filled in. */
+  const [editing, setEditing] = useState(() => !hasDetails(car));
 
   const requestDelete = () => {
     confirmDeleteCar(car.name, () => {
@@ -65,112 +65,104 @@ export function CarDetails({ car }: { car: CarWithValues }) {
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {speed ? (
-        <View style={styles.speed}>
-          <Text style={styles.value}>{`${speed.value} ${speed.unit ?? ''}`}</Text>
-          <Text style={styles.speedLabel}>{speed.label}</Text>
-        </View>
-      ) : null}
-      {photos.length > 0 ? (
-        <PhotoGallery photos={photos} onPressPhoto={openPhoto} />
-      ) : null}
-      {carSections(car).map((section) => {
-        if (section.key === 'maintenance') {
-          return <TodoSection key={section.key} car={car} title={section.title} />;
-        }
-
-        const adding = addingTo.includes(section.key);
-
-        return (
-          <View key={section.key} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            <View style={styles.group}>
-              {section.rows.map((row) =>
-                'calculated' in row ? (
-                  <CalculatedFieldRow key={row.key} row={row.calculated} />
-                ) : row.filled || adding ? (
-                  <Fragment key={row.key}>
-                    <FieldRow
-                      car={car}
-                      fieldKey={row.key}
-                      filled={row.filled}
-                      partName={partNames[row.key]}
-                    />
-                    {row.key === 'servo_id' && row.filled && specs ? (
-                      <View style={styles.row}>
-                        <Text style={styles.label}>{specs.label}</Text>
-                        <Text style={styles.value}>{specs.value}</Text>
-                      </View>
-                    ) : null}
-                  </Fragment>
-                ) : null
-              )}
-              {adding ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    router.push(
-                      `/car/${car.id}/value/new?section=${encodeURIComponent(section.key)}`
-                    )
-                  }
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <Text style={[styles.label, { color: accentHex() }]}>New value</Text>
-                </Pressable>
-              ) : null}
-              {section.hasEmpty || adding ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    setAddingTo((current) =>
-                      adding
-                        ? current.filter((item) => item !== section.key)
-                        : [...current, section.key]
-                    )
-                  }
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <Text style={[styles.label, { color: accentHex() }]}>
-                    {adding ? 'Hide empty details' : 'Add details'}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
+    <View style={styles.screen}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        {speed ? (
+          <View style={styles.speed}>
+            <Text style={styles.value}>{`${speed.value} ${speed.unit ?? ''}`}</Text>
+            <Text style={styles.speedLabel}>{speed.label}</Text>
           </View>
-        );
-      })}
-      <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={addPhoto}
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
-          <Text style={styles.actionLabel}>Add photo</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={rename}
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
-          <Text style={styles.actionLabel}>Rename</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={duplicate}
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
-          <Text style={styles.actionLabel}>Duplicate</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={openHistory}
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
-          <Text style={styles.actionLabel}>History</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={requestDelete}
-          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
-          <Text style={styles.destructiveLabel}>Delete car</Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+        ) : null}
+        {photos.length > 0 ? (
+          <PhotoGallery photos={photos} onPressPhoto={openPhoto} />
+        ) : null}
+        {carSections(car, editing).map((section) => {
+          if (section.key === 'maintenance') {
+            return <TodoSection key={section.key} car={car} title={section.title} />;
+          }
+
+          return (
+            <View key={section.key} style={styles.section}>
+              <Text style={styles.sectionTitle}>{section.title}</Text>
+              <View style={styles.group}>
+                {section.rows.map((row) =>
+                  'calculated' in row ? (
+                    <CalculatedFieldRow key={row.key} row={row.calculated} />
+                  ) : (
+                    <Fragment key={row.key}>
+                      <FieldRow
+                        car={car}
+                        fieldKey={row.key}
+                        filled={row.filled}
+                        partName={partNames[row.key]}
+                      />
+                      {row.key === 'servo_id' && row.filled && specs ? (
+                        <View style={styles.row}>
+                          <Text style={styles.label}>{specs.label}</Text>
+                          <Text style={styles.value}>{specs.value}</Text>
+                        </View>
+                      ) : null}
+                    </Fragment>
+                  )
+                )}
+              </View>
+            </View>
+          );
+        })}
+        <View style={styles.actions}>
+          {editing ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push(`/car/${car.id}/value/new`)}
+              style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+              <Text style={[styles.actionLabel, { color: accentHex() }]}>New value</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push(`/car/${car.id}/notes`)}
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+            <Text style={styles.actionLabel}>{car.values.notes ? 'Notes' : 'Add notes'}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={addPhoto}
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+            <Text style={styles.actionLabel}>Add photo</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={rename}
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+            <Text style={styles.actionLabel}>Rename</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={duplicate}
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+            <Text style={styles.actionLabel}>Duplicate</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={openHistory}
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+            <Text style={styles.actionLabel}>History</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={requestDelete}
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+            <Text style={styles.destructiveLabel}>Delete car</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setEditing((current) => !current)}
+        style={styles.editButton}>
+        <Text style={styles.actionLabel}>{editing ? 'Done' : 'Edit'}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -181,6 +173,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 16,
+    paddingBottom: 80,
     gap: 24,
   },
   speed: {
@@ -224,6 +217,16 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: systemColors.label,
     fontVariant: ['tabular-nums'],
+  },
+  editButton: {
+    position: 'absolute',
+    right: 20,
+    bottom: 12,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    borderRadius: 22,
+    backgroundColor: systemColors.systemBackground,
   },
   actions: {
     gap: 8,

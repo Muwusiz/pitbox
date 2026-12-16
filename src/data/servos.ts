@@ -21,6 +21,7 @@ export interface Servo {
   id: string;
   brand: string | null;
   model: string | null;
+  size: string | null;
   created_at: string;
   deleted_at: string | null;
   /** Sorted by voltage, lowest first. */
@@ -30,6 +31,8 @@ export interface Servo {
 export interface ServoInput {
   brand: string;
   model: string;
+  /** One of `SERVO_SIZES`, or null for none. Left out, an existing servo keeps its size. */
+  size?: string | null;
   ratings: ServoRating[];
 }
 
@@ -42,11 +45,12 @@ interface ServoRow {
   id: string;
   brand: string | null;
   model: string | null;
+  size: string | null;
   created_at: string;
   deleted_at: string | null;
 }
 
-const SERVO_COLUMNS = 'id, brand, model, created_at, deleted_at';
+const SERVO_COLUMNS = 'id, brand, model, size, created_at, deleted_at';
 
 function cleanPart(value: string): string | null {
   const trimmed = value.trim();
@@ -64,8 +68,16 @@ function normalizedRatings(ratings: ServoRating[]): ServoRating[] {
     .sort((a, b) => a.voltage - b.voltage);
 }
 
-function serialize(brand: string | null, model: string | null, ratings: ServoRating[]): string {
-  return JSON.stringify({ brand, model, ratings });
+/**
+ * A servo as its history rows hold it. `size` is only there when the change is
+ * about a servo with one, so a change from a version without sizes, which never
+ * has it, doesn't clear it.
+ */
+function serialize(
+  { brand, model, size, ratings }: Pick<Servo, 'brand' | 'model' | 'size' | 'ratings'>,
+  withSize: boolean = size !== null
+): string {
+  return JSON.stringify(withSize ? { brand, model, size, ratings } : { brand, model, ratings });
 }
 
 /** Validate a servo before saving: brand or model needed, voltages positive and unique. */
@@ -124,6 +136,7 @@ export function addServo(db: Db, input: ServoInput): Servo {
 
   const brand = cleanPart(input.brand);
   const model = cleanPart(input.model);
+  const size = cleanPart(input.size ?? '');
   const ratings = normalizedRatings(input.ratings);
 
   return db.transaction(() => {
@@ -131,10 +144,11 @@ export function addServo(db: Db, input: ServoInput): Servo {
     const id = uuid();
     const at = now();
 
-    db.run('INSERT INTO servos (id, brand, model, created_at) VALUES (?, ?, ?, ?)', [
+    db.run('INSERT INTO servos (id, brand, model, size, created_at) VALUES (?, ?, ?, ?, ?)', [
       id,
       brand,
       model,
+      size,
       at,
     ]);
 
@@ -147,7 +161,7 @@ export function addServo(db: Db, input: ServoInput): Servo {
       target_id: id,
       field_key: null,
       old_value: null,
-      new_value: serialize(brand, model, ratings),
+      new_value: serialize({ brand, model, size, ratings }),
       changed_at: at,
     });
 
@@ -155,7 +169,7 @@ export function addServo(db: Db, input: ServoInput): Servo {
   });
 }
 
-/** Replace brand, model and the full set of ratings. */
+/** Replace brand, model, size and the full set of ratings. */
 export function updateServo(db: Db, servoId: string, input: ServoInput): Servo {
   requireValid(input);
 
@@ -165,9 +179,16 @@ export function updateServo(db: Db, servoId: string, input: ServoInput): Servo {
 
   return db.transaction(() => {
     const previous = requireServo(db, servoId);
+    const size = input.size === undefined ? previous.size : cleanPart(input.size ?? '');
+    const withSize = size !== null || previous.size !== null;
     const at = getRepoDeps().now();
 
-    db.run('UPDATE servos SET brand = ?, model = ? WHERE id = ?', [brand, model, servoId]);
+    db.run('UPDATE servos SET brand = ?, model = ?, size = ? WHERE id = ?', [
+      brand,
+      model,
+      size,
+      servoId,
+    ]);
     db.run('DELETE FROM servo_ratings WHERE servo_id = ?', [servoId]);
     insertRatings(db, servoId, ratings);
 
@@ -177,8 +198,8 @@ export function updateServo(db: Db, servoId: string, input: ServoInput): Servo {
       target: 'servo',
       target_id: servoId,
       field_key: null,
-      old_value: serialize(previous.brand, previous.model, previous.ratings),
-      new_value: serialize(brand, model, ratings),
+      old_value: serialize(previous, withSize),
+      new_value: serialize({ brand, model, size, ratings }, withSize),
       changed_at: at,
     });
 
@@ -205,7 +226,7 @@ export function deleteServo(db: Db, servoId: string): Servo {
       target: 'servo',
       target_id: servoId,
       field_key: null,
-      old_value: serialize(servo.brand, servo.model, servo.ratings),
+      old_value: serialize(servo),
       new_value: null,
       changed_at: at,
     });
@@ -270,6 +291,13 @@ export function servoLabel(servo: Pick<Servo, 'brand' | 'model'>): string {
   return [servo.brand, servo.model].filter((part) => part && part.trim() !== '').join(' ');
 }
 
+/** Whether a servo's brand, model or size has what was searched for. */
+export function servoMatches(servo: Servo, query: string): boolean {
+  const text = query.trim().toLowerCase();
+
+  return [servoLabel(servo), servo.size ?? ''].some((part) => part.toLowerCase().includes(text));
+}
+
 function requireServo(db: Db, servoId: string): Servo {
   const servo = getServo(db, servoId);
 
@@ -291,6 +319,7 @@ function toServo(db: Db, row: ServoRow): Servo {
     id: row.id,
     brand: row.brand,
     model: row.model,
+    size: row.size,
     created_at: row.created_at,
     deleted_at: row.deleted_at,
     ratings: ratings.map((rating) => ({

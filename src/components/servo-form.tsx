@@ -13,6 +13,7 @@ import {
   type ServoInput,
   type ServoRating,
 } from '@/data/servos';
+import { SERVO_SIZES } from '@/data/servo-size';
 import { useCars, useMutate, useServo, useServos } from '@/data/store';
 import { torqueFromKgCm, torqueToKgCm } from '@/data/units';
 import { systemColors } from '@/lib/system-colors';
@@ -35,6 +36,8 @@ interface RatingDraft {
 interface InitialServoState {
   brand: string;
   model: string;
+  /** Empty for none. */
+  size: string;
   ratings: RatingDraft[];
 }
 
@@ -78,6 +81,7 @@ function buildInitialState(servo: Servo | undefined): InitialServoState {
     return {
       brand: '',
       model: '',
+      size: '',
       ratings: [{ key: 'new-0', voltage: '', speed: '', torque: '' }],
     };
   }
@@ -85,6 +89,7 @@ function buildInitialState(servo: Servo | undefined): InitialServoState {
   return {
     brand: servo.brand ?? '',
     model: servo.model ?? '',
+    size: servo.size ?? '',
     ratings: servo.ratings.map(draftFromRating),
   };
 }
@@ -119,10 +124,16 @@ function initialNumber(draft: RatingDraft, field: 'voltage' | 'speed' | 'torque'
   return typeof parsed === 'number' ? parsed : null;
 }
 
-function buildInput(brand: string, model: string, drafts: RatingDraft[]): ServoInput {
+function buildInput(
+  brand: string,
+  model: string,
+  size: string,
+  drafts: RatingDraft[]
+): ServoInput {
   return {
     brand: brand.trim(),
     model: model.trim(),
+    size: size || null,
     ratings: drafts.map((draft) => {
       const voltageParsed = parseInputNumber(draft.voltage);
       const speedParsed = parseInputNumber(draft.speed);
@@ -253,6 +264,7 @@ export function ServoForm({
   const [initial] = useState(() => buildInitialState(existing));
   const [brand, setBrand] = useState(initial.brand);
   const [model, setModel] = useState(initial.model);
+  const [size, setSize] = useState(initial.size);
   const [ratings, setRatings] = useState<RatingDraft[]>(initial.ratings);
   const nextKey = useRef(0);
 
@@ -263,11 +275,12 @@ export function ServoForm({
         .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
     : [];
 
-  const input = buildInput(brand, model, ratings);
+  const input = buildInput(brand, model, size, ratings);
   const evaluation = evaluateServoInput(input);
   const changed =
     brand.trim() !== initial.brand.trim() ||
     model.trim() !== initial.model.trim() ||
+    size !== initial.size ||
     !sameRatings(comparableRatings(ratings), comparableRatings(initial.ratings));
   const canSave = evaluation.ok && changed;
 
@@ -362,6 +375,18 @@ export function ServoForm({
           library={servos.map((item) => item.brand)}
           autoFocus={!servoId}
         />
+        <View style={styles.sizes}>
+          <Text style={styles.secondary}>Size</Text>
+          {SERVO_SIZES.map((option) => (
+            <Pressable
+              key={option}
+              accessibilityRole="button"
+              accessibilityState={{ selected: size === option }}
+              onPress={() => setSize(size === option ? '' : option)}>
+              <Text style={[styles.action, size !== option && styles.disabled]}>{option}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
       {servoId && usedBy.length > 0 ? (
         <View style={styles.usedByRow}>
@@ -478,6 +503,13 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: systemColors.label,
     backgroundColor: 'rgba(118, 118, 128, 0.24)',
+  },
+  sizes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 16,
+    paddingHorizontal: 16,
   },
   usedByRow: {
     flexDirection: 'row',

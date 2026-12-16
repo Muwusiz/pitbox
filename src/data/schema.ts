@@ -11,6 +11,7 @@
  * text (`new Date().toISOString()`), so they sort lexicographically.
  */
 import { MERGE_MOTOR_SIZE_SQL } from './motor-size';
+import { FILL_SERVO_SIZES_SQL } from './servo-size';
 
 export interface Migration {
   version: number;
@@ -171,6 +172,10 @@ export const migrations: Migration[] = [
         deleted_at TEXT
       );
     `,
+  },
+  {
+    version: 6,
+    sql: `ALTER TABLE servos ADD COLUMN size TEXT; ${FILL_SERVO_SIZES_SQL}`,
   },
 ];
 

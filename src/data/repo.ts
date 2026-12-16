@@ -427,10 +427,10 @@ function knowsField(db: Db, fieldKey: string): boolean {
     : isFieldKey(fieldKey);
 }
 
-/** What was measured on one car, so a copy of it doesn't have it. */
-const NOT_DUPLICATED = ['best_speed_kmh', 'best_speed_date'];
+/** What belongs to one car, so a copy of it doesn't have it. */
+const NOT_DUPLICATED = ['best_speed_kmh', 'best_speed_date', 'notes'];
 
-/** A new car with another car's values. Photos, to-dos and best speed stay behind. */
+/** A new car with another car's values. Photos, to-dos, notes and best speed stay behind. */
 export function duplicateCar(db: Db, carId: string, name: string): CarWithValues {
   return db.transaction(() => {
     const { values } = requireCarWithValues(db, carId);
@@ -1081,6 +1081,8 @@ interface SerializedServoRating {
 interface SerializedServo {
   brand: string | null;
   model: string | null;
+  /** Missing in changes from before servos had a size. */
+  size?: string | null;
   ratings: SerializedServoRating[];
 }
 
@@ -1141,6 +1143,9 @@ function parseServoState(raw: string | null, entry: HistoryEntry): SerializedSer
   return {
     brand: typeof source.brand === 'string' ? source.brand : null,
     model: typeof source.model === 'string' ? source.model : null,
+    ...('size' in source
+      ? { size: typeof source.size === 'string' ? source.size : null }
+      : {}),
     ratings,
   };
 }
@@ -1162,15 +1167,17 @@ function parseEscState(raw: string | null, entry: HistoryEntry): SerializedEsc {
 
 function serializeServo(
   db: Db,
-  row: { id: string; brand: string | null; model: string | null }
+  row: { id: string; brand: string | null; model: string | null; size: string | null },
+  withSize: boolean
 ): string {
+  const { brand, model, size } = row;
   const ratings = db.all<SerializedServoRating>(
     `SELECT voltage, speed_s60, torque_kgcm FROM servo_ratings
      WHERE servo_id = ? ORDER BY voltage ASC`,
     [row.id]
   );
 
-  return JSON.stringify({ brand: row.brand, model: row.model, ratings });
+  return JSON.stringify(withSize ? { brand, model, size, ratings } : { brand, model, ratings });
 }
 
 function applyServoChange(
@@ -1188,8 +1195,9 @@ function applyServoChange(
     id: string;
     brand: string | null;
     model: string | null;
+    size: string | null;
     deleted_at: string | null;
-  }>('SELECT id, brand, model, deleted_at FROM servos WHERE id = ?', [servoId]);
+  }>('SELECT id, brand, model, size, deleted_at FROM servos WHERE id = ?', [servoId]);
 
   if (!row) {
     throw new Error(`Cannot undo: servo ${servoId} no longer exists.`);
@@ -1217,11 +1225,12 @@ function applyServoChange(
         forward ? entry.new_value : entry.old_value,
         entry
       );
-      const previous = serializeServo(db, row);
+      const previous = serializeServo(db, row, next.size !== undefined);
 
-      db.run('UPDATE servos SET brand = ?, model = ? WHERE id = ?', [
+      db.run('UPDATE servos SET brand = ?, model = ?, size = ? WHERE id = ?', [
         next.brand,
         next.model,
+        next.size === undefined ? row.size : next.size,
         servoId,
       ]);
       db.run('DELETE FROM servo_ratings WHERE servo_id = ?', [servoId]);

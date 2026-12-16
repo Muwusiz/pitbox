@@ -5,6 +5,7 @@ import {
   Host,
   Image,
   Menu,
+  Picker,
   Section,
   Text,
   TextField,
@@ -17,14 +18,16 @@ import {
   font,
   foregroundStyle,
   frame,
+  pickerStyle,
   shapes,
+  tag,
   textInputAutocapitalization,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack, useRouter } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
 import { COMMON_UNITS, type CustomField } from '@/data/custom-fields';
-import type { LayoutSectionKey } from '@/data/layout';
+import { sectionTitle, type LayoutSectionKey } from '@/data/layout';
 import { accentHex } from '@/data/settings';
 import { useCustomValueForm } from '@/lib/use-custom-value-form';
 
@@ -107,6 +110,19 @@ export function CustomValueForm({
                 ))}
               </Menu>
             </HStack>
+            {form.sections.length > 0 ? (
+              <Picker
+                label="Section"
+                selection={form.section}
+                onSelectionChange={(key) => form.setSection(key as LayoutSectionKey)}
+                modifiers={[pickerStyle('menu')]}>
+                {form.sections.map((item) => (
+                  <Text key={item.key} modifiers={[tag(item.key)]}>
+                    {sectionTitle(item)}
+                  </Text>
+                ))}
+              </Picker>
+            ) : null}
           </Section>
         </Form>
       </Host>

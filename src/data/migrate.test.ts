@@ -127,4 +127,39 @@ describe('migrate', () => {
     expect(db.all<{ id: string }>('SELECT id FROM history')).toHaveLength(1);
     expect(tableNames(db)).toEqual(EXPECTED_TABLES);
   });
+
+  it('picks up servo sizes another phone sent before this one had them', () => {
+    const db = openTestDb();
+
+    for (const { version, sql } of migrations.filter((migration) => migration.version < 6)) {
+      db.exec(sql);
+      db.exec(`PRAGMA user_version = ${version}`);
+    }
+
+    const at = (day: number) => `2026-01-0${day}T00:00:00.000Z`;
+
+    for (const id of ['sized', 'plain']) {
+      db.run('INSERT INTO servos (id, brand, created_at) VALUES (?, ?, ?)', [id, 'Savox', at(1)]);
+    }
+
+    for (const [index, [id, value]] of [
+      ['sized', '{"brand":"Savox","model":null,"size":"Mini","ratings":[]}'],
+      ['sized', '{"brand":"Savox","model":null,"size":"Micro","ratings":[]}'],
+      ['sized', '{"brand":"Savox","model":null,"ratings":[]}'],
+      ['sized', at(4)],
+      ['plain', '{"brand":"Savox","model":null,"ratings":[]}'],
+    ].entries()) {
+      db.run(
+        `INSERT INTO history (id, kind, target, target_id, new_value, changed_at)
+         VALUES (?, 'edit', 'servo', ?, ?, ?)`,
+        [`h${index}`, id, value, at(index + 1)]
+      );
+    }
+
+    migrate(db);
+    expect(db.all('SELECT id, size FROM servos ORDER BY id')).toEqual([
+      { id: 'plain', size: null },
+      { id: 'sized', size: 'Micro' },
+    ]);
+  });
 });

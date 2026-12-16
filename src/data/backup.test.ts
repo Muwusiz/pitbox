@@ -302,6 +302,23 @@ describe('export and import', () => {
     ]);
   });
 
+  it('keeps servo sizes, also from a phone that only had them in its history', () => {
+    const source = setup();
+
+    addServo(source, { brand: 'Savox', model: 'S1', size: 'Shorty', ratings: [] });
+
+    const backup = JSON.parse(JSON.stringify(buildBackup(source, () => null)));
+    const target = setup();
+
+    applyBackup(target, parseBackup(JSON.stringify(backup)), 'replace', () => {});
+    expect(target.all('SELECT size FROM servos')).toEqual([{ size: 'Shorty' }]);
+
+    backup.schemaVersion = 5;
+    delete backup.tables.servos[0].size;
+    applyBackup(target, parseBackup(JSON.stringify(backup)), 'replace', () => {});
+    expect(target.all('SELECT size FROM servos')).toEqual([{ size: 'Shorty' }]);
+  });
+
   it('rejects bad files and backups from a newer app', () => {
     expect(() => parseBackup('not json')).toThrow("This isn't a Pitbox backup.");
     expect(() => parseBackup('{}')).toThrow("This isn't a Pitbox backup.");

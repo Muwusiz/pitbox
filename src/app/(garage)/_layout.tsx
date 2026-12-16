@@ -80,6 +80,16 @@ export default function GarageLayout() {
         }}
       />
       <Stack.Screen
+        name="car/[id]/notes"
+        options={{
+          title: 'Notes',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
         name="car/[id]/rename"
         options={{
           title: 'Rename',

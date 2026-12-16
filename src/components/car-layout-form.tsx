@@ -5,6 +5,7 @@ import { customId, isCustomKey } from '@/data/fields';
 import {
   addSection,
   cleanTitle,
+  holdsValues,
   layoutRows,
   moveLayoutRow,
   removeSection,
@@ -103,7 +104,7 @@ export function CarLayoutForm() {
             <Text style={styles.value}>
               {[sample?.value, sample?.unit].filter(Boolean).join(' ')}
             </Text>
-            {row.type === 'section' && row.section.key !== 'maintenance'
+            {row.type === 'section' && holdsValues(row.section)
               ? action('Add value', name, () =>
                   router.push(`/value/new?section=${encodeURIComponent(row.section.key)}`)
                 )

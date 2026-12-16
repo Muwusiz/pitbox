@@ -4,10 +4,12 @@
 import { randomUUID } from 'node:crypto';
 
 import { saveFieldInput, setCarField, stepField } from './car-edit';
-import { carSections, isEmptyRow } from './car-sections';
+import { carSections, hasDetails } from './car-sections';
 import { todayDateString } from './edit';
+import { MAX_NOTES_LENGTH } from './fields';
+import { carTimeline, describeEntry } from './history';
 import { migrate } from './migrate';
-import { createCar, deleteCar, getCar, resetRepoDeps, setRepoDeps } from './repo';
+import { createCar, deleteCar, duplicateCar, getCar, resetRepoDeps, setRepoDeps } from './repo';
 import { openTestDb } from './test-db';
 
 beforeEach(() => setRepoDeps({ uuid: () => randomUUID() }));
@@ -92,15 +94,42 @@ it('steps counts, starting an empty cell count at 3S', () => {
 it('splits a car into sections', () => {
   const { db, id } = setup();
 
+  expect(hasDetails(getCar(db, id)!)).toBe(false);
+  expect(carSections(getCar(db, id)!, false).map((section) => section.key)).toEqual(['maintenance']);
+
   setCarField(db, id, 'pinion', '10');
   setCarField(db, id, 'spur', '20');
 
-  const sections = carSections(getCar(db, id)!);
-  const gearing = sections.find((section) => section.key === 'gearing');
-  const performance = sections.find((section) => section.key === 'performance');
+  const car = getCar(db, id)!;
+  const rows = (editing: boolean, key: string) =>
+    carSections(car, editing).find((section) => section.key === key)?.rows.map((row) => row.key);
 
-  expect(gearing?.rows.filter((row) => !isEmptyRow(row)).map((row) => row.key)).toEqual(['pinion', 'spur']);
-  expect(gearing?.hasEmpty).toBe(true);
-  expect(performance?.rows.map((row) => row.key)).toEqual(['best_speed_kmh']);
-  expect(sections.at(-1)).toEqual({ key: 'maintenance', title: 'Maintenance', rows: [], hasEmpty: false });
+  expect(hasDetails(car)).toBe(true);
+  expect(rows(false, 'gearing')).toEqual(['pinion', 'spur']);
+  expect(rows(true, 'gearing')).toEqual(['pinion', 'spur', 'trans_ratio', 'pitch', 'tire_od_mm']);
+  expect(rows(false, 'performance')).toBeUndefined();
+  expect(rows(true, 'performance')).toEqual(['best_speed_kmh']);
+  expect(carSections(car, false)[0]).toEqual({ key: 'maintenance', title: 'Maintenance', rows: [] });
+});
+
+it('keeps notes with their lines, and out of a copied car', () => {
+  const { db, id } = setup();
+
+  setCarField(db, id, 'notes', 'Bent shock tower');
+  expect(hasDetails(getCar(db, id)!)).toBe(false);
+  setCarField(db, id, 'pinion', '10');
+  expect(saveFieldInput(db, id, 'notes', ' Bent shock tower\n\nRuns hot on 4S \n')).toBe(
+    'Bent shock tower\n\nRuns hot on 4S'
+  );
+
+  const [entry] = carTimeline(db, id);
+
+  expect(describeEntry(db, entry)).toEqual({
+    title: 'Notes',
+    detail: 'Bent shock tower Runs hot on 4S',
+  });
+  expect(duplicateCar(db, id, 'Copy').values).toEqual({ pinion: '10' });
+  expect(saveFieldInput(db, id, 'notes', 'a'.repeat(MAX_NOTES_LENGTH + 5))).toHaveLength(MAX_NOTES_LENGTH);
+  expect(saveFieldInput(db, id, 'notes', '  ')).toBe('');
+  expect(getCar(db, id)?.values.notes).toBeUndefined();
 });

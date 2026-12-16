@@ -7,7 +7,7 @@ import {
   editCustomField,
   type CustomField,
 } from '@/data/custom-fields';
-import { sectionTitle, type LayoutSectionKey } from '@/data/layout';
+import { holdsValues, sectionTitle, type LayoutSectionKey } from '@/data/layout';
 import { activeSettings } from '@/data/settings';
 import { useDb, useMutate } from '@/data/store';
 
@@ -18,6 +18,10 @@ export function useCustomValueForm(field?: CustomField, sectionKey?: LayoutSecti
   const mutate = useMutate();
   const [name, setName] = useState(field?.name ?? '');
   const [unit, setUnit] = useState(field?.unit ?? '');
+  const sections = activeSettings.carLayout.filter(holdsValues);
+  const [section, setSection] = useState(
+    (sections.find((item) => item.key === sectionKey) ?? sections[0]).key
+  );
   const input = { name, unit };
   const problem = customFieldProblem(db, input, field?.id);
   const note = field
@@ -36,16 +40,33 @@ export function useCustomValueForm(field?: CustomField, sectionKey?: LayoutSecti
         return;
       }
 
-      const layout = activeSettings.carLayout;
-      const sections = layout.filter((item) => item.key !== 'maintenance');
-      const section = sections.find((item) => item.key === sectionKey) ?? sections.at(-1);
+      const chosen = sections.find((item) => item.key === section);
 
-      if (section) {
-        addCustomField(current, input, layout, section.key, sectionTitle(section));
+      if (chosen) {
+        addCustomField(
+          current,
+          input,
+          activeSettings.carLayout,
+          chosen.key,
+          sectionTitle(chosen)
+        );
       }
     });
     router.back();
   };
 
-  return { name, setName, unit, setUnit, problem, note, canSave, save };
+  return {
+    name,
+    setName,
+    unit,
+    setUnit,
+    /** The sections a new value can go in. */
+    sections: field ? [] : sections,
+    section,
+    setSection,
+    problem,
+    note,
+    canSave,
+    save,
+  };
 }

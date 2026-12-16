@@ -46,10 +46,10 @@ describe('settings', () => {
     expect(settings.carLayout.map((section) => section.key)).toEqual([
       'gearing',
       'car',
+      'maintenance',
       'electronics',
       'servo',
       'performance',
-      'maintenance',
     ]);
     expect(settings.accentColor).toBe('orange');
 

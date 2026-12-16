@@ -215,7 +215,7 @@ export function registersOf(change: HistoryEntry): Setting[] | null {
   }
 
   if (library && parseObject(value) !== null) {
-    return [['data', value]];
+    return libraryRegisters(target, value);
   }
 
   // Undoing an add, a delete or a restore.
@@ -242,7 +242,26 @@ function createRegisters(change: HistoryEntry, library: boolean): Setting[] | nu
     return PHOTO_PATH.test(value) ? settings : null;
   }
 
-  settings.push([library ? 'data' : target === 'car' ? 'name' : 'text', value]);
+  settings.push(
+    ...(library
+      ? libraryRegisters(target, value)
+      : [[target === 'car' ? 'name' : 'text', value] satisfies Setting])
+  );
+
+  return settings;
+}
+
+/**
+ * A servo's size is separate from the rest, so an edit on a phone whose version
+ * doesn't have sizes leaves it alone.
+ */
+function libraryRegisters(target: HistoryTarget, value: string | null): Setting[] {
+  const data = parseObject(value);
+  const settings: Setting[] = [['data', value]];
+
+  if (target === 'servo' && data && 'size' in data) {
+    settings.push(['size', typeof data.size === 'string' ? data.size : null]);
+  }
 
   return settings;
 }
@@ -346,6 +365,7 @@ export function settle(db: Db, change: HistoryEntry, removed: string[]): void {
         break;
       case 'name':
       case 'text':
+      case 'size':
         set(register, value);
         break;
     }

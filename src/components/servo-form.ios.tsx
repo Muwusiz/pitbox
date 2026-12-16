@@ -4,6 +4,7 @@ import {
   HStack,
   Host,
   LabeledContent,
+  Picker,
   Section,
   SwipeActions,
   Text,
@@ -19,7 +20,10 @@ import {
   foregroundStyle,
   frame,
   keyboardType,
+  pickerStyle,
   shapes,
+  tag,
+  tint,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -36,6 +40,7 @@ import {
   type ServoInput,
   type ServoRating,
 } from '@/data/servos';
+import { SERVO_SIZES } from '@/data/servo-size';
 import { accentHex } from '@/data/settings';
 import { useCars, useMutate, useServo, useServos } from '@/data/store';
 import { torqueFromKgCm, torqueToKgCm } from '@/data/units';
@@ -67,6 +72,8 @@ interface RatingDraft {
 interface InitialServoState {
   brand: string;
   model: string;
+  /** Empty for none. */
+  size: string;
   ratings: RatingDraft[];
 }
 
@@ -110,6 +117,7 @@ function buildInitialState(servo: Servo | undefined): InitialServoState {
     return {
       brand: '',
       model: '',
+      size: '',
       ratings: [{ key: 'new-0', voltage: '', speed: '', torque: '' }],
     };
   }
@@ -117,6 +125,7 @@ function buildInitialState(servo: Servo | undefined): InitialServoState {
   return {
     brand: servo.brand ?? '',
     model: servo.model ?? '',
+    size: servo.size ?? '',
     ratings: servo.ratings.map(draftFromRating),
   };
 }
@@ -151,10 +160,16 @@ function initialNumber(draft: RatingDraft, field: 'voltage' | 'speed' | 'torque'
   return typeof parsed === 'number' ? parsed : null;
 }
 
-function buildInput(brand: string, model: string, drafts: RatingDraft[]): ServoInput {
+function buildInput(
+  brand: string,
+  model: string,
+  size: string,
+  drafts: RatingDraft[]
+): ServoInput {
   return {
     brand: brand.trim(),
     model: model.trim(),
+    size: size || null,
     // A rating row left completely blank is ignored rather than rejected.
     ratings: drafts
       .filter((draft) => (draft.voltage + draft.speed + draft.torque).trim() !== '')
@@ -365,6 +380,7 @@ export function ServoForm({
   const [initial] = useState(() => buildInitialState(existing));
   const [brand, setBrand] = useState(initial.brand);
   const [model, setModel] = useState(initial.model);
+  const [size, setSize] = useState(initial.size);
   const [ratings, setRatings] = useState<RatingDraft[]>(initial.ratings);
   const nextKey = useRef(0);
 
@@ -375,11 +391,12 @@ export function ServoForm({
         .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
     : [];
 
-  const input = buildInput(brand, model, ratings);
+  const input = buildInput(brand, model, size, ratings);
   const evaluation = evaluateServoInput(input);
   const changed =
     brand.trim() !== initial.brand.trim() ||
     model.trim() !== initial.model.trim() ||
+    size !== initial.size ||
     !sameRatings(comparableRatings(ratings), comparableRatings(initial.ratings));
   const canSave = evaluation.ok && changed;
 
@@ -462,6 +479,18 @@ export function ServoForm({
               library={servos.map((item) => item.brand)}
               autoFocus={!servoId}
             />
+            <Picker
+              label="Size"
+              selection={size}
+              onSelectionChange={(value) => setSize(String(value))}
+              modifiers={[pickerStyle('menu'), tint('secondary')]}>
+              <Text modifiers={[tag('')]}>Not set</Text>
+              {SERVO_SIZES.map((option) => (
+                <Text key={option} modifiers={[tag(option)]}>
+                  {option}
+                </Text>
+              ))}
+            </Picker>
           </Section>
           {servoId && usedBy.length > 0 ? (
             <Section>

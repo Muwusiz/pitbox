@@ -8,6 +8,7 @@
  */
 import { DISPLAY_UNITS } from './display';
 import {
+  MAX_NOTES_LENGTH,
   customInfo,
   getField,
   parseNumber,
@@ -278,7 +279,7 @@ export function parseFieldInput(fieldKey: string, input: string): string | null 
   switch (field.kind) {
     case 'text':
     case 'custom':
-      return text;
+      return fieldKey === 'notes' ? text.slice(0, MAX_NOTES_LENGTH).trim() : text;
     case 'integer': {
       const value = parsePositiveInteger(text);
 

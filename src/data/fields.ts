@@ -36,7 +36,7 @@ export type FieldUnit =
 
 export interface FieldDef {
   key: string;
-  /** Custom values don't have one: each phone's layout places them. */
+  /** Custom values don't have one, because each phone's layout places them, and notes have their own sheet. */
   section?: FieldSection;
   kind: FieldKind;
   unit?: FieldUnit;
@@ -58,6 +58,7 @@ export const FIELDS = [
   { key: 'tire_od_mm', section: 'gearing', kind: 'number', unit: 'mm' },
   { key: 'best_speed_kmh', section: 'performance', kind: 'number', unit: 'km/h' },
   { key: 'best_speed_date', section: 'performance', kind: 'date-number', unit: 'date' },
+  { key: 'notes', kind: 'text' },
 ] as const satisfies readonly FieldDef[];
 
 /** A value people added, by the id of its row in `custom_fields`. */
@@ -66,6 +67,9 @@ export type CustomKey = `field-${string}`;
 export type BuiltInFieldKey = (typeof FIELDS)[number]['key'];
 
 export type FieldKey = BuiltInFieldKey | CustomKey;
+
+/** A change holds the old and the new text, and the server refuses very large ones. */
+export const MAX_NOTES_LENGTH = 20_000;
 
 export const FIELD_KEYS: readonly BuiltInFieldKey[] = FIELDS.map((field) => field.key);
 
@@ -111,7 +115,7 @@ export function getField(key: string): FieldDef | undefined {
 }
 
 export function fieldsInSection(section: FieldSection): FieldDef[] {
-  return FIELDS.filter((field) => field.section === section);
+  return FIELDS.filter((field) => 'section' in field && field.section === section);
 }
 
 /**

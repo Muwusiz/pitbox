@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { COMMON_UNITS, type CustomField } from '@/data/custom-fields';
-import type { LayoutSectionKey } from '@/data/layout';
+import { sectionTitle, type LayoutSectionKey } from '@/data/layout';
 import { systemColors } from '@/lib/system-colors';
 import { useCustomValueForm } from '@/lib/use-custom-value-form';
 
@@ -53,6 +53,19 @@ export function CustomValueForm({
         {COMMON_UNITS.map((option) => (
           <Pressable key={option} accessibilityRole="button" onPress={() => form.setUnit(option)}>
             <Text style={styles.text}>{option}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.units}>
+        {form.sections.map((item) => (
+          <Pressable
+            key={item.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: form.section === item.key }}
+            onPress={() => form.setSection(item.key)}>
+            <Text style={[styles.text, form.section !== item.key && styles.disabled]}>
+              {sectionTitle(item)}
+            </Text>
           </Pressable>
         ))}
       </View>

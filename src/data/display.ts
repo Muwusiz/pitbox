@@ -60,6 +60,7 @@ const FIELD_LABELS: Record<string, string> = {
   tire_od_mm: 'Tire diameter',
   best_speed_kmh: 'Best measured speed',
   best_speed_date: 'Date',
+  notes: 'Notes',
 };
 
 const FIELD_HINTS: Record<string, string> = {

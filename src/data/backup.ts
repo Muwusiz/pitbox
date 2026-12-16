@@ -17,6 +17,7 @@ import { formatDay } from './dates';
 import type { Db, SqlValue } from './db';
 import { latestVersion } from './migrate';
 import { MOTOR_SIZE_MERGED, mergeMotorSize } from './motor-size';
+import { FILL_SERVO_SIZES_SQL, SERVO_SIZE_ADDED } from './servo-size';
 import { exportSettings, importSettings } from './prefs';
 import { getRepoDeps } from './repo';
 
@@ -61,6 +62,7 @@ export interface BackupServoRow {
   id: string;
   brand: string | null;
   model: string | null;
+  size?: string | null;
   created_at: string;
   deleted_at: string | null;
 }
@@ -196,6 +198,7 @@ const TABLE_COLUMNS: Record<TableName, readonly ColumnSpec[]> = {
     { name: 'id', type: 'string' },
     { name: 'brand', type: 'string', nullable: true },
     { name: 'model', type: 'string', nullable: true },
+    { name: 'size', type: 'string', nullable: true, optional: true },
     { name: 'created_at', type: 'string' },
     { name: 'deleted_at', type: 'string', nullable: true },
   ],
@@ -487,6 +490,10 @@ export function applyBackup(
           }
         }
       }
+    }
+
+    if (backup.schemaVersion < SERVO_SIZE_ADDED) {
+      db.exec(FILL_SERVO_SIZES_SQL);
     }
 
     if (mode === 'replace') {

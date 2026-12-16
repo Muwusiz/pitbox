@@ -104,7 +104,9 @@ export function ServoLibrary({ onSwitch }: LibraryProps) {
       </Pressable>
       {servos.map((servo) => {
         const highest = highestRating(servo);
-        const summary = highest ? ratingSummary(highest) : '';
+        const summary = [servo.size, highest && ratingSummary(highest)]
+          .filter(Boolean)
+          .join(' · ');
 
         return (
           <View key={servo.id} style={styles.row}>

@@ -17,6 +17,7 @@ import {
   carsUsingServo,
   deleteServo,
   servoLabel,
+  servoMatches,
   type Servo,
   type ServoRating,
 } from '@/data/servos';
@@ -66,8 +67,7 @@ function usedByMessage(count: number): string {
 /** The servo library on the phone: a native SwiftUI list with swipe delete. */
 export function ServoLibrary({ query, onSwitch }: LibraryProps) {
   const servos = useServos();
-  const text = query.trim().toLowerCase();
-  const visible = servos.filter((servo) => servoLabel(servo).toLowerCase().includes(text));
+  const visible = servos.filter((servo) => servoMatches(servo, query));
   const mutate = useMutate();
   const router = useRouter();
 
@@ -113,7 +113,9 @@ export function ServoLibrary({ query, onSwitch }: LibraryProps) {
           <List.ForEach data={visible} keyExtractor={(servo) => servo.id} recycling={false}>
             {({ item: servo }) => {
               const highest = highestRating(servo);
-              const summary = highest ? ratingSummary(highest) : '';
+              const summary = [servo.size, highest && ratingSummary(highest)]
+                .filter(Boolean)
+                .join(' · ');
 
               return (
                 <SwipeActions>

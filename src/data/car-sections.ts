@@ -1,6 +1,6 @@
 /** What each section of the car screen shows, from the layout and the car's values. */
 import { calculatedRows, type CalculatedRow } from './display';
-import { isCalculated, sectionTitle, type LayoutItem, type LayoutSectionKey } from './layout';
+import { holdsValues, isCalculated, sectionTitle, type LayoutItem, type LayoutSectionKey } from './layout';
 import type { CarWithValues } from './repo';
 import { activeSettings } from './settings';
 
@@ -12,22 +12,28 @@ export interface CarSection {
   key: LayoutSectionKey;
   title: string;
   rows: CarRow[];
-  /** Whether some rows have no value yet, which Add details shows. */
-  hasEmpty: boolean;
 }
 
-export function isEmptyRow(row: CarRow): boolean {
-  return 'filled' in row && !row.filled;
+/** Whether anything on the page is filled in. A car without details opens ready for editing. */
+export function hasDetails(car: CarWithValues): boolean {
+  return Object.entries(car.values).some(
+    ([key, value]) => key !== 'notes' && (value ?? '').trim() !== ''
+  );
 }
 
-/** The sections in their chosen order, without the ones that have nothing to show. */
-export function carSections(car: CarWithValues): CarSection[] {
+/**
+ * The sections in their chosen order, without the ones that have nothing to show.
+ * Rows without a value are only there while editing.
+ */
+export function carSections(car: CarWithValues, editing: boolean): CarSection[] {
   const calculated = new Map(calculatedRows(car.values).map((row) => [row.key, row]));
 
   return activeSettings.carLayout.flatMap(({ key, title, items }) => {
     const rows = items.flatMap((item): CarRow[] => {
       if (!isCalculated(item)) {
-        return [{ key: item, filled: (car.values[item] ?? '').trim() !== '' }];
+        const filled = (car.values[item] ?? '').trim() !== '';
+
+        return filled || editing ? [{ key: item, filled }] : [];
       }
 
       const row = calculated.get(item);
@@ -35,8 +41,8 @@ export function carSections(car: CarWithValues): CarSection[] {
       return row ? [{ key: item, calculated: row }] : [];
     });
 
-    return rows.length === 0 && key !== 'maintenance'
+    return rows.length === 0 && holdsValues({ key })
       ? []
-      : [{ key, title: sectionTitle({ key, title }), rows, hasEmpty: rows.some(isEmptyRow) }];
+      : [{ key, title: sectionTitle({ key, title }), rows }];
   });
 }

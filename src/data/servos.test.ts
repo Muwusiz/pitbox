@@ -19,6 +19,7 @@ import {
   evaluateServoInput,
   getServo,
   listServos,
+  servoMatches,
   updateServo,
   type ServoInput,
   type ServoRating,
@@ -344,5 +345,38 @@ describe('servos', () => {
     undo(db, history(db)[history(db).length - 1].id);
     expect(getServo(db, servo.id)?.deleted_at).not.toBeNull();
     expect(listServos(db)).toEqual([]);
+  });
+});
+
+describe('size', () => {
+  const input = { brand: 'Savox', model: 'SB-2290SG', ratings: [] };
+
+  it('is saved, kept when left out, and comes back with undo', () => {
+    const db = setup();
+    const { id } = addServo(db, input);
+    const size = () => getServo(db, id)?.size;
+
+    expect(size()).toBeNull();
+    updateServo(db, id, { ...input, size: 'Standard' });
+    expect(size()).toBe('Standard');
+    updateServo(db, id, { ...input, model: 'S1' });
+    expect(size()).toBe('Standard');
+    updateServo(db, id, { ...input, size: null });
+    expect(size()).toBeNull();
+
+    const [, set, , cleared] = servoHistory(db);
+
+    undo(db, cleared.id);
+    expect(size()).toBe('Standard');
+    undo(db, set.id);
+    expect(size()).toBeNull();
+  });
+
+  it('can be searched for', () => {
+    const servo = addServo(setup(), { ...input, size: 'Tall boy' });
+
+    expect(servoMatches(servo, ' tall ')).toBe(true);
+    expect(servoMatches(servo, 'savox sb')).toBe(true);
+    expect(servoMatches(servo, 'micro')).toBe(false);
   });
 });

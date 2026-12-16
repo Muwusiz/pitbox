@@ -181,6 +181,10 @@ function formatValueChange(
   const previous = valuePart(db, fieldKey, oldValue);
   const next = valuePart(db, fieldKey, newValue);
 
+  if (fieldKey === 'notes') {
+    return next.empty ? `${shortNotes(previous.text)} → none` : shortNotes(next.text);
+  }
+
   if (fieldKey === 'esc_id' || fieldKey === 'servo_id') {
     if (previous.empty && next.empty) {
       return 'none';
@@ -206,6 +210,13 @@ function formatValueChange(
   }
 
   return `${withUnit(previous)} → ${withUnit(next)}`;
+}
+
+/** The start of the notes on one line, because they can be long. */
+function shortNotes(text: string): string {
+  const line = text.trim().replace(/\s+/g, ' ');
+
+  return line.length > 80 ? `${line.slice(0, 80).trim()}…` : line;
 }
 
 function formatTextChange(oldValue: string | null, newValue: string | null): string {

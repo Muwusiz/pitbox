@@ -11,7 +11,6 @@ import {
   Text,
   TextField,
   VStack,
-  useNativeState,
   type TextFieldRef,
 } from '@expo/ui/swift-ui';
 import {
@@ -41,9 +40,9 @@ import {
   type ViewModifier,
 } from '@expo/ui/swift-ui/modifiers';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import { saveFieldInput, setCarField, stepField } from '@/data/car-edit';
+import { setCarField, stepField } from '@/data/car-edit';
 import type { CarRow } from '@/data/car-sections';
 import { fieldHint, fieldLabel, formatFieldValue, type CalculatedRow } from '@/data/display';
 import {
@@ -60,6 +59,7 @@ import {
 import { getField, type FieldKey } from '@/data/fields';
 import type { CarWithValues } from '@/data/repo';
 import { useCopySources, useMutate } from '@/data/store';
+import { useTypedValue } from '@/lib/use-typed-value';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const tertiary = { type: 'hierarchical', style: 'tertiary' } as const;
@@ -337,51 +337,15 @@ function ValueField({
   field: TextFieldRef | null;
   onField: (field: TextFieldRef | null) => void;
 }) {
-  const mutate = useMutate();
-  const text = useNativeState(shown);
-  const typed = useRef(shown);
-  const saved = useRef(shown);
+  const { text, onTextChange, commit } = useTypedValue(car.id, fieldKey, shown);
   const kind = getField(fieldKey)?.kind;
-
-  // Follow changes from elsewhere (stepper, copy, undo, another phone), but
-  // never over something half typed.
-  useEffect(() => {
-    if (typed.current === saved.current && typed.current !== shown) {
-      typed.current = shown;
-      text.set(shown);
-    }
-
-    saved.current = shown;
-  }, [shown, text]);
-
-  const commit = () => {
-    if (typed.current === saved.current) {
-      return;
-    }
-
-    const next = mutate((db) => saveFieldInput(db, car.id, fieldKey, typed.current));
-
-    typed.current = next;
-    saved.current = next;
-    text.set(next);
-  };
-
-  // Going back takes the row away before it loses focus.
-  const commitLater = useRef(commit);
-
-  useEffect(() => {
-    commitLater.current = commit;
-  });
-  useEffect(() => () => commitLater.current(), []);
 
   return (
     <TextField
       ref={onField}
       text={text}
       placeholder={NOT_SET}
-      onTextChange={(value) => {
-        typed.current = value;
-      }}
+      onTextChange={onTextChange}
       onFocusChange={(focused) => {
         if (!focused) {
           commit();

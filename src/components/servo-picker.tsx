@@ -3,22 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { setValue, type CarWithValues } from '@/data/repo';
-import { carsUsingServo, servoLabel, type Servo } from '@/data/servos';
+import { carsUsingServo, servoLabel, servoMatches, type Servo } from '@/data/servos';
 import { useMutate, useServos } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
-
-function matchesQuery(servo: Servo, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-
-  if (needle === '') {
-    return true;
-  }
-
-  return (
-    (servo.brand ?? '').toLowerCase().includes(needle) ||
-    (servo.model ?? '').toLowerCase().includes(needle)
-  );
-}
 
 /** Picking the car's steering servo from the library in the web preview. */
 export function ServoPicker({ car }: { car: CarWithValues }) {
@@ -29,7 +16,7 @@ export function ServoPicker({ car }: { car: CarWithValues }) {
   const [usedBy, setUsedBy] = useState<Map<string, string[]>>(() => new Map());
   const requested = useRef(new Set<string>());
   const currentId = (car.values.servo_id ?? '').trim();
-  const filtered = servos.filter((servo) => matchesQuery(servo, query));
+  const filtered = servos.filter((servo) => servoMatches(servo, query));
 
   useEffect(() => {
     const missing = servos.map((servo) => servo.id).filter((id) => !requested.current.has(id));
@@ -121,6 +108,7 @@ export function ServoPicker({ car }: { car: CarWithValues }) {
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <View style={styles.rowText}>
                   <Text style={styles.label}>{servoLabel(servo)}</Text>
+                  {servo.size ? <Text style={styles.secondary}>{servo.size}</Text> : null}
                   {names.length > 0 ? (
                     <Text style={styles.secondary}>{`Used by ${names.join(', ')}`}</Text>
                   ) : null}

@@ -313,7 +313,10 @@ function stateOf(
         .map(({ voltage, speed_s60, torque_kgcm }) => ({ voltage, speed_s60, torque_kgcm }))
         .sort((a, b) => a.voltage - b.voltage);
 
-      return [['data', JSON.stringify({ brand: row.brand, model: row.model, ratings })], deleted];
+      const { brand, model, size } = row;
+      const data = size ? { brand, model, size, ratings } : { brand, model, ratings };
+
+      return [['data', JSON.stringify(data)], deleted];
     }
     case 'esc':
       return [['data', JSON.stringify({ brand: row.brand, model: row.model })], deleted];

@@ -348,6 +348,33 @@ describe('syncing', () => {
   });
 });
 
+describe('servo sizes', () => {
+  const size = (phone: Phone) => listServos(phone.db).map((servo) => servo.size);
+
+  it('keeps a size when a phone without sizes edits the servo, and can clear it', () => {
+    const { server, a, b } = pair();
+    const servo = a.do((db) => addServo(db, { brand: 'Savox', model: 'S1', size: 'Standard', ratings: [] }));
+
+    syncAll(server, [a, b]);
+    expect(size(b)).toEqual(['Standard']);
+
+    b.do((db) => {
+      updateServo(db, servo.id, { brand: 'Savox', model: 'S2', ratings: [] });
+      // As version 0.2.3 writes it.
+      db.run(
+        `UPDATE history SET new_value = '{"brand":"Savox","model":"S2","ratings":[]}'
+         WHERE target = 'servo' AND kind = 'edit'`
+      );
+    });
+    syncAll(server, [b, a]);
+    expect(listServos(a.db)).toMatchObject([{ model: 'S2', size: 'Standard' }]);
+
+    a.do((db) => updateServo(db, servo.id, { brand: 'Savox', model: 'S2', size: null, ratings: [] }));
+    syncAll(server, [a, b]);
+    expect(size(b)).toEqual([null]);
+  });
+});
+
 describe('joining and leaving', () => {
   it('adds my cars below the others, with their history', () => {
     const { server, a } = pair();
@@ -491,8 +518,8 @@ function randomEdit(phone: Phone, roll: (max: number) => number): void {
       case 10: addPhoto(db, car.id, `photos/${label}-${roll(1e6)}.jpg`); break;
       case 11: if (photo) deletePhoto(db, photo.id); break;
       case 12: if (photo) movePhoto(db, photo.id, null); break;
-      case 13: { const s = addServo(db, { brand: 'S', model: label, ratings: [] }); setValue(db, car.id, 'servo_id', s.id); break; }
-      case 14: if (servo) { if (roll(3)) updateServo(db, servo.id, { brand: 'S', model: label, ratings: [{ voltage: 1 + roll(5), speed_s60: 1, torque_kgcm: null }] }); else deleteServo(db, servo.id); } break;
+      case 13: { const s = addServo(db, { brand: 'S', model: label, size: roll(2) ? 'Mini' : null, ratings: [] }); setValue(db, car.id, 'servo_id', s.id); break; }
+      case 14: if (servo) { if (roll(3)) updateServo(db, servo.id, { brand: 'S', model: label, size: [undefined, null, 'Micro', 'Shorty'][roll(4)], ratings: [{ voltage: 1 + roll(5), speed_s60: 1, torque_kgcm: null }] }); else deleteServo(db, servo.id); } break;
       case 15: if (esc) { if (roll(3)) updateEsc(db, esc.id, { brand: 'E', model: `${label}-${roll(1e6)}` }); else deleteEsc(db, esc.id); } else addEsc(db, { brand: 'E', model: `${label}-${roll(1e6)}` }); break;
       case 17: {
         const field = pick(allCustomFields(db));

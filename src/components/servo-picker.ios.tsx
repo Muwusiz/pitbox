@@ -23,7 +23,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { setValue, type CarWithValues } from '@/data/repo';
-import { carsUsingServo, servoLabel, type Servo } from '@/data/servos';
+import { carsUsingServo, servoLabel, servoMatches, type Servo } from '@/data/servos';
 import { accentHex } from '@/data/settings';
 import { useMutate, useServos } from '@/data/store';
 
@@ -31,19 +31,6 @@ const primary = { type: 'hierarchical', style: 'primary' } as const;
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const destructiveRed = '#FF453A';
 const secondaryLine = [font({ textStyle: 'subheadline' }), foregroundStyle(secondary)];
-
-function matchesQuery(servo: Servo, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-
-  if (needle === '') {
-    return true;
-  }
-
-  return (
-    (servo.brand ?? '').toLowerCase().includes(needle) ||
-    (servo.model ?? '').toLowerCase().includes(needle)
-  );
-}
 
 /** Picking the car's steering servo from the library on the phone. */
 export function ServoPicker({ car }: { car: CarWithValues }) {
@@ -55,7 +42,7 @@ export function ServoPicker({ car }: { car: CarWithValues }) {
   const [usedBy, setUsedBy] = useState<Map<string, string[]>>(() => new Map());
   const requested = useRef(new Set<string>());
   const currentId = (car.values.servo_id ?? '').trim();
-  const filtered = servos.filter((servo) => matchesQuery(servo, query));
+  const filtered = servos.filter((servo) => servoMatches(servo, query));
 
   useEffect(() => {
     const missing = servos.map((servo) => servo.id).filter((id) => !requested.current.has(id));
@@ -174,6 +161,9 @@ export function ServoPicker({ car }: { car: CarWithValues }) {
                       ]}>
                       <VStack alignment="leading" spacing={2}>
                         <Text modifiers={[foregroundStyle(primary)]}>{servoLabel(servo)}</Text>
+                        {servo.size ? (
+                          <Text modifiers={secondaryLine}>{servo.size}</Text>
+                        ) : null}
                         {names.length > 0 ? (
                           <Text modifiers={[...secondaryLine, lineLimit(2)]}>{`Used by ${names.join(', ')}`}</Text>
                         ) : null}

@@ -4,6 +4,7 @@ import {
   dropSnapped,
   layoutRows,
   moveLayoutRow,
+  moveSection,
   parseLayout,
   removeSection,
   renameSection,
@@ -73,11 +74,11 @@ describe('adding and removing sections', () => {
 
     expect(read).toEqual(layout);
     expect(read.map((section) => section.title ?? section.key)).toEqual([
+      'To fix',
       'Chassis',
       'electronics',
       'gearing',
       'performance',
-      'To fix',
       'Body',
     ]);
     expect(everyItem(read)).toEqual(everyItem(usual));
@@ -124,7 +125,35 @@ describe('adding and removing sections', () => {
   });
 });
 
+describe('moveSection', () => {
+  const layout = completeLayout(null);
+  const keys = (from: number, to: number) =>
+    moveSection(layout, from, to).map((section) => section.key).join(' ');
+
+  it('moves a section up, down and to the end', () => {
+    expect(keys(2, 0)).toBe('electronics maintenance car servo gearing performance');
+    expect(keys(0, 2)).toBe('car maintenance electronics servo gearing performance');
+    expect(keys(0, 6)).toBe('car electronics servo gearing performance maintenance');
+    expect(moveSection(layout, 2, 0)[0].items).toEqual(layout[2].items);
+  });
+
+  it('leaves the layout alone when nothing moved', () => {
+    expect(moveSection(layout, 2, 2)).toEqual(layout);
+    expect(moveSection(layout, 2, 3)).toEqual(layout);
+    expect(moveSection(layout, 99, 0)).toEqual(layout);
+  });
+});
+
 describe('moveLayoutRow', () => {
+  it('keeps values out of Maintenance at the top', () => {
+    const layout = [small[3], small[1], small[2]];
+    // 0 maintenance, 1 (to-dos), 2 gearing, 3 pinion, 4 spur, 5 servo, 6 (empty)
+
+    for (const to of [0, 1, 2, 3]) {
+      expect(show(moveLayoutRow(layout, 4, to))).toBe('maintenance: gearing:spur,pinion servo:');
+    }
+  });
+
   it('lists every section with a stand-in for empty ones', () => {
     expect(layoutRows(small).map((row) => row.id)).toEqual([
       'section-car',

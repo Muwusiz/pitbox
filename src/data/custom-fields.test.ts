@@ -71,7 +71,9 @@ describe('custom values', () => {
     const other = createCar(db, 'Slash');
     const key = shockOil();
 
-    expect(readSettings(db).carLayout[1].items.at(-1)).toBe(key);
+    expect(
+      readSettings(db).carLayout.find((section) => section.key === 'electronics')?.items.at(-1)
+    ).toBe(key);
     expect(saveFieldInput(db, car.id, key, ' 35 ')).toBe('35');
     expect(fieldLabel(key)).toBe('Shock oil');
     expect(unitForField(key)).toBe('wt');

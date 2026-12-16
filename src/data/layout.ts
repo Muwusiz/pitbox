@@ -6,8 +6,8 @@ import { FIELDS, type CustomKey, type FieldKey, type FieldSection } from './fiel
 
 export type CalculatedKey = 'fdr' | 'rollout' | 'motor_rpm' | 'top_speed';
 
-/** A row that can be moved. The best speed's date always sits under the speed. */
-export type LayoutItem = Exclude<FieldKey, 'best_speed_date'> | CalculatedKey;
+/** A row that can be moved. The best speed's date always sits under the speed, and notes have their own sheet. */
+export type LayoutItem = Exclude<FieldKey, 'best_speed_date' | 'notes'> | CalculatedKey;
 
 /** A section Pitbox comes with. */
 export type BuiltInSectionKey = FieldSection | 'maintenance';
@@ -25,8 +25,10 @@ export interface LayoutSection {
 const CALCULATED: readonly CalculatedKey[] = ['fdr', 'rollout', 'motor_rpm', 'top_speed'];
 
 function itemsFor(section: FieldSection): LayoutItem[] {
-  const fields = FIELDS.filter((field) => field.section === section).flatMap((field) =>
-    field.key === 'best_speed_date' ? [] : [field.key]
+  const fields = FIELDS.flatMap((field) =>
+    field.key === 'best_speed_date' || field.key === 'notes' || field.section !== section
+      ? []
+      : [field.key]
   );
 
   return section === 'performance' ? [...fields, ...CALCULATED] : fields;
@@ -56,20 +58,20 @@ export interface CustomItem {
 const CUSTOM_KEY = /^custom-[\w-]+$/;
 
 export const DEFAULT_LAYOUT: readonly (LayoutSection & { key: BuiltInSectionKey })[] = [
+  { key: 'maintenance', items: [] },
   { key: 'car', items: itemsFor('car') },
   { key: 'electronics', items: itemsFor('electronics') },
   { key: 'servo', items: itemsFor('servo') },
   { key: 'gearing', items: itemsFor('gearing') },
   { key: 'performance', items: itemsFor('performance') },
-  { key: 'maintenance', items: [] },
 ];
 
 export function isCalculated(item: LayoutItem): item is CalculatedKey {
   return (CALCULATED as readonly string[]).includes(item);
 }
 
-/** The to-do section holds nothing else. */
-function holdsValues({ key }: LayoutSection): boolean {
+/** Maintenance only holds to-dos. */
+export function holdsValues({ key }: Pick<LayoutSection, 'key'>): boolean {
   return key !== 'maintenance';
 }
 
@@ -114,7 +116,7 @@ export function completeLayout(
     layout.push({
       key: known.key,
       ...(name !== null ? { title: name } : {}),
-      items: (Array.isArray(items) && known.key !== 'maintenance' ? items : []).filter(
+      items: (Array.isArray(items) && holdsValues(known) ? items : []).filter(
         (item: unknown): item is LayoutItem => {
           const valid =
             (allItems as unknown[]).includes(item) && !placed.has(item as string);
@@ -228,7 +230,7 @@ export function sectionTakingOver(
   layout: readonly LayoutSection[],
   key: LayoutSectionKey
 ): LayoutSection | undefined {
-  if (key === 'maintenance') {
+  if (!holdsValues({ key })) {
     return undefined;
   }
 
@@ -331,17 +333,39 @@ export function moveLayoutRow(
     }
   }
 
-  // The to-do section only holds to-dos, so use the section next to it.
-  if (target >= 0 && next[target].key === 'maintenance') {
-    target += target === 0 ? 1 : -1;
-    position = target === 1 && next[0].key === 'maintenance' ? 0 : Infinity;
+  if (target < 0) {
+    target = 0;
+  }
+
+  // Maintenance can't hold values, so use the nearest section that can.
+  if (!holdsValues(next[target])) {
+    const before = next.findLastIndex((section, index) => index < target && holdsValues(section));
+
+    target = before === -1 ? next.findIndex(holdsValues) : before;
+    position = before === -1 ? 0 : Infinity;
   }
 
   for (const section of next) {
     section.items = section.items.filter((item) => item !== moved.item);
   }
 
-  next[Math.max(0, target)].items.splice(target < 0 ? 0 : position, 0, moved.item);
+  next[target].items.splice(position, 0, moved.item);
+
+  return next;
+}
+
+/** Move a whole section in front of the one at `to`, which can be one past the end. */
+export function moveSection(
+  layout: readonly LayoutSection[],
+  from: number,
+  to: number
+): LayoutSection[] {
+  const next = [...layout];
+  const [moved] = next.splice(from, 1);
+
+  if (moved) {
+    next.splice(to > from ? to - 1 : to, 0, moved);
+  }
 
   return next;
 }
