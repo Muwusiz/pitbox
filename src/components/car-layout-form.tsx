@@ -1,11 +1,23 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { SECTION_TITLES } from '@/data/display';
-import { layoutRows, moveLayoutRow } from '@/data/layout';
+import { SECTION_TITLES, sectionTitle } from '@/data/display';
+import {
+  addSection,
+  cleanTitle,
+  layoutRows,
+  moveLayoutRow,
+  removedSections,
+  removeSection,
+  renameSection,
+  sectionTakingOver,
+  type LayoutSection,
+} from '@/data/layout';
 import { sampleRow } from '@/data/layout-sample';
 import { setPref } from '@/data/prefs';
+import { getRepoDeps } from '@/data/repo';
 import { activeSettings } from '@/data/settings';
 import { useDataVersion, useMutate } from '@/data/store';
+import { removeSectionMessage } from '@/lib/layout-sections';
 import { systemColors } from '@/lib/system-colors';
 
 /** Arranging the car screen in the web preview, with up and down buttons. */
@@ -14,14 +26,36 @@ export function CarLayoutForm() {
   const mutate = useMutate();
   const rows = layoutRows(activeSettings.carLayout);
 
-  const move = (from: number, to: number) =>
-    mutate((db) =>
-      setPref(
-        db,
-        'car_layout',
-        JSON.stringify(moveLayoutRow(activeSettings.carLayout, from, to))
-      )
-    );
+  const layout = activeSettings.carLayout;
+
+  const save = (next: LayoutSection[]) =>
+    mutate((db) => setPref(db, 'car_layout', JSON.stringify(next)));
+
+  const move = (from: number, to: number) => save(moveLayoutRow(layout, from, to));
+
+  const addNew = () => {
+    const title = cleanTitle(window.prompt('New section'));
+
+    if (title !== null) {
+      save(addSection(layout, `custom-${getRepoDeps().uuid()}`, title));
+    }
+  };
+
+  const rename = (section: LayoutSection) => {
+    const title = cleanTitle(window.prompt('Rename section', sectionTitle(section)));
+
+    if (title !== null) {
+      save(renameSection(layout, section.key, title));
+    }
+  };
+
+  const remove = (section: LayoutSection) => {
+    const message = removeSectionMessage(layout, section);
+
+    if (message === null || window.confirm(`Remove ${sectionTitle(section)}?\n\n${message}`)) {
+      save(removeSection(layout, section.key));
+    }
+  };
 
   const moveUp = (index: number) => {
     const row = rows[index];
@@ -55,7 +89,7 @@ export function CarLayoutForm() {
         const sample = row.type === 'item' ? sampleRow(row.item) : undefined;
         const name =
           row.type === 'section'
-            ? SECTION_TITLES[row.section]
+            ? sectionTitle(row.section)
             : (sample?.label ?? (row.id === 'fixed-maintenance' ? 'Your to-dos' : 'Nothing here'));
 
         return (
@@ -64,6 +98,16 @@ export function CarLayoutForm() {
             <Text style={styles.value}>
               {[sample?.value, sample?.unit].filter(Boolean).join(' ')}
             </Text>
+            {row.type === 'section' && row.section.key !== 'maintenance' ? (
+              <Pressable accessibilityRole="button" onPress={() => rename(row.section)}>
+                <Text style={styles.label}>Rename</Text>
+              </Pressable>
+            ) : null}
+            {row.type === 'section' && sectionTakingOver(layout, row.section.key) ? (
+              <Pressable accessibilityRole="button" onPress={() => remove(row.section)}>
+                <Text style={styles.label}>Remove</Text>
+              </Pressable>
+            ) : null}
             {row.type === 'fixed' ? null : (
               <>
                 <Pressable
@@ -85,6 +129,18 @@ export function CarLayoutForm() {
           </View>
         );
       })}
+      <Pressable accessibilityRole="button" onPress={addNew} style={[styles.row, styles.section]}>
+        <Text style={styles.label}>Add section</Text>
+      </Pressable>
+      {removedSections(layout).map((key) => (
+        <Pressable
+          key={key}
+          accessibilityRole="button"
+          onPress={() => save(addSection(layout, key))}
+          style={styles.row}>
+          <Text style={styles.label}>{`Put back ${SECTION_TITLES[key]}`}</Text>
+        </Pressable>
+      ))}
     </ScrollView>
   );
 }

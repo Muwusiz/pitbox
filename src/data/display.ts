@@ -8,7 +8,7 @@
 import { formatDay } from './dates';
 import { DEFAULT_VOLTS_PER_CELL, calcForCar } from './calc';
 import { getField, parseNumber } from './fields';
-import type { CalculatedKey, LayoutSectionKey } from './layout';
+import type { BuiltInSectionKey, CalculatedKey, LayoutSection } from './layout';
 import type { ServoRating } from './servos';
 import { DISPLAY_UNITS, activeSettings, activeVoltsPerCell, type GarageStat } from './settings';
 import {
@@ -42,7 +42,7 @@ export interface CalculatedRow {
   unit?: string;
 }
 
-export const SECTION_TITLES: Record<LayoutSectionKey, string> = {
+export const SECTION_TITLES: Record<BuiltInSectionKey, string> = {
   car: 'Car',
   electronics: 'Electronics',
   servo: 'Servo',
@@ -50,6 +50,10 @@ export const SECTION_TITLES: Record<LayoutSectionKey, string> = {
   performance: 'Performance',
   maintenance: 'Maintenance',
 };
+
+export function sectionTitle({ key, title }: Pick<LayoutSection, 'key' | 'title'>): string {
+  return title ?? SECTION_TITLES[key as BuiltInSectionKey] ?? '';
+}
 
 const FIELD_LABELS: Record<string, string> = {
   weight_g: 'Weight',

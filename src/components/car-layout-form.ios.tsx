@@ -1,16 +1,22 @@
 import {
   Background,
+  Button,
   Divider,
   HStack,
   Host,
   Image,
   List,
+  Menu,
+  Section,
   Spacer,
   Text,
   UnevenRoundedRectangle,
   VStack,
 } from '@expo/ui/swift-ui';
 import {
+  accessibilityLabel,
+  buttonStyle,
+  contentShape,
   font,
   foregroundStyle,
   frame,
@@ -22,17 +28,32 @@ import {
   monospacedDigit,
   moveDisabled,
   padding,
+  shapes,
 } from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
-import { SECTION_TITLES } from '@/data/display';
-import { dropSnapped, layoutRows, moveLayoutRow, type LayoutRow } from '@/data/layout';
+import { SECTION_TITLES, sectionTitle } from '@/data/display';
+import {
+  addSection,
+  cleanTitle,
+  dropSnapped,
+  layoutRows,
+  moveLayoutRow,
+  removedSections,
+  removeSection,
+  renameSection,
+  sectionTakingOver,
+  type LayoutRow,
+  type LayoutSection,
+} from '@/data/layout';
 import { sampleRow } from '@/data/layout-sample';
 import { setPref } from '@/data/prefs';
-import { activeSettings } from '@/data/settings';
+import { getRepoDeps } from '@/data/repo';
+import { accentHex, activeSettings } from '@/data/settings';
 import { useDataVersion, useMutate } from '@/data/store';
+import { removeSectionMessage } from '@/lib/layout-sections';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const tertiary = { type: 'hierarchical', style: 'tertiary' } as const;
@@ -54,8 +75,39 @@ export function CarLayoutForm() {
   const rows = layoutRows(activeSettings.carLayout);
   const [redraws, setRedraws] = useState(0);
 
+  const save = (next: LayoutSection[]) => {
+    mutate((db) => setPref(db, 'car_layout', JSON.stringify(next)));
+  };
+
+  const addNew = () => {
+    askName('New section', 'Add', '', (title) =>
+      save(addSection(activeSettings.carLayout, `custom-${getRepoDeps().uuid()}`, title))
+    );
+  };
+
+  const rename = (section: LayoutSection) => {
+    askName('Rename section', 'Rename', sectionTitle(section), (title) =>
+      save(renameSection(activeSettings.carLayout, section.key, title))
+    );
+  };
+
+  const remove = (section: LayoutSection) => {
+    const message = removeSectionMessage(activeSettings.carLayout, section);
+    const removeNow = () => save(removeSection(activeSettings.carLayout, section.key));
+
+    if (message === null) {
+      removeNow();
+      return;
+    }
+
+    Alert.alert(`Remove ${sectionTitle(section)}?`, message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: removeNow },
+    ]);
+  };
+
   const reset = () => {
-    Alert.alert('Reset the layout?', 'Every section and value goes back to its usual place.', [
+    Alert.alert('Reset the layout?', 'Every section and value goes back to its usual place. Sections you added are removed.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset',
@@ -94,7 +146,7 @@ export function CarLayoutForm() {
                 const before = activeSettings.carLayout;
                 const next = moveLayoutRow(before, from, to);
 
-                mutate((db) => setPref(db, 'car_layout', JSON.stringify(next)));
+                save(next);
 
                 // The list keeps showing a row where it was let go.
                 if (dropSnapped(before, next, from, to)) {
@@ -102,15 +154,88 @@ export function CarLayoutForm() {
                 }
               }
             }}>
-            {({ item }) => <Row row={item} />}
+            {({ item }) => <Row row={item} onRename={rename} onRemove={remove} />}
           </List.ForEach>
+          <HStack
+            modifiers={[
+              ...plainRow,
+              listRowInsets({ top: 20, leading: 2 * MARGIN, bottom: 20, trailing: 2 * MARGIN }),
+            ]}>
+            <AddSection
+              onNew={addNew}
+              onPutBack={(key) => save(addSection(activeSettings.carLayout, key))}
+            />
+            <Spacer />
+          </HStack>
         </List>
       </Host>
     </>
   );
 }
 
-function Row({ row }: { row: LayoutRow }) {
+/** Ask for a section's name in a native alert. */
+function askName(title: string, action: string, name: string, onName: (name: string) => void) {
+  Alert.prompt(
+    title,
+    undefined,
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: action,
+        onPress: (text?: string) => {
+          const typed = cleanTitle(text);
+
+          if (typed !== null) {
+            onName(typed);
+          }
+        },
+      },
+    ],
+    'plain-text',
+    name
+  );
+}
+
+/** Adds a section. Built-in ones that were removed can be put back. */
+function AddSection({
+  onNew,
+  onPutBack,
+}: {
+  onNew: () => void;
+  onPutBack: (key: LayoutSection['key']) => void;
+}) {
+  const removed = removedSections(activeSettings.carLayout);
+  const label = <Text modifiers={[foregroundStyle(accentHex())]}>Add section</Text>;
+
+  if (removed.length === 0) {
+    return (
+      <Button onPress={onNew} modifiers={[buttonStyle('plain')]}>
+        {label}
+      </Button>
+    );
+  }
+
+  return (
+    <Menu label={label}>
+      <Button label="New section" systemImage="plus" onPress={onNew} />
+      <Section title="Put back">
+        {removed.map((key) => (
+          <Button key={key} label={SECTION_TITLES[key]} onPress={() => onPutBack(key)} />
+        ))}
+      </Section>
+    </Menu>
+  );
+}
+
+function Row({
+  row,
+  onRename,
+  onRemove,
+}: {
+  row: LayoutRow;
+  onRename: (section: LayoutSection) => void;
+  onRemove: (section: LayoutSection) => void;
+}) {
   if (row.type === 'section') {
     return (
       <HStack
@@ -121,9 +246,10 @@ function Row({ row }: { row: LayoutRow }) {
           listRowInsets({ top: 20, leading: 2 * MARGIN, bottom: 8, trailing: 2 * MARGIN }),
         ]}>
         <Text modifiers={[font({ textStyle: 'headline' }), foregroundStyle(secondary)]}>
-          {SECTION_TITLES[row.section]}
+          {sectionTitle(row.section)}
         </Text>
         <Spacer />
+        <SectionMenu section={row.section} onRename={onRename} onRemove={onRemove} />
         <Handle />
       </HStack>
     );
@@ -170,6 +296,48 @@ function Row({ row }: { row: LayoutRow }) {
         </Background.Content>
       </Background>
     </HStack>
+  );
+}
+
+function SectionMenu({
+  section,
+  onRename,
+  onRemove,
+}: {
+  section: LayoutSection;
+  onRename: (section: LayoutSection) => void;
+  onRemove: (section: LayoutSection) => void;
+}) {
+  const canRename = section.key !== 'maintenance';
+  // Values need somewhere to go, so the last section for them stays.
+  const canRemove = sectionTakingOver(activeSettings.carLayout, section.key) !== undefined;
+
+  return (
+    <Menu
+      label={
+        <Image
+          systemName="ellipsis"
+          size={17}
+          modifiers={[
+            foregroundStyle(accentHex()),
+            frame({ width: 44, height: 32 }),
+            contentShape(shapes.rectangle()),
+          ]}
+        />
+      }
+      modifiers={[accessibilityLabel(`${sectionTitle(section)} options`)]}>
+      {canRename ? (
+        <Button label="Rename" systemImage="pencil" onPress={() => onRename(section)} />
+      ) : null}
+      {canRemove ? (
+        <Button
+          label="Remove"
+          systemImage="trash"
+          role="destructive"
+          onPress={() => onRemove(section)}
+        />
+      ) : null}
+    </Menu>
   );
 }
 

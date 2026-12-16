@@ -1,9 +1,14 @@
 import {
+  addSection,
   completeLayout,
   dropSnapped,
   layoutRows,
   moveLayoutRow,
   parseLayout,
+  removedSections,
+  removeSection,
+  renameSection,
+  sectionTakingOver,
   type LayoutSection,
 } from './layout';
 
@@ -50,6 +55,68 @@ describe('completeLayout', () => {
     expect(parseLayout(null, '["gearing","nope"]')[0].key).toBe('gearing');
     expect(parseLayout('not json', null)).toEqual(usual);
     expect(parseLayout(null, null)).toEqual(usual);
+  });
+});
+
+describe('adding and removing sections', () => {
+  const stored = (layout: LayoutSection[]) => parseLayout(JSON.stringify(layout), null);
+  const everyItem = (layout: LayoutSection[]) => layout.flatMap((section) => section.items).sort();
+  const usual = completeLayout(null);
+
+  it('keeps added, renamed and removed sections after saving', () => {
+    let layout = addSection(usual, 'custom-1', 'Body');
+
+    layout = renameSection(layout, 'car', 'Chassis');
+    layout = removeSection(removeSection(layout, 'servo'), 'maintenance');
+
+    const read = stored(layout);
+
+    expect(read).toEqual(layout);
+    expect(read.map((section) => section.title ?? section.key)).toEqual([
+      'Chassis',
+      'electronics',
+      'gearing',
+      'performance',
+      'Body',
+    ]);
+    expect(removedSections(read)).toEqual(['servo', 'maintenance']);
+    expect(everyItem(read)).toEqual(everyItem(usual));
+    expect(removedSections(stored(addSection(read, 'servo')))).toEqual(['maintenance']);
+  });
+
+  it('moves values to the section above, or below for the first', () => {
+    expect(show(removeSection(small, 'gearing'))).toBe('car:weight_g,pinion,spur servo: maintenance:');
+    expect(show(removeSection(small, 'car'))).toBe('gearing:pinion,spur,weight_g servo: maintenance:');
+  });
+
+  it('never removes the last section for values', () => {
+    const last: LayoutSection[] = [small[3], small[0]];
+
+    expect(sectionTakingOver(last, 'car')).toBeUndefined();
+    expect(removeSection(last, 'car')).toEqual(last);
+    expect(stored([small[3]]).map((section) => section.key)).toContain('electronics');
+  });
+
+  it('puts a value whose section was removed in the last one', () => {
+    const layout = removeSection(usual, 'performance').map((section) => ({
+      ...section,
+      items: section.items.filter((item) => item !== 'motor_rpm'),
+    }));
+
+    expect(stored(layout).find((section) => section.key === 'gearing')?.items.at(-1)).toBe(
+      'motor_rpm'
+    );
+  });
+
+  it('drops added sections without a name or with a bad key', () => {
+    const bad = [
+      { key: 'custom-1', items: [] },
+      { key: 'custom-2', title: '  ', items: [] },
+      { key: 'other', title: 'Other', items: [] },
+      ...usual,
+    ] as LayoutSection[];
+
+    expect(stored(bad)).toEqual(usual);
   });
 });
 

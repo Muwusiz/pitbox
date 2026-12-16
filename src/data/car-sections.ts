@@ -1,5 +1,5 @@
 /** What each section of the car screen shows, from the layout and the car's values. */
-import { calculatedRows, SECTION_TITLES, type CalculatedRow } from './display';
+import { calculatedRows, sectionTitle, type CalculatedRow } from './display';
 import { isCalculated, type LayoutItem, type LayoutSectionKey } from './layout';
 import type { CarWithValues } from './repo';
 import { activeSettings } from './settings';
@@ -24,7 +24,7 @@ export function isEmptyRow(row: CarRow): boolean {
 export function carSections(car: CarWithValues): CarSection[] {
   const calculated = new Map(calculatedRows(car.values).map((row) => [row.key, row]));
 
-  return activeSettings.carLayout.flatMap(({ key, items }) => {
+  return activeSettings.carLayout.flatMap(({ key, title, items }) => {
     const rows = items.flatMap((item): CarRow[] => {
       if (!isCalculated(item)) {
         return [{ key: item, filled: (car.values[item] ?? '').trim() !== '' }];
@@ -37,6 +37,6 @@ export function carSections(car: CarWithValues): CarSection[] {
 
     return rows.length === 0 && key !== 'maintenance'
       ? []
-      : [{ key, title: SECTION_TITLES[key], rows, hasEmpty: rows.some(isEmptyRow) }];
+      : [{ key, title: sectionTitle({ key, title }), rows, hasEmpty: rows.some(isEmptyRow) }];
   });
 }

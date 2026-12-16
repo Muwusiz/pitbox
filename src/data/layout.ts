@@ -1,6 +1,6 @@
 /**
- * How the car screen is arranged: the order of the sections, and which rows sit
- * in each one. A preference for this phone, stored as JSON in `car_layout`.
+ * How the car screen is arranged: which sections there are, their order, and
+ * which rows sit in each one. A preference for this phone, stored as JSON in `car_layout`.
  */
 import { FIELDS, type FieldKey, type FieldSection } from './fields';
 
@@ -9,10 +9,16 @@ export type CalculatedKey = 'fdr' | 'rollout' | 'motor_rpm' | 'top_speed';
 /** A row that can be moved. The best speed's date always sits under the speed. */
 export type LayoutItem = Exclude<FieldKey, 'best_speed_date'> | CalculatedKey;
 
-export type LayoutSectionKey = FieldSection | 'maintenance';
+/** A section Pitbox comes with. */
+export type BuiltInSectionKey = FieldSection | 'maintenance';
+
+/** One that was added gets a random id. */
+export type LayoutSectionKey = BuiltInSectionKey | `custom-${string}`;
 
 export interface LayoutSection {
   key: LayoutSectionKey;
+  /** The name it was given. Built-in sections have one only after renaming. */
+  title?: string;
   items: LayoutItem[];
 }
 
@@ -26,7 +32,11 @@ function itemsFor(section: FieldSection): LayoutItem[] {
   return section === 'performance' ? [...fields, ...CALCULATED] : fields;
 }
 
-export const DEFAULT_LAYOUT: readonly LayoutSection[] = [
+export const MAX_TITLE_LENGTH = 30;
+
+const CUSTOM_KEY = /^custom-[\w-]+$/;
+
+export const DEFAULT_LAYOUT: readonly (LayoutSection & { key: BuiltInSectionKey })[] = [
   { key: 'car', items: itemsFor('car') },
   { key: 'electronics', items: itemsFor('electronics') },
   { key: 'servo', items: itemsFor('servo') },
@@ -39,18 +49,34 @@ export function isCalculated(item: LayoutItem): item is CalculatedKey {
   return (CALCULATED as readonly string[]).includes(item);
 }
 
+/** The to-do section holds nothing else. */
+function holdsValues({ key }: LayoutSection): boolean {
+  return key !== 'maintenance';
+}
+
+/** A typed section name, or null when it's empty. */
+export function cleanTitle(text: unknown): string | null {
+  return (typeof text === 'string' && text.trim().slice(0, MAX_TITLE_LENGTH).trim()) || null;
+}
+
 /**
  * Build a whole layout from whatever was stored: unknown and repeated keys are
- * dropped, and anything missing goes to the end of its usual section.
+ * dropped, and a missing value goes to the end of its usual section. With
+ * `keepRemoved`, built-in sections that aren't there stay away, and their
+ * missing values go to the last section.
  */
-export function completeLayout(stored: unknown): LayoutSection[] {
+export function completeLayout(stored: unknown, keepRemoved = false): LayoutSection[] {
   const layout: LayoutSection[] = [];
   const placed = new Set<string>();
   const allItems = DEFAULT_LAYOUT.flatMap((section) => section.items);
 
   for (const entry of Array.isArray(stored) ? (stored as unknown[]) : []) {
-    const { key, items } = (entry ?? {}) as { key?: unknown; items?: unknown };
-    const known = DEFAULT_LAYOUT.find((section) => section.key === key);
+    const { key, items, title } = (entry ?? {}) as Record<string, unknown>;
+    const name = cleanTitle(title);
+    const custom = typeof key === 'string' && CUSTOM_KEY.test(key) && name !== null;
+    const known = custom
+      ? { key: key as LayoutSectionKey }
+      : DEFAULT_LAYOUT.find((section) => section.key === key);
 
     if (!known || layout.some((section) => section.key === key)) {
       continue;
@@ -58,6 +84,7 @@ export function completeLayout(stored: unknown): LayoutSection[] {
 
     layout.push({
       key: known.key,
+      ...(name !== null && known.key !== 'maintenance' ? { title: name } : {}),
       items: (Array.isArray(items) && known.key !== 'maintenance' ? items : []).filter(
         (item: unknown): item is LayoutItem => {
           const valid =
@@ -73,14 +100,18 @@ export function completeLayout(stored: unknown): LayoutSection[] {
     });
   }
 
+  const restoreAll = !keepRemoved || !layout.some(holdsValues);
+
   for (const section of DEFAULT_LAYOUT) {
     const missing = section.items.filter((item) => !placed.has(item));
     const existing = layout.find((entry) => entry.key === section.key);
 
     if (existing) {
       existing.items.push(...missing);
-    } else {
+    } else if (restoreAll) {
       layout.push({ key: section.key, items: missing });
+    } else {
+      layout.findLast(holdsValues)?.items.push(...missing);
     }
   }
 
@@ -91,7 +122,7 @@ export function completeLayout(stored: unknown): LayoutSection[] {
 export function parseLayout(stored: string | null, sectionOrder: string | null): LayoutSection[] {
   try {
     if (stored !== null) {
-      return completeLayout(JSON.parse(stored));
+      return completeLayout(JSON.parse(stored), true);
     }
 
     if (sectionOrder !== null) {
@@ -110,16 +141,72 @@ export function parseLayout(stored: string | null, sectionOrder: string | null):
   return completeLayout(null);
 }
 
+/** An empty section at the end, or a built-in one put back. */
+export function addSection(
+  layout: readonly LayoutSection[],
+  key: LayoutSectionKey,
+  title?: string
+): LayoutSection[] {
+  return [...layout, { key, ...(title === undefined ? {} : { title }), items: [] }];
+}
+
+export function renameSection(
+  layout: readonly LayoutSection[],
+  key: LayoutSectionKey,
+  title: string
+): LayoutSection[] {
+  return layout.map((section) => (section.key === key ? { ...section, title } : section));
+}
+
+/** The built-in sections that were removed. */
+export function removedSections(layout: readonly LayoutSection[]): BuiltInSectionKey[] {
+  return DEFAULT_LAYOUT.map((section) => section.key).filter(
+    (key) => !layout.some((section) => section.key === key)
+  );
+}
+
+/**
+ * Where a section's values go when it's removed: the section above, or below for
+ * the first. Undefined when it's the only one that can hold values.
+ */
+export function sectionTakingOver(
+  layout: readonly LayoutSection[],
+  key: LayoutSectionKey
+): LayoutSection | undefined {
+  const index = layout.findIndex((section) => section.key === key);
+
+  return layout.slice(0, index).findLast(holdsValues) ?? layout.slice(index + 1).find(holdsValues);
+}
+
+/** Remove a section. Its values move, so none are lost. */
+export function removeSection(
+  layout: readonly LayoutSection[],
+  key: LayoutSectionKey
+): LayoutSection[] {
+  const removed = layout.find((section) => section.key === key);
+  const heir = sectionTakingOver(layout, key);
+
+  if (!removed || !heir) {
+    return [...layout];
+  }
+
+  return layout
+    .filter((section) => section !== removed)
+    .map((section) =>
+      section === heir ? { ...section, items: [...section.items, ...removed.items] } : section
+    );
+}
+
 /** The layout as one list, the way the editor shows it. */
 export type LayoutRow =
-  | { id: string; type: 'section'; section: LayoutSectionKey }
+  | { id: string; type: 'section'; section: LayoutSection }
   | { id: string; type: 'item'; item: LayoutItem; first: boolean; last: boolean }
   /** Stands in for the to-dos, or for a section with nothing in it. */
   | { id: string; type: 'fixed'; section: LayoutSectionKey };
 
 export function layoutRows(layout: readonly LayoutSection[]): LayoutRow[] {
   return layout.flatMap((section): LayoutRow[] => [
-    { id: `section-${section.key}`, type: 'section', section: section.key },
+    { id: `section-${section.key}`, type: 'section', section },
     ...(section.items.length === 0
       ? [{ id: `fixed-${section.key}`, type: 'fixed', section: section.key } as const]
       : section.items.map(
@@ -155,7 +242,7 @@ export function moveLayoutRow(
   const above = rows.slice(0, to).filter((row) => row.id !== moved.id);
 
   if (moved.type === 'section') {
-    const index = next.findIndex((section) => section.key === moved.section);
+    const index = next.findIndex((section) => section.key === moved.section.key);
     // Let go among its own rows: it hasn't passed another section.
     const own = next[index].items.length || 1;
 

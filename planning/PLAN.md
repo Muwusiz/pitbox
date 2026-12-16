@@ -87,7 +87,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - Deleting a car can be undone too: deleted cars stay in history and can be restored.
 
 ### Settings
-- **Car screen layout:** looks like the car screen, filled with a made-up car. Hold and drag a value to anywhere, or a section title to move the whole section (Maintenance too). Applies to every car. Stored as a personal device preference, not in the car database or the export.
+- **Car screen layout:** looks like the car screen, filled with a made-up car. Hold and drag a value to anywhere, or a section title to move the whole section (Maintenance too). Sections can be added, renamed and removed. A removed section's values move to the one above, and built-in sections can be put back. Applies to every car. Stored as a personal device preference, not in the car database. An export includes it.
 - **Garage list stats:** pick which 2–3 stats show on each car in the list.
 - **Units:** every unit is set on its own, so any mix of imperial and metric works. Defaults: mph, lb, oz-in.
 - **Accent color:** the tint used across the whole app (buttons, links, the Add car button). A short list of system colors; system blue by default.
