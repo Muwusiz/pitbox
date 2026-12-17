@@ -82,13 +82,18 @@ export async function stopTestVersion(): Promise<void> {
 }
 
 /**
- * Run once when the app starts. A test version gets the newest one by itself, so
- * one with a broken Settings screen can still be fixed. The normal app starts by
- * itself when a test version can't, and then drops the pass so it stays normal.
+ * Run once when the app starts. A test version downloads the newest one, which
+ * runs from the next start, so one with a broken Settings screen can still be
+ * fixed. It doesn't restart into it: if that version crashes, Pitbox skips it on
+ * the next start instead of downloading it and crashing again.
+ * The normal app starts by itself when a test version can't, and then drops the
+ * pass so it stays normal.
  */
 export function checkTestVersion(): void {
   if (IS_TEST_VERSION) {
-    updateTestVersion().catch(() => {});
+    updates()
+      ?.fetchUpdateAsync()
+      .catch(() => {});
     return;
   }
 
