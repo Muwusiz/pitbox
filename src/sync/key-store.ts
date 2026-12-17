@@ -5,9 +5,11 @@
 import { requireOptionalNativeModule } from 'expo';
 import { File, Paths } from 'expo-file-system';
 
-// Both apps share one Keychain, so a test garage needs its own name in it.
-const NAME = __DEV__ ? 'shared-garage-key-dev' : 'shared-garage-key';
-const CODE_NAME = __DEV__ ? 'recovery-code-dev' : 'recovery-code';
+// Dev builds and test versions share the real app's Keychain, so a test garage
+// needs its own name in it.
+const TESTING = __DEV__ || process.env.EXPO_PUBLIC_TEST_VERSION === '1';
+const NAME = TESTING ? 'shared-garage-key-dev' : 'shared-garage-key';
+const CODE_NAME = TESTING ? 'recovery-code-dev' : 'recovery-code';
 
 function secureStore(): typeof import('expo-secure-store') | null {
   // Loading the package throws in a dev build from before it was added.

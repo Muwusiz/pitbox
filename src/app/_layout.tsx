@@ -1,9 +1,11 @@
 import { DarkTheme, ThemeProvider } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { useEffect } from 'react';
 
 import { DataProvider } from '@/data/data-provider';
 import { accentHex } from '@/data/settings';
 import { useDataVersion } from '@/data/store';
+import { checkTestVersion } from '@/lib/test-version';
 import { SyncProvider } from '@/sync/sync-provider';
 
 function RootTabs() {
@@ -32,6 +34,8 @@ function RootTabs() {
 }
 
 export default function RootLayout() {
+  useEffect(checkTestVersion, []);
+
   return (
     // Pitbox is dark only. Without a dark navigation theme, React Navigation
     // draws native headers, back buttons and menus in light mode.

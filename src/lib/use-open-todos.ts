@@ -4,18 +4,19 @@ import { useEffect, useState } from 'react';
 import { deleteTodo, listOpenTodos, setTodoDone, type OpenTodos, type Todo } from '@/data/repo';
 import { useDataVersion, useDb, useMutate } from '@/data/store';
 
-/** Every open to-do by car, and what can be done with one. */
+/** The to-dos of every car with some open, and what can be done with one. */
 export function useOpenTodos() {
   useDataVersion();
   const db = useDb();
   const mutate = useMutate();
   const router = useRouter();
   const navigation = useNavigation();
-  /** Ticked off here. They stay until this screen is left, so a slip can be unticked. */
+  /** Ticked off here. Their cars stay until the tab is left, so a slip can be unticked. */
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(
-    () => navigation.addListener('blur', () => setTicked(new Set())),
+    // The tab's own blur: a sheet opening over the list blurs only the screen.
+    () => (navigation.getParent() ?? navigation).addListener('blur', () => setTicked(new Set())),
     [navigation]
   );
 

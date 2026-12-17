@@ -98,6 +98,10 @@ export class Garage extends DurableObject<Env> {
         return person.role === 'owner' ? this.makeRecoveryCode() : failure(403, 'owner-only');
       case 'POST backup':
         return person.role === 'owner' ? this.backupNow() : failure(403, 'owner-only');
+      case 'POST test-pass':
+        return garageId === this.env.DEV_GARAGE
+          ? Response.json({ pass: `${garageId}.${person.id}.${await this.testPass(person.id)}` })
+          : failure(404, 'not-found');
       case 'GET photos':
         return this.getPhoto(id);
       case 'PUT photos':
@@ -371,6 +375,22 @@ export class Garage extends DurableObject<Env> {
     const person = id ? this.person(id) : undefined;
 
     return person && (await sameText(await hash(key), person.key_hash)) ? person : undefined;
+  }
+
+  /**
+   * Opens test versions and nothing else. It's worked out from the person's key,
+   * so each phone always gets the same one and it ends when they're removed.
+   */
+  private async testPass(memberId: string): Promise<string | null> {
+    const person = this.person(memberId);
+
+    return person ? hash(`test-pass:${person.key_hash}`) : null;
+  }
+
+  async isTestPass(memberId: string, secret: string): Promise<boolean> {
+    const pass = this.exists() ? await this.testPass(memberId) : null;
+
+    return pass !== null && (await sameText(secret, pass));
   }
 
   /** The owner can remove others; everyone else can only leave. */

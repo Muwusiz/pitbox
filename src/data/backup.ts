@@ -53,6 +53,7 @@ export interface BackupMaintenanceRow {
   car_id: string;
   text: string;
   done: number;
+  position?: number | null;
   created_at: string;
   done_at: string | null;
   deleted_at: string | null;
@@ -190,6 +191,7 @@ const TABLE_COLUMNS: Record<TableName, readonly ColumnSpec[]> = {
     { name: 'car_id', type: 'string' },
     { name: 'text', type: 'string' },
     { name: 'done', type: 'number' },
+    { name: 'position', type: 'number', nullable: true, optional: true },
     { name: 'created_at', type: 'string' },
     { name: 'done_at', type: 'string', nullable: true },
     { name: 'deleted_at', type: 'string', nullable: true },

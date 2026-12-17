@@ -10,6 +10,7 @@ function todo(id: string, text: string, done: boolean): Todo {
     car_id: 'car-1',
     text,
     done,
+    position: 0,
     created_at: '2026-01-01T00:00:00.000Z',
     done_at: done ? '2026-01-02T00:00:00.000Z' : null,
     deleted_at: null,

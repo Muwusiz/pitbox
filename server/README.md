@@ -27,6 +27,20 @@ Without the code, anyone in the garage can invite you back as a member.
 
 If you've lost the server password, store a new one with `npx wrangler secret put SETUP_CODE`. Garages that already exist keep working.
 
+## Test versions (optional)
+
+People in one garage can run newer code inside the installed app, with separate test cars. Nobody else can see or get it.
+
+1. Store that garage's id with `npx wrangler secret put DEV_GARAGE`.
+2. Store an upload key of at least 32 characters with `npx wrangler secret put UPLOAD_KEY`, and put the same key in `upload-key.txt` next to the signing key.
+3. From the main folder, run `node scripts/release/publish-test.mjs`.
+
+On the phone, tap the version in Settings five times. Settings > About then has a button to go back.
+
+The signing key (`private-key.pem`) belongs to the certificate in `certs/`. Pitbox only runs test versions signed with it, so keep it off the server and out of Git. The script looks in `Documents/Pitbox keys/test-version`, or in the folder named by `PITBOX_KEYS`. After losing it, a new pair needs a normal release.
+
+To turn this off, run `npx wrangler secret delete DEV_GARAGE`.
+
 ## Photos in R2 (optional)
 
 Without R2, photos are stored with the garage, which has room for about 850 MB. At around 0.6 MB a photo, that's roughly 1,400 photos. R2 has 10 GB free and may ask for a card.

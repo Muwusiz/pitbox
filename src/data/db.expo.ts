@@ -4,11 +4,15 @@ import type { Db, SqlValue } from './db';
 /**
  * The app database, backed by expo-sqlite's synchronous API.
  *
- * Dev builds share the release app's bundle ID, so they get their own file.
- * Anything the dev build writes can never reach the real garage (PLAN §4).
+ * Dev builds share the release app's bundle ID, and test versions run inside it
+ * (lib/test-version.ts), so both get their own file. Anything they write can
+ * never reach the real garage (PLAN §4).
  */
 export function openAppDb(): Db {
-  const databaseName = __DEV__ ? 'pitbox-dev.db' : 'pitbox.db';
+  // Written out here, so the publish script can check that a test version's code
+  // doesn't even contain the real file's name.
+  const databaseName =
+    __DEV__ || process.env.EXPO_PUBLIC_TEST_VERSION === '1' ? 'pitbox-dev.db' : 'pitbox.db';
   const database = openDatabaseSync(databaseName);
 
   database.execSync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

@@ -60,6 +60,24 @@ export function countPendingChanges(db: Db): number {
 }
 
 /**
+ * Set the clock by the server's. Changes still to be sent can have times ahead
+ * of it, from a phone whose clock runs fast. The next change has to come after
+ * those, or the older one would win.
+ */
+export function followServerClock(db: Db, serverNow: number): void {
+  const row = db.get<{ at: string | null }>(
+    `SELECT MAX(changed_at) AS at FROM history
+     WHERE id IN (SELECT history_id FROM sync_log WHERE seq IS NULL)`
+  );
+
+  changeClock().follow(serverNow);
+
+  if (row?.at) {
+    changeClock().saw(row.at);
+  }
+}
+
+/**
  * Take in numbered changes from the server, this phone's own included. Returns
  * the paths of photos that were removed for good.
  */
@@ -202,6 +220,14 @@ export function registersOf(change: HistoryEntry): Setting[] | null {
     return sort === null ? null : [['sort', sort]];
   }
 
+  // Not called `sort_order`: versions before to-dos could move would take that
+  // as a column they have. This way they keep the change for after an update.
+  if (target === 'maintenance' && field === 'position') {
+    const position = parseNumber(value);
+
+    return position === null ? null : [['position', position]];
+  }
+
   if (target === 'maintenance' && field === 'done') {
     return [['done', value === '1' ? 1 : 0]];
   }
@@ -224,7 +250,9 @@ export function registersOf(change: HistoryEntry): Setting[] | null {
 
 function createRegisters(change: HistoryEntry, library: boolean): Setting[] | null {
   const { target, new_value: value } = change;
-  const sort = parseObject(change.detail)?.sort_order;
+  const detail = parseObject(change.detail);
+  const sort = detail?.sort_order;
+  const position = detail?.position;
   const settings: Setting[] = [
     ['created', change.changed_at],
     ['deleted', null],
@@ -236,6 +264,10 @@ function createRegisters(change: HistoryEntry, library: boolean): Setting[] | nu
 
   if (typeof sort === 'number') {
     settings.push(['sort', sort]);
+  }
+
+  if (target === 'maintenance' && typeof position === 'number') {
+    settings.push(['position', position]);
   }
 
   if (target === 'photo') {
@@ -366,6 +398,7 @@ export function settle(db: Db, change: HistoryEntry, removed: string[]): void {
       case 'name':
       case 'text':
       case 'size':
+      case 'position':
         set(register, value);
         break;
     }

@@ -25,10 +25,10 @@ import {
   shapes,
   tag,
 } from '@expo/ui/swift-ui/modifiers';
-import Constants from 'expo-constants';
 import { useIsFocused, useRouter } from 'expo-router';
 import { Alert, StyleSheet } from 'react-native';
 
+import { AboutSection } from '@/components/about-section';
 import {
   applyBackup,
   buildExport,
@@ -58,7 +58,6 @@ import {
   writePhotoBase64,
 } from '@/lib/backup-files';
 import { deletePhotoFile } from '@/lib/photo-files';
-import { formatVersion } from '@/lib/version';
 import { readRecoveryCode } from '@/sync/key-store';
 import { useSync } from '@/sync/sync-provider';
 import { garageFooter, statusText } from '@/sync/text';
@@ -230,8 +229,6 @@ export function SettingsForm() {
   const settings = readSettings(db);
   const deletedCount = listDeletedCars(db).length;
   const lastExportAt = usePref('last_export_at');
-  const version = Constants.expoConfig?.version ?? '0.1.0';
-  const build = Constants.expoConfig?.ios?.buildNumber ?? '';
   const footerText = lastExportAt
     ? `Last exported ${formatBackupDate(lastExportAt)}`
     : 'Not exported yet. Deleting the app deletes its data, so export now and then.';
@@ -552,11 +549,7 @@ export function SettingsForm() {
             ) : null}
           </Section>
         )}
-        <Section title="About">
-          <LabeledContent label="Version">
-            <Text>{formatVersion(version, build)}</Text>
-          </LabeledContent>
-        </Section>
+        <AboutSection />
       </Form>
     </Host>
   );

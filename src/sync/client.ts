@@ -6,9 +6,9 @@
  */
 import type { Db } from '../data/db';
 import { leaveGarage } from '../data/shared-garage';
-import { changeClock } from '../data/repo';
 import {
   countPendingChanges,
+  followServerClock,
   getSharedGarage,
   pendingChanges,
   receiveChanges,
@@ -180,7 +180,7 @@ export class SyncClient {
 
     switch (message.type) {
       case 'welcome':
-        changeClock().follow(message.now);
+        followServerClock(db, message.now);
         this.attempts = 0;
         this.sent.clear();
         this.failedPhotos.clear();

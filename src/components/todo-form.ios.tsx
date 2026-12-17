@@ -9,7 +9,19 @@ import { useMutate } from '@/data/store';
 import { evaluateTodoText } from '@/data/todos';
 
 /** Adding or editing a maintenance to-do item on the phone. */
-export function TodoForm({ car, todo }: { car: CarWithValues; todo?: Todo }) {
+export function TodoForm({
+  car,
+  todo,
+  showCar = false,
+  onSaved,
+}: {
+  car: CarWithValues;
+  todo?: Todo;
+  /** Say which car it's for, when the sheet wasn't opened from the car. */
+  showCar?: boolean;
+  /** Instead of closing this sheet. */
+  onSaved?: () => void;
+}) {
   const router = useRouter();
   const mutate = useMutate();
   const [text, setText] = useState(todo?.text ?? '');
@@ -32,7 +44,11 @@ export function TodoForm({ car, todo }: { car: CarWithValues; todo?: Todo }) {
       mutate((db) => addTodo(db, car.id, value));
     }
 
-    router.back();
+    if (onSaved) {
+      onSaved();
+    } else {
+      router.back();
+    }
   };
 
   const remove = () => {
@@ -57,7 +73,7 @@ export function TodoForm({ car, todo }: { car: CarWithValues; todo?: Todo }) {
       </Stack.Toolbar>
       <Host style={styles.host} useViewportSizeMeasurement>
         <Form>
-          <Section>
+          <Section title={showCar ? car.name : undefined}>
             <TextField
               text={textState}
               autoFocus

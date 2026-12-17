@@ -25,6 +25,8 @@ import {
   getCar,
   listCars,
   listOpenTodos,
+  listTodos,
+  moveTodo,
   resetRepoDeps,
   setRepoDeps,
   setTodoDone,
@@ -165,13 +167,14 @@ describe('duplicateCar', () => {
 });
 
 describe('listOpenTodos', () => {
-  it('groups open to-dos by car in garage order, keeping ones just ticked', () => {
+  it('lists cars with open to-dos in garage order, keeping ones just ticked', () => {
     const first = createCar(db, 'First');
     const second = createCar(db, 'Second');
     const gone = createCar(db, 'Gone');
     const a = addTodo(db, first.id, 'a');
 
-    addTodo(db, second.id, 'b');
+    const b = addTodo(db, second.id, 'b');
+
     addTodo(db, second.id, 'c');
     addTodo(db, gone.id, 'd');
     deleteCar(db, gone.id);
@@ -182,5 +185,50 @@ describe('listOpenTodos', () => {
 
     expect(show()).toEqual(['Second: b,c']);
     expect(show(new Set([a.id]))).toEqual(['Second: b,c', 'First: a']);
+
+    setTodoDone(db, b.id, true);
+    expect(show()).toEqual(['Second: b,c']);
+  });
+});
+
+describe('moveTodo', () => {
+  it('puts a to-do anywhere, in both lists, with new ones last', () => {
+    const car = createCar(db, 'Kraton');
+    const [a, b, c] = ['a', 'b', 'c'].map((text) => addTodo(db, car.id, text));
+    const show = () => listTodos(db, car.id).map((todo) => todo.text).join('');
+
+    moveTodo(db, c.id, a.id);
+    expect(show()).toBe('cab');
+    moveTodo(db, c.id, b.id);
+    expect(show()).toBe('acb');
+    moveTodo(db, a.id, null);
+    expect(show()).toBe('cba');
+    expect(listOpenTodos(db)[0].todos.map((todo) => todo.text).join('')).toBe('cba');
+
+    setTodoDone(db, b.id, true);
+    expect(show()).toBe('cab');
+    expect(() => moveTodo(db, a.id, b.id)).toThrow('same list');
+    setTodoDone(db, b.id, false);
+    expect(show()).toBe('cba');
+  });
+
+  it('always finds room, also between to-dos added at the same moment', () => {
+    setRepoDeps({ now: () => '2026-12-16T00:00:00.000Z' });
+
+    const car = createCar(db, 'Kraton');
+    let order = Array.from({ length: 6 }, (_, i) => addTodo(db, car.id, `${i}`));
+
+    order = listTodos(db, car.id);
+
+    for (let i = 0; i < 300; i += 1) {
+      const from = (i * 7) % 6;
+      const others = order.filter((_, index) => index !== from);
+      const to = i % 3 === 0 ? 2 : (i * 5) % 6;
+
+      moveTodo(db, order[from].id, others[to]?.id ?? null);
+      others.splice(to, 0, order[from]);
+      order = others;
+      expect(listTodos(db, car.id).map((todo) => todo.id)).toEqual(order.map((todo) => todo.id));
+    }
   });
 });

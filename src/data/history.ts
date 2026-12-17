@@ -337,6 +337,8 @@ function describeDirect(
           return { title: 'Deleted to-do', detail: text };
         case 'restore':
           return { title: 'Restored to-do', detail: text };
+        case 'reorder':
+          return { title: 'Moved to-do', detail: text };
         case 'edit':
           if (entry.field_key === 'done') {
             return {

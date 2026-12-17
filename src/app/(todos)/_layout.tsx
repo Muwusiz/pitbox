@@ -23,6 +23,26 @@ export default function TodosLayout() {
       }}>
       <Stack.Screen name="todos" options={{ title: 'To-dos' }} />
       <Stack.Screen
+        name="todo/pick-car"
+        options={{
+          title: 'Pick car',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
+        name="todo/new"
+        options={{
+          title: 'New to-do',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
+      <Stack.Screen
         name="todo/[todoId]"
         options={{
           title: 'Edit to-do',

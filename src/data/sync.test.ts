@@ -23,6 +23,7 @@ import {
   listDeletedCars,
   listTodos,
   moveCar,
+  moveTodo,
   renameCar,
   resetRepoDeps,
   restoreCar,
@@ -45,6 +46,7 @@ import {
 } from './shared-garage';
 import {
   countPendingChanges,
+  followServerClock,
   getSharedGarage,
   pendingChanges,
   receiveChanges,
@@ -132,7 +134,7 @@ class Phone {
     return this.do((db) => {
       const after = getSharedGarage(db)!.last_seq;
 
-      this.clock.follow(realTime);
+      followServerClock(db, realTime);
 
       return receiveChanges(db, server.log.slice(after, after + limit));
     });
@@ -256,6 +258,21 @@ describe('syncing', () => {
     expect(contents(b)).toEqual(contents(a));
   });
 
+  it('keeps edits in order when a fast clock is corrected before they are sent', () => {
+    const { server, a, carId } = pair();
+    const fast = new Phone('Cat', 60_000);
+
+    fast.join(server);
+    fast.do((db) => renameCar(db, carId, 'first'));
+    fast.fetch(server);
+    fast.do((db) => renameCar(db, carId, 'second'));
+    syncAll(server, [fast, a]);
+
+    for (const phone of [fast, a]) {
+      expect(phone.do((db) => listCars(db))[0].name).toBe('second');
+    }
+  });
+
   it('lets a new edit win on a phone whose clock runs slow', () => {
     const { server, a, b, carId } = pair();
     const slow = new Phone('Cat', -3_600_000);
@@ -372,6 +389,43 @@ describe('servo sizes', () => {
     a.do((db) => updateServo(db, servo.id, { brand: 'Savox', model: 'S2', size: null, ratings: [] }));
     syncAll(server, [a, b]);
     expect(size(b)).toEqual([null]);
+  });
+});
+
+describe('to-do order', () => {
+  const texts = (phone: Phone, carId: string) =>
+    phone.do((db) => listTodos(db, carId).map((todo) => todo.text));
+
+  it('moves a to-do on every phone and can be undone', () => {
+    const { server, a, b, carId } = pair();
+    const [one] = a.do((db) => ['one', 'two', 'three'].map((text) => addTodo(db, carId, text)));
+
+    a.do((db) => moveTodo(db, one.id, null));
+    syncAll(server, [a, b]);
+    expect(texts(b, carId)).toEqual(['two', 'three', 'one']);
+
+    const moved = b.db.get<{ id: string }>("SELECT id FROM history WHERE kind = 'reorder'")!;
+
+    b.do((db) => undo(db, moved.id));
+    syncAll(server, [a, b]);
+    expect(texts(a, carId)).toEqual(['one', 'two', 'three']);
+  });
+
+  it('keeps the order for someone whose to-dos come along when joining', () => {
+    const { server, a } = pair();
+    const c = new Phone('Cat');
+    const carId = c.do((db) => {
+      const { id } = createCar(db, 'Slash');
+      const todos = ['one', 'two'].map((text) => addTodo(db, id, text));
+
+      moveTodo(db, todos[1].id, todos[0].id);
+
+      return id;
+    });
+
+    c.join(server, true);
+    syncAll(server, [c, a]);
+    expect(texts(a, carId)).toEqual(['two', 'one']);
   });
 });
 
@@ -505,7 +559,7 @@ function randomEdit(phone: Phone, roll: (max: number) => number): void {
     const todo = pick(listTodos(db, car.id));
     const photo = pick(listPhotos(db, car.id));
 
-    switch (roll(19)) {
+    switch (roll(20)) {
       case 0: renameCar(db, car.id, label); break;
       case 1: deleteCar(db, car.id); break;
       case 2: { const gone = pick(listDeletedCars(db)); if (gone) restoreCar(db, gone.id); break; }
@@ -535,6 +589,7 @@ function randomEdit(phone: Phone, roll: (max: number) => number): void {
         break;
       }
       case 18: { const field = pick(allCustomFields(db)); if (field) setValue(db, car.id, customKey(field.id), roll(4) ? label : null); break; }
+      case 19: if (todo) moveTodo(db, todo.id, pick([...listTodos(db, car.id).filter((t) => t.id !== todo.id && t.done === todo.done), null])?.id ?? null); break;
       case 16: {
         const entry = pick(db.all<{ id: string }>("SELECT id FROM history WHERE kind <> 'purge'"));
 

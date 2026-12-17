@@ -34,6 +34,8 @@ export interface Todo {
   car_id: string;
   text: string;
   done: boolean;
+  /** Where it goes in the car's list, lowest first. */
+  position: number;
   created_at: string;
   done_at: string | null;
   deleted_at: string | null;
@@ -132,18 +134,35 @@ interface TodoRow {
   car_id: string;
   text: string;
   done: number;
+  position: number | null;
   created_at: string;
   done_at: string | null;
   deleted_at: string | null;
 }
 
 const CAR_COLUMNS = 'id, name, sort_order, created_at, deleted_at';
-const TODO_COLUMNS = 'id, car_id, text, done, created_at, done_at, deleted_at';
+const TODO_COLUMNS = 'id, car_id, text, done, position, created_at, done_at, deleted_at';
 export const HISTORY_COLUMNS =
   'id, car_id, kind, target, target_id, field_key, old_value, new_value, undoes_id, changed_at, author, detail';
 
 function toTodo(row: TodoRow): Todo {
-  return { ...row, done: row.done === 1 };
+  return { ...row, done: row.done === 1, position: todoPosition(row) };
+}
+
+/** Counted from here, so positions keep enough decimals to go between two others. */
+const POSITION_START = Date.UTC(2026, 0, 1);
+
+/** To-dos from before they could be moved go by when they were added. */
+function todoPosition(row: Pick<TodoRow, 'position' | 'created_at'>): number {
+  return row.position ?? Date.parse(row.created_at) - POSITION_START;
+}
+
+function byPosition(a: Todo, b: Todo): number {
+  return (
+    a.position - b.position ||
+    Number(a.created_at > b.created_at) - Number(a.created_at < b.created_at) ||
+    Number(a.id > b.id) - Number(a.id < b.id)
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -519,10 +538,16 @@ export function addTodo(db: Db, carId: string, text: string): Todo {
 
     const id = deps.uuid();
     const at = deps.now();
+    // Last. Stored, because the server can correct the time.
+    const position = listTodos(db, carId).reduce(
+      (last, todo) => Math.max(last, todo.position + 1),
+      todoPosition({ position: null, created_at: at })
+    );
 
     db.run(
-      'INSERT INTO maintenance (id, car_id, text, done, created_at) VALUES (?, ?, ?, 0, ?)',
-      [id, carId, trimmed, at]
+      `INSERT INTO maintenance (id, car_id, text, done, position, created_at)
+       VALUES (?, ?, ?, 0, ?, ?)`,
+      [id, carId, trimmed, position, at]
     );
 
     recordHistory(db, {
@@ -534,6 +559,7 @@ export function addTodo(db: Db, carId: string, text: string): Todo {
       old_value: null,
       new_value: trimmed,
       changed_at: at,
+      detail: JSON.stringify({ position }),
     });
 
     return requireTodo(db, id);
@@ -634,12 +660,84 @@ export function deleteTodo(db: Db, todoId: string): Todo {
 export function listTodos(db: Db, carId: string): Todo[] {
   const rows = db.all<TodoRow>(
     `SELECT ${TODO_COLUMNS} FROM maintenance
-     WHERE car_id = ? AND deleted_at IS NULL
-     ORDER BY done ASC, created_at ASC, id ASC`,
+     WHERE car_id = ? AND deleted_at IS NULL`,
     [carId]
   );
 
-  return rows.map(toTodo);
+  return rows.map(toTodo).sort((a, b) => Number(a.done) - Number(b.done) || byPosition(a, b));
+}
+
+/**
+ * Put a to-do immediately before another one of the same car, or last when
+ * `beforeTodoId` is null. Open and done to-dos are separate lists.
+ */
+export function moveTodo(db: Db, todoId: string, beforeTodoId: string | null): void {
+  if (beforeTodoId === todoId) {
+    throw new Error('A to-do cannot be moved before itself.');
+  }
+
+  db.transaction(() => {
+    const todo = requireTodo(db, todoId);
+    const list = listTodos(db, todo.car_id).filter((item) => item.done === todo.done);
+    const others = list.filter((item) => item.id !== todoId);
+    const index =
+      beforeTodoId === null
+        ? others.length
+        : others.findIndex((item) => item.id === beforeTodoId);
+
+    if (index === -1) {
+      throw new Error(`Cannot move to-do: ${beforeTodoId} is not in the same list.`);
+    }
+
+    if (list[index]?.id === todoId) {
+      return;
+    }
+
+    const previous = others[index - 1];
+    const next = others[index];
+    const place = (item: Todo, position: number) => {
+      db.run('UPDATE maintenance SET position = ? WHERE id = ?', [position, item.id]);
+      recordHistory(db, {
+        car_id: item.car_id,
+        kind: 'reorder',
+        target: 'maintenance',
+        target_id: item.id,
+        field_key: 'position',
+        old_value: String(item.position),
+        new_value: String(position),
+        changed_at: deps.now(),
+      });
+    };
+
+    if (!previous) {
+      if (next) {
+        place(todo, next.position - 1);
+      }
+
+      return;
+    }
+
+    const between = next ? (previous.position + next.position) / 2 : previous.position + 1;
+
+    if (!next || (between > previous.position && between < next.position)) {
+      place(todo, between);
+      return;
+    }
+
+    // No room between the two, so the ones below shift down until there is.
+    let last = previous.position + 1;
+
+    place(todo, last);
+
+    for (const item of others.slice(index)) {
+      if (item.position > last) {
+        break;
+      }
+
+      last += 1;
+      place(item, last);
+    }
+  });
 }
 
 export interface OpenTodos {
@@ -647,7 +745,10 @@ export interface OpenTodos {
   todos: Todo[];
 }
 
-/** Every car's to-dos that aren't done, in garage order. `keep` adds ones just ticked off. */
+/**
+ * The to-dos of every car that has some open, done ones included, in garage
+ * order. `keep` holds to-dos just ticked off, whose cars stay listed.
+ */
 export function listOpenTodos(db: Db, keep: ReadonlySet<string> = new Set()): OpenTodos[] {
   const rows = db.all<TodoRow & { car_name: string }>(
     `SELECT ${TODO_COLUMNS.split(', ')
@@ -655,15 +756,17 @@ export function listOpenTodos(db: Db, keep: ReadonlySet<string> = new Set()): Op
       .join(', ')}, cars.name AS car_name
      FROM maintenance JOIN cars ON cars.id = maintenance.car_id
      WHERE maintenance.deleted_at IS NULL AND cars.deleted_at IS NULL
-     ORDER BY cars.sort_order ASC, cars.created_at ASC, cars.id ASC,
-       maintenance.created_at ASC, maintenance.id ASC`
+     ORDER BY cars.sort_order ASC, cars.created_at ASC, cars.id ASC`
   );
   const groups: OpenTodos[] = [];
+  const listed = new Set(
+    rows.filter((row) => row.done !== 1 || keep.has(row.id)).map((row) => row.car_id)
+  );
 
   for (const { car_name: name, ...row } of rows) {
     const todo = toTodo(row);
 
-    if (todo.done && !keep.has(todo.id)) {
+    if (!listed.has(todo.car_id)) {
       continue;
     }
 
@@ -672,6 +775,10 @@ export function listOpenTodos(db: Db, keep: ReadonlySet<string> = new Set()): Op
     }
 
     groups.at(-1)?.todos.push(todo);
+  }
+
+  for (const { todos } of groups) {
+    todos.sort(byPosition);
   }
 
   return groups;
@@ -971,6 +1078,17 @@ function applyMaintenanceChange(
       db.run('UPDATE maintenance SET deleted_at = ? WHERE id = ?', [value, entry.target_id]);
 
       return { oldValue: todo.deleted_at, newValue: value };
+    }
+    case 'reorder': {
+      const next = parseNumber(forward ? entry.new_value : entry.old_value);
+
+      if (next === null) {
+        throw new Error(`Cannot undo: history entry ${entry.id} has no to-do order.`);
+      }
+
+      db.run('UPDATE maintenance SET position = ? WHERE id = ?', [next, entry.target_id]);
+
+      return { oldValue: String(todo.position), newValue: String(next) };
     }
     case 'edit': {
       if (entry.field_key === 'done') {

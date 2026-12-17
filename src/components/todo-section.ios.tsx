@@ -3,23 +3,27 @@ import {
   DisclosureGroup,
   HStack,
   Image,
+  List,
   Section,
   SwipeActions,
   Text,
 } from '@expo/ui/swift-ui';
 import {
+  accessibilityAddTraits,
   accessibilityLabel,
   buttonStyle,
   contentShape,
   font,
   foregroundStyle,
   frame,
+  onTapGesture,
   shapes,
 } from '@expo/ui/swift-ui/modifiers';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
-import { deleteTodo, setTodoDone, type CarWithValues, type Todo } from '@/data/repo';
+import { moveTarget } from '@/data/garage-search';
+import { deleteTodo, moveTodo, setTodoDone, type CarWithValues, type Todo } from '@/data/repo';
 import { accentHex } from '@/data/settings';
 import { useMutate, useTodos } from '@/data/store';
 import { doneGroupLabel, groupTodos } from '@/data/todos';
@@ -53,21 +57,81 @@ export function TodoRow({
             ]}
           />
         </Button>
-        <Button onPress={onEdit} modifiers={[buttonStyle('plain')]}>
-          <Text
-            modifiers={[
-              foregroundStyle(todo.done ? secondary : primary),
-              frame({ minWidth: 0, maxWidth: Infinity, alignment: 'leading' }),
-              contentShape(shapes.rectangle()),
-            ]}>
-            {todo.text}
-          </Text>
-        </Button>
+        {/* Not a button: that would take the long press that drags the row. */}
+        <Text
+          modifiers={[
+            foregroundStyle(todo.done ? secondary : primary),
+            frame({ minWidth: 0, maxWidth: Infinity, alignment: 'leading' }),
+            contentShape(shapes.rectangle()),
+            onTapGesture(onEdit),
+            accessibilityAddTraits(['isButton']),
+          ]}>
+          {todo.text}
+        </Text>
       </HStack>
       <SwipeActions.Actions edge="trailing">
         <Button role="destructive" label="Delete" onPress={onDelete} />
       </SwipeActions.Actions>
     </SwipeActions>
+  );
+}
+
+/**
+ * A car's to-dos: open ones first, then a collapsed group of done ones. Hold
+ * and drag one to move it within its list.
+ */
+export function TodoRows({
+  todos,
+  onToggle,
+  onEdit,
+  onDelete,
+}: {
+  todos: Todo[];
+  onToggle: (todo: Todo) => void;
+  onEdit: (todo: Todo) => void;
+  onDelete: (todo: Todo) => void;
+}) {
+  const mutate = useMutate();
+  const { open, done } = groupTodos(todos);
+  const [doneExpanded, setDoneExpanded] = useState(false);
+
+  const rows = (list: Todo[]) => (
+    <List.ForEach
+      data={list}
+      keyExtractor={(todo) => todo.id}
+      recycling={false}
+      onMove={([from], to) => {
+        const moved = from === undefined ? undefined : list[from];
+
+        if (from !== undefined && moved) {
+          const before = moveTarget(list.map((todo) => todo.id), from, to);
+
+          mutate((db) => moveTodo(db, moved.id, before));
+        }
+      }}>
+      {({ item: todo }) => (
+        <TodoRow
+          todo={todo}
+          onToggle={() => onToggle(todo)}
+          onEdit={() => onEdit(todo)}
+          onDelete={() => onDelete(todo)}
+        />
+      )}
+    </List.ForEach>
+  );
+
+  return (
+    <>
+      {rows(open)}
+      {done.length > 0 ? (
+        <DisclosureGroup
+          label={doneGroupLabel(done.length)}
+          isExpanded={doneExpanded}
+          onIsExpandedChange={setDoneExpanded}>
+          {rows(done)}
+        </DisclosureGroup>
+      ) : null}
+    </>
   );
 }
 
@@ -79,8 +143,6 @@ export function TodoSection({ car, title }: { car: CarWithValues; title: string 
   const router = useRouter();
   const mutate = useMutate();
   const todos = useTodos(car.id);
-  const { open, done } = groupTodos(todos);
-  const [doneExpanded, setDoneExpanded] = useState(false);
 
   const toggle = (todo: Todo) => {
     mutate((db) => setTodoDone(db, todo.id, !todo.done));
@@ -100,31 +162,7 @@ export function TodoSection({ car, title }: { car: CarWithValues; title: string 
 
   return (
     <Section title={title}>
-      {open.map((todo) => (
-        <TodoRow
-          key={todo.id}
-          todo={todo}
-          onToggle={() => toggle(todo)}
-          onEdit={() => edit(todo)}
-          onDelete={() => remove(todo)}
-        />
-      ))}
-      {done.length > 0 ? (
-        <DisclosureGroup
-          label={doneGroupLabel(done.length)}
-          isExpanded={doneExpanded}
-          onIsExpandedChange={setDoneExpanded}>
-          {done.map((todo) => (
-            <TodoRow
-              key={todo.id}
-              todo={todo}
-              onToggle={() => toggle(todo)}
-              onEdit={() => edit(todo)}
-              onDelete={() => remove(todo)}
-            />
-          ))}
-        </DisclosureGroup>
-      ) : null}
+      <TodoRows todos={todos} onToggle={toggle} onEdit={edit} onDelete={remove} />
       <Button onPress={add} modifiers={[buttonStyle('plain')]}>
         <Text
           modifiers={[

@@ -177,6 +177,11 @@ export const migrations: Migration[] = [
     version: 6,
     sql: `ALTER TABLE servos ADD COLUMN size TEXT; ${FILL_SERVO_SIZES_SQL}`,
   },
+  {
+    // A to-do's place in its car's list. Empty for older ones; see `todoPosition`.
+    version: 7,
+    sql: 'ALTER TABLE maintenance ADD COLUMN position REAL;',
+  },
 ];
 
 export const latestVersion: number = migrations.reduce(

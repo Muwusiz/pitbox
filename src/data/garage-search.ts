@@ -30,7 +30,7 @@ export function filterCars(
 }
 
 /**
- * Id of the car that should come right after the moved car, or null at the end
+ * Id of the item that should come right after the moved one, or null at the end
  * of the list. SwiftUI's `destination` is the index before the move, so moving
  * down shifts the insert position by one.
  */

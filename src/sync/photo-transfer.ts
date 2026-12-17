@@ -1,6 +1,6 @@
 import { Directory, File, Paths, UploadType } from 'expo-file-system';
 
-import { deletePhotoFile, hasPhotoFile } from '@/lib/photo-files';
+import { PHOTO_ROOT, deletePhotoFile, hasPhotoFile } from '@/lib/photo-files';
 import { authHeader, garageUrl, type Credentials } from './api';
 import type { PhotoFiles } from './client';
 
@@ -13,7 +13,7 @@ export function photoTransfer(who: Credentials): PhotoFiles {
     has: hasPhotoFile,
     remove: deletePhotoFile,
     async upload(photoId, path) {
-      const result = await new File(Paths.document, path).upload(url(photoId), {
+      const result = await new File(PHOTO_ROOT, path).upload(url(photoId), {
         httpMethod: 'PUT',
         uploadType: UploadType.BINARY_CONTENT,
         headers: { ...headers, 'Content-Type': 'image/jpeg' },
@@ -26,7 +26,7 @@ export function photoTransfer(who: Credentials): PhotoFiles {
     async download(photoId, path) {
       // Moved into place when complete, so half a photo is never shown or kept.
       const part = new File(Paths.cache, `${photoId}.part`);
-      const target = new File(Paths.document, path);
+      const target = new File(PHOTO_ROOT, path);
 
       if (part.exists) {
         part.delete();

@@ -179,6 +179,23 @@ export function makeInvite(who: Credentials): Promise<InviteResponse> {
   return request('POST', `${garageUrl(who.garageId)}/invites`, { headers: authHeader(who) });
 }
 
+/** Null for every garage but the one that can use test versions. */
+export async function getTestPass(who: Credentials): Promise<string | null> {
+  try {
+    const { pass } = await request<{ pass: string }>('POST', `${garageUrl(who.garageId)}/test-pass`, {
+      headers: authHeader(who),
+    });
+
+    return pass;
+  } catch (error) {
+    if (error instanceof SyncError && error.code !== undefined) {
+      return null;
+    }
+
+    throw error;
+  }
+}
+
 /** Remove someone, or leave with your own id. */
 export async function removePerson(who: Credentials, memberId: string): Promise<void> {
   await request('DELETE', `${garageUrl(who.garageId)}/people/${memberId}`, {

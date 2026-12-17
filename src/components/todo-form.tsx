@@ -8,7 +8,19 @@ import { evaluateTodoText } from '@/data/todos';
 import { systemColors } from '@/lib/system-colors';
 
 /** Adding or editing a maintenance to-do item in the web preview. */
-export function TodoForm({ car, todo }: { car: CarWithValues; todo?: Todo }) {
+export function TodoForm({
+  car,
+  todo,
+  showCar = false,
+  onSaved,
+}: {
+  car: CarWithValues;
+  todo?: Todo;
+  /** Say which car it's for, when the sheet wasn't opened from the car. */
+  showCar?: boolean;
+  /** Instead of closing this sheet. */
+  onSaved?: () => void;
+}) {
   const router = useRouter();
   const mutate = useMutate();
   const [text, setText] = useState(todo?.text ?? '');
@@ -30,7 +42,11 @@ export function TodoForm({ car, todo }: { car: CarWithValues; todo?: Todo }) {
       mutate((db) => addTodo(db, car.id, value));
     }
 
-    router.back();
+    if (onSaved) {
+      onSaved();
+    } else {
+      router.back();
+    }
   };
 
   const remove = () => {
@@ -58,6 +74,7 @@ export function TodoForm({ car, todo }: { car: CarWithValues; todo?: Todo }) {
           <Text style={[styles.action, !canSave && styles.disabled]}>Save</Text>
         </Pressable>
       </View>
+      {showCar ? <Text style={styles.carName}>{car.name}</Text> : null}
       <TextInput
         accessibilityLabel="To-do"
         autoFocus
@@ -97,6 +114,10 @@ const styles = StyleSheet.create({
   action: {
     fontSize: 17,
     color: systemColors.label,
+  },
+  carName: {
+    fontSize: 15,
+    color: systemColors.secondaryLabel,
   },
   disabled: {
     opacity: 0.4,

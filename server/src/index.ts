@@ -4,10 +4,12 @@
  */
 import type { GarageList } from '../../src/sync/protocol';
 import { joinPage } from './join-page';
+import { testVersion } from './test-routes';
 import { actionOf, failure, hashRecoveryCode, isRecord, readJson, sameText } from './util';
 
 export { Directory } from './directory';
 export { Garage } from './garage';
+export { TestVersion } from './test-version';
 
 const GARAGE_PATH = /^\/garage\/([0-9a-f-]{36})(?:\/|$)/;
 
@@ -57,6 +59,10 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (request.method === 'POST' && pathname === '/recover') {
     return recover(request, env);
+  }
+
+  if (pathname === '/test-version' || pathname.startsWith('/test-version/')) {
+    return testVersion(request, env);
   }
 
   const garageId = GARAGE_PATH.exec(pathname)?.[1];

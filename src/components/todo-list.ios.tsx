@@ -10,7 +10,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { ScrollView, Text as RNText, StyleSheet } from 'react-native';
 
-import { TodoRow } from '@/components/todo-section';
+import { TodoRows } from '@/components/todo-section';
 import { useEmptyStatePadding } from '@/lib/empty-state-padding';
 import { systemColors } from '@/lib/system-colors';
 import { useOpenTodos } from '@/lib/use-open-todos';
@@ -61,15 +61,7 @@ export function TodoList() {
                 </HStack>
               </Button>
             }>
-            {todos.map((todo) => (
-              <TodoRow
-                key={todo.id}
-                todo={todo}
-                onToggle={() => toggle(todo)}
-                onEdit={() => edit(todo)}
-                onDelete={() => remove(todo)}
-              />
-            ))}
+            <TodoRows todos={todos} onToggle={toggle} onEdit={edit} onDelete={remove} />
           </Section>
         ))}
       </List>

@@ -7,8 +7,17 @@ export const DEFAULT_PHOTO_MAX_DIMENSION = 2048;
 
 const PHOTOS_FOLDER = 'photos';
 
+/**
+ * Stored photo paths start from here. Dev builds and test versions have their own
+ * place, so removing a photo there can't touch one from the real garage.
+ */
+export const PHOTO_ROOT =
+  __DEV__ || process.env.EXPO_PUBLIC_TEST_VERSION === '1'
+    ? new Directory(Paths.document, 'test-data')
+    : Paths.document;
+
 function photosDirectory(): Directory {
-  const directory = new Directory(Paths.document, PHOTOS_FOLDER);
+  const directory = new Directory(PHOTO_ROOT, PHOTOS_FOLDER);
 
   if (!directory.exists) {
     directory.create({ intermediates: true, idempotent: true });
@@ -54,12 +63,12 @@ export async function importPhoto(
 
 /** Turn a stored relative photo path into a file URI for display. */
 export function photoUri(relativePath: string): string {
-  return new File(Paths.document, relativePath).uri;
+  return new File(PHOTO_ROOT, relativePath).uri;
 }
 
 /** Whether the file is on this phone. In a shared garage it can still be on its way. */
 export function hasPhotoFile(relativePath: string): boolean {
-  return new File(Paths.document, relativePath).exists;
+  return new File(PHOTO_ROOT, relativePath).exists;
 }
 
 /** What to show for a photo, or null while its file is still on its way. */
@@ -69,7 +78,7 @@ export function photoSource(relativePath: string): string | null {
 
 /** Permanently delete a stored photo file. Does nothing if it is already gone. */
 export function deletePhotoFile(relativePath: string): void {
-  const file = new File(Paths.document, relativePath);
+  const file = new File(PHOTO_ROOT, relativePath);
 
   if (file.exists) {
     file.delete();

@@ -60,7 +60,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | Performance | Calculated top speed | Calculated |
 | Performance | Best measured top speed | Number plus the date it was set (date filled in automatically, editable) |
 | (top right) | Notes | Free text, as long as you like, separate from the to-dos. A button beside the … menu opens it in a sheet; its icon shows whether there are any. |
-| Maintenance | To-do list | List of items, each with text, done/not done, date added. Ticked items move to a collapsed "Done" group. |
+| Maintenance | To-do list | List of items, each with text, done/not done, date added. Ticked items move to a collapsed "Done" group. Hold and drag to rearrange; new items go last. |
 
 **Battery:** one battery spec per car: total cell count and mAh. When two packs run in series (2×3S), you enter the combined total (6S). Voltage is always cell count × the volts-per-cell setting.
 
@@ -90,7 +90,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 ### Settings
 - **Custom values:** people can add their own, with a name and an optional unit, from a section on the car screen or in Car screen layout. Each one is on every car and shared with the garage; each car has its own value. Changing the unit doesn't convert numbers. Deleting one keeps the cars' values, and adding it again with the same name and unit brings them back.
 - **Duplicate a car:** copies every value except the best measured speed, under a new name. Photos, to-dos and notes aren't copied.
-- **To-dos tab:** every car's open to-dos, between Garage and Library. Ticked ones stay until you leave the tab. A car's name opens the car.
+- **To-dos tab:** the to-dos of every car with some open, between Garage and Library. Ticked ones move to the car's collapsed "Done" group, and a car with nothing left open stays until you leave the tab. The plus button adds a to-do to any car. Hold and drag a to-do to rearrange it within its car, the same order as on the car screen. A car's name opens the car.
 - **Car screen layout:** looks like the car screen, filled with a made-up car. Hold and drag a value to anywhere, or a section title to move the whole section (Maintenance too). Sections can be added, renamed and removed. Maintenance holds the to-dos, so it can't be removed. A removed section's values move to the one above. Applies to every car. Stored as a personal device preference, not in the car database. An export includes it.
 - **Garage list stats:** pick which 2–3 stats show on each car in the list.
 - **Units:** every unit is set on its own, so any mix of imperial and metric works. Defaults: mph, lb, oz-in.
@@ -125,7 +125,7 @@ Top speed (km/h)        = wheel rpm × π × tire OD (mm) × 60 ÷ 1,000,000
 ## 4. Data and durability
 
 - **SQLite** on the phone (`expo-sqlite`).
-- **Dev builds use their own database file** (`pitbox-dev.db`, chosen when `__DEV__` is true). The dev build shares the release app's bundle ID, so this keeps experiments from ever touching the real garage.
+- **Dev builds use their own database file** (`pitbox-dev.db`, chosen when `__DEV__` is true or the code was published as a test version). The dev build shares the release app's bundle ID, so this keeps experiments from ever touching the real garage.
 - **Migrations:** the database has a version number. Each app update brings numbered migrations that only add tables or columns; nothing is dropped or renamed in a way that loses data. A test opens every older database version and checks that it upgrades cleanly with nothing lost.
 - **Export format** has its own version number, so files from older app versions always import.
 - **Values are stored per field** (car, field key, value) rather than one column per field. Adding a field later needs no table changes, and history and "copy from" work the same way for every field.
@@ -138,7 +138,7 @@ cars            id, name, sort_order, created_at, deleted_at
 photos          id, car_id, file_path, sort_order, created_at, deleted_at
 car_values      car_id, field_key, value, updated_at
 history         id, car_id, field_key, old_value, new_value, changed_at, kind (edit / create / delete / restore / undo)
-maintenance     id, car_id, text, done, created_at, done_at
+maintenance     id, car_id, text, done, position, created_at, done_at
 servos          id, brand, model, size, created_at
 servo_ratings   servo_id, voltage, speed_s60, torque_oz_in
 escs            id, brand, model, builtin, created_at
@@ -212,6 +212,7 @@ Four layers, each closer to the real phone:
 
 - Mac minutes are limited on a private repo (about 200 a month on the free plan), so the simulator job runs only on demand (when screens change), not on every push or tag. Builds run on Apple Silicon runners (about 4x faster than Intel) with ccache and the CocoaPods cache.
 - **Dev build loop:** the `Dev build` workflow makes a Debug build with `expo-dev-client` under the same bundle ID, published to the `dev` release of `pitbox-releases` (never in `source.json`). Installed through SideStore it replaces Pitbox on your phone, so it uses no extra app slot. It loads code from `npm run dev` on the PC over Wi-Fi, so changes show up in seconds. A new dev build is only needed when native packages or `app.json` change. Installing a release (SideStore Update) swaps back to the normal app.
+- **Test versions:** the installed release can download newer code and restart into it, so most phone tests need no reinstall. `node scripts/release/publish-test.mjs` publishes one to the sync server. Only people in the server's `DEV_GARAGE` can get it, by tapping the version in Settings five times; for everyone else those taps do nothing. A test version is signed with a key that only the PC has, uses `pitbox-dev.db` like a dev build, and only runs on the release it was made for. Changes to native packages or `app.json` still need a dev build or a release. Setup is in `server/README.md`.
 
 ## 10. How we work
 

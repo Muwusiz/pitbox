@@ -1,8 +1,8 @@
 /**
  * Grouping and text rules for a car's maintenance to-do list.
  *
- * `listTodos` returns open items first, then done items, each group oldest
- * first. These helpers split that list for the screen and decide when the
+ * `listTodos` returns open items first, then done items, each group in
+ * the order they were dragged into. These helpers split that list for the screen and decide when the
  * to-do form can save.
  */
 import type { Todo } from './repo';

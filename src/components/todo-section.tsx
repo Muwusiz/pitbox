@@ -47,13 +47,55 @@ export function TodoRow({
   );
 }
 
+/** A car's to-dos: open ones first, then a collapsed group of done ones. */
+export function TodoRows({
+  todos,
+  onToggle,
+  onEdit,
+  onDelete,
+}: {
+  todos: Todo[];
+  onToggle: (todo: Todo) => void;
+  onEdit: (todo: Todo) => void;
+  onDelete: (todo: Todo) => void;
+}) {
+  const { open, done } = groupTodos(todos);
+  const [doneExpanded, setDoneExpanded] = useState(false);
+
+  const row = (todo: Todo) => (
+    <TodoRow
+      key={todo.id}
+      todo={todo}
+      onToggle={() => onToggle(todo)}
+      onEdit={() => onEdit(todo)}
+      onDelete={() => onDelete(todo)}
+    />
+  );
+
+  return (
+    <>
+      {open.map(row)}
+      {done.length > 0 ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: doneExpanded }}
+            onPress={() => setDoneExpanded((expanded) => !expanded)}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Text style={styles.secondary}>{doneGroupLabel(done.length)}</Text>
+          </Pressable>
+          {doneExpanded ? done.map(row) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
 /** The maintenance to-do section of a car in the web preview. */
 export function TodoSection({ car, title }: { car: CarWithValues; title: string }) {
   const router = useRouter();
   const mutate = useMutate();
   const todos = useTodos(car.id);
-  const { open, done } = groupTodos(todos);
-  const [doneExpanded, setDoneExpanded] = useState(false);
 
   const toggle = (todo: Todo) => {
     mutate((db) => setTodoDone(db, todo.id, !todo.done));
@@ -75,37 +117,7 @@ export function TodoSection({ car, title }: { car: CarWithValues; title: string 
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
       <View style={styles.group}>
-        {open.map((todo) => (
-          <TodoRow
-            key={todo.id}
-            todo={todo}
-            onToggle={() => toggle(todo)}
-            onEdit={() => edit(todo)}
-            onDelete={() => remove(todo)}
-          />
-        ))}
-        {done.length > 0 ? (
-          <>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: doneExpanded }}
-              onPress={() => setDoneExpanded((expanded) => !expanded)}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-              <Text style={styles.secondary}>{doneGroupLabel(done.length)}</Text>
-            </Pressable>
-            {doneExpanded
-              ? done.map((todo) => (
-                  <TodoRow
-                    key={todo.id}
-                    todo={todo}
-                    onToggle={() => toggle(todo)}
-                    onEdit={() => edit(todo)}
-                    onDelete={() => remove(todo)}
-                  />
-                ))
-              : null}
-          </>
-        ) : null}
+        <TodoRows todos={todos} onToggle={toggle} onEdit={edit} onDelete={remove} />
         <Pressable
           accessibilityRole="button"
           onPress={add}

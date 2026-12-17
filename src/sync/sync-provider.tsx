@@ -32,6 +32,7 @@ import {
   findInviteCode,
   findRecoveryCode,
   garageEnded,
+  getTestPass,
   joinWithInvite,
   makeInvite,
   makeRecoveryCode,
@@ -60,6 +61,8 @@ interface SyncContextValue {
   /** Earlier recovery codes stop working. Only for the owner. */
   newRecoveryCode(): Promise<string>;
   invite(): Promise<InviteResponse>;
+  /** For lib/test-version.ts. Null in every garage but the one that's allowed. */
+  testPass(): Promise<string | null>;
   remove(memberId: string): Promise<void>;
   /** Leave, or stop sharing for everyone when this is the owner's phone. */
   leave(): Promise<void>;
@@ -328,6 +331,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       recover,
       newRecoveryCode,
       invite: async () => makeInvite(credentials()),
+      testPass: async () => (garage && key !== null ? getTestPass(credentials()) : null),
       remove: async (memberId: string) => removePerson(credentials(), memberId),
       leave,
     }),

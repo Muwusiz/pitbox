@@ -1,6 +1,8 @@
 import { File, Paths } from 'expo-file-system';
 import { Share } from 'react-native';
 
+import { PHOTO_ROOT } from './photo-files';
+
 /** File name for an export: Pitbox YYYY-MM-DD.json, on the phone's local day. */
 function backupFileName(date: Date): string {
   const year = date.getFullYear();
@@ -37,7 +39,7 @@ export async function pickBackup(): Promise<string | null> {
 
 /** Read a stored photo as base64, or null when the file is missing. */
 export function readPhotoBase64(relativePath: string): string | null {
-  const file = new File(Paths.document, relativePath);
+  const file = new File(PHOTO_ROOT, relativePath);
 
   if (!file.exists) {
     return null;
@@ -52,7 +54,7 @@ export function readPhotoBase64(relativePath: string): string | null {
 
 /** Write a stored photo from base64 under the app's documents folder. */
 export function writePhotoBase64(relativePath: string, base64: string): void {
-  const file = new File(Paths.document, relativePath);
+  const file = new File(PHOTO_ROOT, relativePath);
   const parent = file.parentDirectory;
 
   if (!parent.exists) {

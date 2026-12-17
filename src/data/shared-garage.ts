@@ -304,7 +304,12 @@ function stateOf(
           .map((value): [string, SqlValue] => [`value:${value.field_key}`, value.value]),
       ];
     case 'maintenance':
-      return [['text', row.text], ['done', row.done], deleted];
+      return [
+        ['text', row.text],
+        ['done', row.done],
+        ...(typeof row.position === 'number' ? [['position', row.position] as [string, SqlValue]] : []),
+        deleted,
+      ];
     case 'photo':
       return [['sort', row.sort_order], deleted];
     case 'servo': {
@@ -383,5 +388,6 @@ const CHANGES: Record<string, [HistoryKind, string | null]> = {
   text: ['edit', 'text'],
   done: ['edit', 'done'],
   sort: ['reorder', 'sort_order'],
+  position: ['reorder', 'position'],
   deleted: ['delete', null],
 };

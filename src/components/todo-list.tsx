@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { TodoRow } from '@/components/todo-section';
+import { TodoRows } from '@/components/todo-section';
 import { systemColors } from '@/lib/system-colors';
 import { useOpenTodos } from '@/lib/use-open-todos';
 
@@ -17,15 +17,7 @@ export function TodoList() {
             <Text style={styles.title}>{`${car.name} ›`}</Text>
           </Pressable>
           <View style={styles.group}>
-            {todos.map((todo) => (
-              <TodoRow
-                key={todo.id}
-                todo={todo}
-                onToggle={() => toggle(todo)}
-                onEdit={() => edit(todo)}
-                onDelete={() => remove(todo)}
-              />
-            ))}
+            <TodoRows todos={todos} onToggle={toggle} onEdit={edit} onDelete={remove} />
           </View>
         </View>
       ))}

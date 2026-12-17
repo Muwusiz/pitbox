@@ -7,6 +7,21 @@
     "icon": "./assets/images/icon.png",
     "scheme": "pitbox",
     "userInterfaceStyle": "dark",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://pitbox-sync.pitboxx.workers.dev/test-version",
+      "checkAutomatically": "NEVER",
+      "requestHeaders": {
+        "Pitbox-Test-Pass": "none"
+      },
+      "codeSigningCertificate": "./certs/certificate.pem",
+      "codeSigningMetadata": {
+        "keyid": "main",
+        "alg": "rsa-v1_5-sha256"
+      }
+    },
     "ios": {
       "bundleIdentifier": "com.muwusiz.pitbox",
       "buildNumber": "7",

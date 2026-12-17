@@ -9,12 +9,14 @@
   "durable_objects": {
     "bindings": [
       { "name": "GARAGE", "class_name": "Garage" },
-      { "name": "DIRECTORY", "class_name": "Directory" }
+      { "name": "DIRECTORY", "class_name": "Directory" },
+      { "name": "TEST_VERSION", "class_name": "TestVersion" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Garage"] },
-    { "tag": "v2", "new_sqlite_classes": ["Directory"] }
+    { "tag": "v2", "new_sqlite_classes": ["Directory"] },
+    { "tag": "v3", "new_sqlite_classes": ["TestVersion"] }
   ]
   // Optional: add the PHOTOS bucket here to keep photos in R2. See README.md.
 }
