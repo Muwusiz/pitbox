@@ -59,6 +59,7 @@
         }
       ],
       "expo-image",
+      "./plugins/keep-place.js",
       [
         "expo-image-picker",
         {

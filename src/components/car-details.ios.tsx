@@ -36,7 +36,7 @@ import {
   tabViewStyle,
 } from '@expo/ui/swift-ui/modifiers';
 import { Image } from 'expo-image';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 
@@ -77,7 +77,11 @@ export function CarDetails({ car }: { car: CarWithValues }) {
   const servoName = servo ? servoLabel(servo) : (car.values.servo_id ?? '').trim() || undefined;
   const partNames: Partial<Record<string, string>> = { esc_id: escName, servo_id: servoName };
   /** Whether the empty rows show too, so they can be filled in. */
-  const [editing, setEditing] = useState(() => !hasDetails(car));
+  // Kept with the screen, so it's still being edited when Pitbox opens where it was.
+  const params = useLocalSearchParams<{ editing?: string }>();
+  const [startEditing] = useState(() => !hasDetails(car));
+  const editing = params.editing === undefined ? startEditing : params.editing === '1';
+  const setEditing = (next: boolean) => router.setParams({ editing: next ? '1' : '0' });
   /** The value being typed, if any. The number pad has no key to finish with. */
   const [typing, setTyping] = useState<TextFieldRef | null>(null);
   const { width: windowWidth } = useWindowDimensions();
@@ -265,7 +269,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
           {/* While typing, the bar's own Done is the only one. */}
           {typing ? null : (
             <Button
-              onPress={() => setEditing((current) => !current)}
+              onPress={() => setEditing(!editing)}
               modifiers={[
                 buttonStyle('glass'),
                 controlSize('large'),

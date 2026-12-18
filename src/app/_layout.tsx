@@ -6,10 +6,12 @@ import { DataProvider } from '@/data/data-provider';
 import { accentHex } from '@/data/settings';
 import { useDataVersion } from '@/data/store';
 import { checkTestVersion } from '@/lib/test-version';
+import { useKeepPlace } from '@/lib/use-keep-place';
 import { SyncProvider } from '@/sync/sync-provider';
 
 function RootTabs() {
   useDataVersion();
+  useKeepPlace();
 
   return (
     <NativeTabs tintColor={accentHex()}>
