@@ -35,6 +35,7 @@ export type GarageStat =
   | 'fdr'
   | 'rollout'
   | 'motor_rpm'
+  | 'power_to_weight'
   | 'weight';
 
 /** How many stats fit across one garage card. */
@@ -92,6 +93,7 @@ export const GARAGE_STATS: readonly GarageStat[] = [
   'fdr',
   'rollout',
   'motor_rpm',
+  'power_to_weight',
   'weight',
 ];
 
@@ -104,18 +106,20 @@ export const GARAGE_STAT_LABELS: Record<GarageStat, string> = {
   fdr: 'Final drive ratio',
   rollout: 'Rollout',
   motor_rpm: 'Motor RPM',
+  power_to_weight: 'Power to weight',
   weight: 'Weight',
 };
 
 /** Shorter labels for the Settings row summary. */
 export const GARAGE_STAT_SUMMARY_LABELS: Record<GarageStat, string> = {
-  top_speed: 'Top speed',
+  top_speed: 'Calc. top speed',
   voltage: 'Voltage',
   best_speed: 'Best measured speed',
   motor_kv: 'Motor kV',
   fdr: 'Final drive ratio',
   rollout: 'Rollout',
   motor_rpm: 'Motor RPM',
+  power_to_weight: 'Power to weight',
   weight: 'Weight',
 };
 

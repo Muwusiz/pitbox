@@ -48,6 +48,8 @@ const FIELD_LABELS: Record<string, string> = {
   // Merged into the motor in 0.2.1; older history still names it.
   motor_size: 'Motor size',
   motor_kv: 'Motor kV',
+  motor_peak_w: 'Peak motor power',
+  motor_cont_w: 'Continuous motor power',
   esc_id: 'ESC',
   battery_mah: 'Battery capacity',
   cells: 'Cell count',
@@ -68,6 +70,8 @@ const FIELD_HINTS: Record<string, string> = {
   weight_g: 'The car ready to run, with a battery.',
   motor: 'The motor model and size.',
   motor_kv: 'kV is the motor speed for each volt.',
+  motor_peak_w: "The most the motor can put out, from the maker's specs.",
+  motor_cont_w: 'What the motor can put out without a break.',
   battery_mah: 'The capacity of the pack you run.',
   cells: 'The total cell count, so two 3S packs in series is 6S.',
   receiver: 'The receiver model.',
@@ -77,6 +81,21 @@ const FIELD_HINTS: Record<string, string> = {
   best_speed_kmh: 'Your best run, as measured.',
   best_speed_date: 'The day you set it.',
 };
+
+/** Power to weight in the weight unit chosen in Settings: per pound for lb and oz, per kilogram otherwise. */
+function powerToWeight(wattsPerKg: number | null): { value: string; unit: string } | null {
+  if (wattsPerKg === null) {
+    return null;
+  }
+
+  const perPound = DISPLAY_UNITS.weight === 'lb' || DISPLAY_UNITS.weight === 'oz';
+
+  return perPound
+    ? { value: withCommas(wattsPerKg * KG_PER_LB), unit: 'W/lb' }
+    : { value: withCommas(wattsPerKg), unit: 'W/kg' };
+}
+
+const KG_PER_LB = 0.45359237;
 
 /** Fixed decimals, so weights and speeds always show their one decimal place. */
 function withDecimals(value: number, places: number): string {
@@ -198,6 +217,12 @@ export function formatFieldValue(
         ? { value: raw }
         : { value: withDecimals(speed, 1), unit: DISPLAY_UNITS.speed };
     }
+    case 'motor_peak_w':
+    case 'motor_cont_w': {
+      const watts = parseNumber(raw);
+
+      return watts === null ? { value: raw } : { value: withCommas(watts), unit: 'W' };
+    }
     case 'volts_per_cell': {
       const volts = parseNumber(raw);
 
@@ -261,10 +286,16 @@ export function calculatedRows(
   if (topSpeed !== null) {
     rows.push({
       key: 'top_speed',
-      label: 'Top speed',
+      label: 'Calc. top speed',
       value: withDecimals(topSpeed, 1),
       unit: DISPLAY_UNITS.speed,
     });
+  }
+
+  const power = powerToWeight(calculation.wattsPerKg);
+
+  if (power !== null) {
+    rows.push({ key: 'power_to_weight', label: 'Power to weight', ...power });
   }
 
   return rows;
@@ -366,6 +397,14 @@ export function carStats(
       case 'motor_rpm': {
         if (calculation.motorRpm !== null) {
           stats.push({ key: stat, label: 'Motor RPM', value: withCommas(calculation.motorRpm) });
+        }
+        break;
+      }
+      case 'power_to_weight': {
+        const power = powerToWeight(calculation.wattsPerKg);
+
+        if (power !== null) {
+          stats.push({ key: stat, label: 'Power', ...power });
         }
         break;
       }

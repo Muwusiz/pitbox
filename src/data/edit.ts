@@ -69,6 +69,9 @@ export function unitForField(fieldKey: string): string | undefined {
       return 'mAh';
     case 'volts_per_cell':
       return 'V';
+    case 'motor_peak_w':
+    case 'motor_cont_w':
+      return 'W';
     case 'pinion':
     case 'spur':
       return 'T';
@@ -221,6 +224,8 @@ function formatStoredForDisplay(fieldKey: string, raw: string): string {
     }
     case 'motor_kv':
     case 'battery_mah':
+    case 'motor_peak_w':
+    case 'motor_cont_w':
       return trimmed(value, 1);
     case 'pinion':
     case 'spur':

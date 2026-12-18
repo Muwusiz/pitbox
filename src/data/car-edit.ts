@@ -12,6 +12,25 @@ import type { FieldKey } from './fields';
 import { getCar, setValue } from './repo';
 
 /**
+ * Save what's being typed so far, while the keyboard is still open, so the
+ * calculated values and other phones follow along. Text that isn't a value yet,
+ * such as "4." or an empty field, waits for the keyboard to close.
+ */
+export function saveTypedSoFar(db: Db, carId: string, fieldKey: FieldKey, input: string): void {
+  const car = getCar(db, carId);
+
+  if (!car || car.deleted_at !== null || input.trim() === '') {
+    return;
+  }
+
+  const { valid, changed, value } = evaluateFieldInput(fieldKey, car.values[fieldKey], input);
+
+  if (valid && changed) {
+    setCarField(db, carId, fieldKey, value);
+  }
+}
+
+/**
  * Set or clear one value. The best speed's date goes with the speed: a first
  * speed gets today's, and clearing the speed clears it.
  */

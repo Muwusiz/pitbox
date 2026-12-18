@@ -143,7 +143,7 @@ describe('calculatedRows', () => {
       { key: 'fdr', label: 'Final drive ratio', value: '6.706' },
       { key: 'rollout', label: 'Rollout', value: '53.9', unit: 'mm' },
       { key: 'motor_rpm', label: 'Motor RPM', value: '46,125' },
-      { key: 'top_speed', label: 'Top speed', value: '92.6', unit: 'mph' },
+      { key: 'top_speed', label: 'Calc. top speed', value: '92.6', unit: 'mph' },
     ]);
   });
 
@@ -157,7 +157,7 @@ describe('calculatedRows', () => {
       expect(calculatedRows(full).slice(1)).toEqual([
         { key: 'rollout', label: 'Rollout', value: '2.12', unit: 'in' },
         { key: 'motor_rpm', label: 'Motor RPM', value: '46,125' },
-        { key: 'top_speed', label: 'Top speed', value: '149.1', unit: 'km/h' },
+        { key: 'top_speed', label: 'Calc. top speed', value: '149.1', unit: 'km/h' },
       ]);
     } finally {
       applySettings(DEFAULT_SETTINGS);
@@ -191,6 +191,30 @@ describe('calculatedRows', () => {
     } finally {
       applySettings(DEFAULT_SETTINGS);
     }
+  });
+});
+
+describe('power to weight', () => {
+  const values = { weight_g: '4000', motor_peak_w: '2800' };
+
+  it('shows watts per pound or per kilogram, by the weight unit', () => {
+    expect(calculatedRows(values)).toEqual([
+      { key: 'power_to_weight', label: 'Power to weight', value: '318', unit: 'W/lb' },
+    ]);
+
+    applySettings({ ...DEFAULT_SETTINGS, units: { ...DEFAULT_SETTINGS.units, weight: 'kg' } });
+
+    try {
+      expect(calculatedRows(values)).toEqual([
+        { key: 'power_to_weight', label: 'Power to weight', value: '700', unit: 'W/kg' },
+      ]);
+    } finally {
+      applySettings(DEFAULT_SETTINGS);
+    }
+  });
+
+  it('shows motor power in watts', () => {
+    expect(formatFieldValue('motor_peak_w', '2800')).toEqual({ value: '2,800', unit: 'W' });
   });
 });
 

@@ -8,6 +8,8 @@ const SAMPLE: Partial<Record<LayoutItem, string>> = {
   weight_g: '3400',
   motor: 'Castle 1515',
   motor_kv: '2200',
+  motor_peak_w: '2800',
+  motor_cont_w: '1500',
   battery_mah: '5000',
   cells: '4',
   receiver: 'SR315',

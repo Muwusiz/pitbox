@@ -33,6 +33,7 @@ export type FieldUnit =
   | 'teeth'
   | 'S'
   | 'V'
+  | 'W'
   | 'date';
 
 export interface FieldDef {
@@ -47,6 +48,8 @@ export const FIELDS = [
   { key: 'weight_g', section: 'car', kind: 'number', unit: 'g' },
   { key: 'motor', section: 'electronics', kind: 'text' },
   { key: 'motor_kv', section: 'electronics', kind: 'number', unit: 'kV' },
+  { key: 'motor_peak_w', section: 'electronics', kind: 'number', unit: 'W' },
+  { key: 'motor_cont_w', section: 'electronics', kind: 'number', unit: 'W' },
   { key: 'esc_id', section: 'electronics', kind: 'ref' },
   { key: 'battery_mah', section: 'electronics', kind: 'number', unit: 'mAh' },
   { key: 'cells', section: 'electronics', kind: 'cells', unit: 'S' },

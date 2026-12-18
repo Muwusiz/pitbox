@@ -260,7 +260,8 @@ export function FieldRow({ car, fieldKey, filled, partName, onTyping }: FieldRow
               onField={setField}
               onTyping={onTyping}
             />
-            {unit ? <Text modifiers={smallSecondary}>{unit}</Text> : null}
+            {/* Never shrinks, so the name and hint can't take its space and push the row past both edges. */}
+            {unit ? <Text modifiers={[...smallSecondary, fixedSize()]}>{unit}</Text> : null}
           </HStack>
           {step ? stepper(step.value, step.min, step.max) : null}
         </HStack>,
@@ -329,21 +330,40 @@ function RowLabel({
   );
 }
 
-/** A value typed in place. It saves when the keyboard closes or the screen goes away. */
-function ValueField({
+type ValueFieldProps = Pick<FieldRowProps, 'car' | 'fieldKey' | 'onTyping'> & {
+  /** The stored value as it reads in the row. */
+  shown: string;
+  field: TextFieldRef | null;
+  onField: (field: TextFieldRef | null) => void;
+};
+
+/**
+ * A value typed in place. When the value changes somewhere else, such as on
+ * another phone, the field starts over with it, as if the screen was opened
+ * again. Not while it's being typed in.
+ */
+function ValueField(props: ValueFieldProps) {
+  const [focused, setFocused] = useState(false);
+  const [showing, setShowing] = useState(props.shown);
+
+  if (!focused && showing !== props.shown) {
+    setShowing(props.shown);
+  }
+
+  return <TypedField key={showing} {...props} onFocused={setFocused} />;
+}
+
+/** The text field itself. It saves when the keyboard closes, after 10 seconds without typing, or when the screen goes away. */
+function TypedField({
   car,
   fieldKey,
   shown,
   field,
   onField,
   onTyping,
-}: Pick<FieldRowProps, 'car' | 'fieldKey' | 'onTyping'> & {
-  /** The stored value as it reads in the row. */
-  shown: string;
-  field: TextFieldRef | null;
-  onField: (field: TextFieldRef | null) => void;
-}) {
-  const { text, onTextChange, commit } = useTypedValue(car.id, fieldKey, shown);
+  onFocused,
+}: ValueFieldProps & { onFocused: (focused: boolean) => void }) {
+  const { text, onTextChange, commit } = useTypedValue(car.id, fieldKey, shown, { live: true });
   const kind = getField(fieldKey)?.kind;
 
   return (
@@ -358,6 +378,7 @@ function ValueField({
         }
 
         onTyping(field, focused);
+        onFocused(focused);
       }}
       modifiers={[
         accessibilityLabel(fieldLabel(fieldKey)),

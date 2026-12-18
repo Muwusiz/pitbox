@@ -44,6 +44,8 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | Car | Weight | Number (g or lb, per units setting) |
 | Electronics | Motor | Text (model name) |
 | Electronics | Motor kV | Number |
+| Electronics | Peak motor power | Number (W) |
+| Electronics | Continuous motor power | Number (W) |
 | Electronics | ESC | Picked from the ESC library |
 | Electronics | Battery capacity | Number (mAh) |
 | Electronics | Cell count | − / + buttons (1S–12S, LiPo only). Shown as "6S", with the voltage under it in secondary text ("22.5 V") |
@@ -59,6 +61,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | Performance | Rollout | Calculated, in the tire diameter's unit |
 | Performance | Motor RPM | Calculated from kV, cell count and volts per cell |
 | Performance | Calculated top speed | Calculated |
+| Performance | Power to weight | Calculated from the peak motor power, or the continuous one when there's no peak, and the weight. W/lb, or W/kg when weight is in kg or g |
 | Performance | Best measured top speed | Number plus the date it was set (date filled in automatically, editable) |
 | (top right) | Notes | Free text, as long as you like, separate from the to-dos. A button beside the … menu opens it in a sheet; its icon shows whether there are any. |
 | Maintenance | To-do list | List of items, each with text, done/not done, date added. Ticked items move to a collapsed "Done" group. Hold and drag to rearrange; new items go last. |

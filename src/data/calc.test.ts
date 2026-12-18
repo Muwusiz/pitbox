@@ -159,6 +159,15 @@ describe('calcForCar', () => {
     expect(calcForCar({ ...values, volts_per_cell: '50' })).toEqual(calcForCar(values, 3.75));
   });
 
+  it('works out power to weight from the peak power, or the continuous one without a peak', () => {
+    const weight = { weight_g: '4000' };
+
+    expect(calcForCar({ ...weight, motor_peak_w: '2800', motor_cont_w: '1500' }).wattsPerKg).toBe(700);
+    expect(calcForCar({ ...weight, motor_cont_w: '1500' }).wattsPerKg).toBe(375);
+    expect(calcForCar({ motor_peak_w: '2800' }).wattsPerKg).toBeNull();
+    expect(calcForCar(weight).wattsPerKg).toBeNull();
+  });
+
   it("uses the car's own volts per cell", () => {
     expect(calcForCar({ ...values, volts_per_cell: '4.2' })).toEqual(calcForCar(values, 4.2));
   });
@@ -170,6 +179,7 @@ describe('calcForCar', () => {
       voltage: null,
       motorRpm: null,
       topSpeedKmh: null,
+      wattsPerKg: null,
     });
     expect(calcForCar({ motor_kv: '', cells: '  ', spur: 'abc' })).toEqual({
       fdr: null,
@@ -177,6 +187,7 @@ describe('calcForCar', () => {
       voltage: null,
       motorRpm: null,
       topSpeedKmh: null,
+      wattsPerKg: null,
     });
   });
 

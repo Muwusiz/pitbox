@@ -4,7 +4,7 @@
  */
 import { FIELDS, type CustomKey, type FieldKey, type FieldSection } from './fields';
 
-export type CalculatedKey = 'fdr' | 'rollout' | 'motor_rpm' | 'top_speed';
+export type CalculatedKey = 'fdr' | 'rollout' | 'motor_rpm' | 'top_speed' | 'power_to_weight';
 
 /** A row that can be moved. The best speed's date always sits under the speed, and notes have their own sheet. */
 export type LayoutItem = Exclude<FieldKey, 'best_speed_date' | 'notes'> | CalculatedKey;
@@ -22,7 +22,13 @@ export interface LayoutSection {
   items: LayoutItem[];
 }
 
-const CALCULATED: readonly CalculatedKey[] = ['fdr', 'rollout', 'motor_rpm', 'top_speed'];
+const CALCULATED: readonly CalculatedKey[] = [
+  'fdr',
+  'rollout',
+  'motor_rpm',
+  'top_speed',
+  'power_to_weight',
+];
 
 function itemsFor(section: FieldSection): LayoutItem[] {
   const fields = FIELDS.flatMap((field) =>
@@ -58,7 +64,12 @@ export interface CustomItem {
 const CUSTOM_KEY = /^custom-[\w-]+$/;
 
 /** Values added after layouts could be changed, and the value each one goes after. */
-const ADDED_AFTER: readonly (readonly [LayoutItem, LayoutItem])[] = [['volts_per_cell', 'cells']];
+const ADDED_AFTER: readonly (readonly [LayoutItem, LayoutItem])[] = [
+  ['volts_per_cell', 'cells'],
+  ['motor_peak_w', 'motor_kv'],
+  ['motor_cont_w', 'motor_peak_w'],
+  ['power_to_weight', 'top_speed'],
+];
 
 export const DEFAULT_LAYOUT: readonly (LayoutSection & { key: BuiltInSectionKey })[] = [
   { key: 'maintenance', items: [] },

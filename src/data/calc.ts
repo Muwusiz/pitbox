@@ -9,6 +9,7 @@
  *   Wheel rpm  = motor rpm ÷ FDR
  *   km/h       = wheel rpm × π × tire OD (mm) × 60 ÷ 1,000,000
  *   mph        = wheel rpm × π × tire OD (mm) × 60 ÷ 1,609,344
+ *   W/kg       = peak motor power (or continuous, without a peak) ÷ weight in kg
  */
 import { parseNumber } from './fields';
 
@@ -148,6 +149,24 @@ export interface CarCalculation {
   voltage: number | null;
   motorRpm: number | null;
   topSpeedKmh: number | null;
+  /** Watts for each kilogram the car weighs. */
+  wattsPerKg: number | null;
+}
+
+/** Motor power for each kilogram: the peak power, or the continuous one when there's no peak. */
+export function wattsPerKg(
+  peakW: number | null | undefined,
+  continuousW: number | null | undefined,
+  weightG: number | null | undefined
+): number | null {
+  const power = positive(peakW) ?? positive(continuousW);
+  const grams = positive(weightG);
+
+  if (power === null || grams === null) {
+    return null;
+  }
+
+  return power / (grams / 1000);
 }
 
 /**
@@ -183,5 +202,10 @@ export function calcForCar(
       transRatio,
       tireOdMm,
     }),
+    wattsPerKg: wattsPerKg(
+      parseNumber(fields.motor_peak_w),
+      parseNumber(fields.motor_cont_w),
+      parseNumber(fields.weight_g)
+    ),
   };
 }

@@ -24,20 +24,19 @@ import {
   font,
   foregroundStyle,
   frame,
+  lineLimit,
   listRowBackground,
   listRowInsets,
   listRowSeparator,
-  listSectionMargins,
+  minimumScaleFactor,
   monospacedDigit,
   padding,
   scrollDismissesKeyboard,
   shapes,
   tabViewStyle,
-  useScrollGeometryChange,
 } from '@expo/ui/swift-ui/modifiers';
 import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Fragment, useState } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 
@@ -57,12 +56,11 @@ import { photoSource } from '@/lib/photo-files';
 import { systemColors } from '@/lib/system-colors';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
-const NAME_HEIGHT = 30;
 
-// The name is drawn in the form, so the speed can sit next to it. The bar keeps
-// the title either way: the screens above this one use it for their back button.
+// The name is drawn above the form, so the speed can sit next to it and both stay
+// in view while scrolling. The bar keeps the title, hidden: the screens above this
+// one use it for their back button.
 const noBarTitle = { headerLargeTitle: false, headerTitleStyle: { color: 'transparent' } };
-const barTitle = { headerLargeTitle: false, headerTitleStyle: { color: systemColors.label } };
 
 /**
  * One car on the phone: a native form of the values that are filled in,
@@ -82,12 +80,6 @@ export function CarDetails({ car }: { car: CarWithValues }) {
   const [editing, setEditing] = useState(() => !hasDetails(car));
   /** The value being typed, if any. The number pad has no key to finish with. */
   const [typing, setTyping] = useState<TextFieldRef | null>(null);
-  const headerHeight = useHeaderHeight();
-  /** Whether the name has gone under the bar, which then shows it instead. */
-  const [scrolled, setScrolled] = useState(false);
-  const watchScroll = useScrollGeometryChange(({ contentOffsetY }) =>
-    setScrolled(contentOffsetY + headerHeight > NAME_HEIGHT)
-  );
   const { width: windowWidth } = useWindowDimensions();
   const galleryWidth = Math.max(1, windowWidth - 32);
   const galleryHeight = Math.round(galleryWidth / 2);
@@ -134,13 +126,15 @@ export function CarDetails({ car }: { car: CarWithValues }) {
 
   return (
     <>
-      <Stack.Screen options={scrolled ? barTitle : noBarTitle} />
+      <Stack.Screen options={noBarTitle} />
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button hidden={!typing} onPress={() => void typing?.blur()}>
           Done
         </Stack.Toolbar.Button>
         <Stack.Toolbar.Button
           icon={car.values.notes ? 'note.text' : 'note.text.badge.plus'}
+          // White when the car has notes, gray when it has none.
+          tintColor={car.values.notes ? systemColors.label : systemColors.secondaryLabel}
           accessibilityLabel={car.values.notes ? 'Notes' : 'Add notes'}
           hidden={typing !== null}
           onPress={() => router.push(`/car/${car.id}/notes`)}
@@ -171,114 +165,103 @@ export function CarDetails({ car }: { car: CarWithValues }) {
       </Stack.Toolbar>
       <Host style={styles.host} useViewportSizeMeasurement>
         <ZStack alignment="bottomTrailing">
-          <Form
-            modifiers={[
-              scrollDismissesKeyboard('interactively'),
-              ...(watchScroll ? [watchScroll] : []),
-            ]}>
-            <Section
-              modifiers={[
-                listRowBackground('clear'),
-                listRowSeparator('hidden'),
-                // Edge to edge, because the row's rounded corners cut into the text.
-                listSectionMargins({ edges: 'all', length: 0 }),
-                listRowInsets({ top: 2, leading: 20, bottom: 10, trailing: 20 }),
-              ]}>
-              <CarTitle car={car} />
-            </Section>
-            {photos.length > 0 ? (
-              <Section
-                modifiers={[
-                  listRowInsets({ top: 0, leading: 0, bottom: 0, trailing: 0 }),
-                ]}>
-                <TabView
+          <VStack spacing={0}>
+            <CarTitle car={car} />
+            <Form modifiers={[scrollDismissesKeyboard('interactively')]}>
+              {photos.length > 0 ? (
+                <Section
                   modifiers={[
-                    tabViewStyle({
-                      type: 'page',
-                      indexDisplayMode: photos.length > 1 ? 'always' : 'never',
-                    }),
-                    frame({ maxWidth: Infinity }),
-                    frame({ height: galleryHeight }),
-                    clipShape('roundedRectangle', 10),
+                    listRowInsets({ top: 0, leading: 0, bottom: 0, trailing: 0 }),
                   ]}>
-                  {photos.map((photo) => (
-                    <TabView.Tab key={photo.id} value={photo.id}>
-                      {/* A native button, so a swipe to the next photo isn't also a tap. */}
-                      <Button
-                        onPress={() => openPhoto(photo.id)}
-                        modifiers={[buttonStyle('plain'), accessibilityLabel('Open photo')]}>
-                        <RNHostView matchContents>
-                          <Image
-                            source={photoSource(photo.file_path)}
-                            style={{
-                              width: galleryWidth,
-                              height: galleryHeight,
-                              borderRadius: 10,
-                              backgroundColor: systemColors.photoPlaceholder,
-                            }}
-                            contentFit="cover"
-                            transition={150}
-                          />
-                        </RNHostView>
-                      </Button>
-                    </TabView.Tab>
-                  ))}
-                </TabView>
-              </Section>
-            ) : null}
-            {carSections(car, editing).map((section) => {
-              if (section.key === 'maintenance') {
-                return <TodoSection key={section.key} car={car} title={section.title} />;
-              }
-
-              return (
-                <Section key={section.key} title={section.title}>
-                  {section.rows.map((row) => {
-                    if ('calculated' in row) {
-                      return <CalculatedFieldRow key={row.key} row={row.calculated} />;
-                    }
-
-                    return (
-                      <Fragment key={row.key}>
-                        <FieldRow
-                          car={car}
-                          fieldKey={row.key}
-                          filled={row.filled}
-                          partName={partNames[row.key]}
-                          onTyping={changeTyping}
-                        />
-                        {row.key === 'servo_id' && row.filled && specs ? (
-                          <LabeledContent label={specs.label}>
-                            <Text modifiers={[monospacedDigit()]}>{specs.value}</Text>
-                          </LabeledContent>
-                        ) : null}
-                      </Fragment>
-                    );
-                  })}
-                </Section>
-              );
-            })}
-            {editing ? (
-              <Section>
-                <Button
-                  onPress={() => router.push(`/car/${car.id}/value/new`)}
-                  modifiers={[buttonStyle('plain')]}>
-                  <Text
+                  <TabView
                     modifiers={[
-                      foregroundStyle(accentHex()),
-                      frame({ maxWidth: Infinity, alignment: 'leading' }),
-                      contentShape(shapes.rectangle()),
+                      tabViewStyle({
+                        type: 'page',
+                        indexDisplayMode: photos.length > 1 ? 'always' : 'never',
+                      }),
+                      frame({ maxWidth: Infinity }),
+                      frame({ height: galleryHeight }),
+                      clipShape('roundedRectangle', 10),
                     ]}>
-                    New value
-                  </Text>
-                </Button>
+                    {photos.map((photo) => (
+                      <TabView.Tab key={photo.id} value={photo.id}>
+                        {/* A native button, so a swipe to the next photo isn't also a tap. */}
+                        <Button
+                          onPress={() => openPhoto(photo.id)}
+                          modifiers={[buttonStyle('plain'), accessibilityLabel('Open photo')]}>
+                          <RNHostView matchContents>
+                            <Image
+                              source={photoSource(photo.file_path)}
+                              style={{
+                                width: galleryWidth,
+                                height: galleryHeight,
+                                borderRadius: 10,
+                                backgroundColor: systemColors.photoPlaceholder,
+                              }}
+                              contentFit="cover"
+                              transition={150}
+                            />
+                          </RNHostView>
+                        </Button>
+                      </TabView.Tab>
+                    ))}
+                  </TabView>
+                </Section>
+              ) : null}
+              {carSections(car, editing).map((section) => {
+                if (section.key === 'maintenance') {
+                  return <TodoSection key={section.key} car={car} title={section.title} />;
+                }
+
+                return (
+                  <Section key={section.key} title={section.title}>
+                    {section.rows.map((row) => {
+                      if ('calculated' in row) {
+                        return <CalculatedFieldRow key={row.key} row={row.calculated} />;
+                      }
+
+                      return (
+                        <Fragment key={row.key}>
+                          <FieldRow
+                            car={car}
+                            fieldKey={row.key}
+                            filled={row.filled}
+                            partName={partNames[row.key]}
+                            onTyping={changeTyping}
+                          />
+                          {row.key === 'servo_id' && row.filled && specs ? (
+                            <LabeledContent label={specs.label}>
+                              <Text modifiers={[monospacedDigit()]}>{specs.value}</Text>
+                            </LabeledContent>
+                          ) : null}
+                        </Fragment>
+                      );
+                    })}
+                  </Section>
+                );
+              })}
+              {editing ? (
+                <Section>
+                  <Button
+                    onPress={() => router.push(`/car/${car.id}/value/new`)}
+                    modifiers={[buttonStyle('plain')]}>
+                    <Text
+                      modifiers={[
+                        foregroundStyle(accentHex()),
+                        frame({ maxWidth: Infinity, alignment: 'leading' }),
+                        contentShape(shapes.rectangle()),
+                      ]}>
+                      New value
+                    </Text>
+                  </Button>
+                </Section>
+              ) : null}
+              {/* Room to scroll the last row clear of the button. */}
+              <Section modifiers={[listRowBackground('clear'), listRowSeparator('hidden')]}>
+                <Spacer modifiers={[frame({ height: 44 })]} />
               </Section>
-            ) : null}
-            {/* Room to scroll the last row clear of the button. */}
-            <Section modifiers={[listRowBackground('clear'), listRowSeparator('hidden')]}>
-              <Spacer modifiers={[frame({ height: 44 })]} />
-            </Section>
-          </Form>
+            </Form>
+          </VStack>
           {/* While typing, the bar's own Done is the only one. */}
           {typing ? null : (
             <Button
@@ -299,15 +282,20 @@ export function CarDetails({ car }: { car: CarWithValues }) {
   );
 }
 
-/** The name in the large title style, with the calculated speed beside it. */
+/** The name in the large title style, with the calculated speed beside it. It stays put while the values scroll. */
 function CarTitle({ car }: { car: CarWithValues }) {
   const speed = topSpeedStat(car.values);
 
   return (
-    <HStack spacing={12} alignment="firstTextBaseline">
+    <HStack
+      spacing={12}
+      alignment="firstTextBaseline"
+      modifiers={[padding({ top: 2, leading: 20, bottom: 10, trailing: 20 })]}>
       <Text
         modifiers={[
           font({ textStyle: 'largeTitle', weight: 'bold' }),
+          lineLimit(2),
+          minimumScaleFactor(0.7),
           frame({ maxWidth: Infinity, alignment: 'leading' }),
           accessibilityAddTraits(['isHeader']),
         ]}>

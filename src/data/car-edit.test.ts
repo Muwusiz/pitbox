@@ -3,7 +3,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { saveFieldInput, setCarField, stepField } from './car-edit';
+import { saveFieldInput, saveTypedSoFar, setCarField, stepField } from './car-edit';
 import { carSections, hasDetails } from './car-sections';
 import { todayDateString } from './edit';
 import { MAX_NOTES_LENGTH } from './fields';
@@ -78,6 +78,23 @@ describe('saveFieldInput', () => {
     saveFieldInput(db, id, 'best_speed_kmh', '');
     expect(values()).toEqual({});
   });
+});
+
+it('saves typing so far, but not half-typed or empty text', () => {
+  const { db, id, values, changes } = setup();
+
+  saveTypedSoFar(db, id, 'motor_kv', '20');
+  expect(values()?.motor_kv).toBe('20');
+  saveTypedSoFar(db, id, 'motor_kv', '2050');
+  expect(values()?.motor_kv).toBe('2050');
+
+  const before = changes();
+
+  saveTypedSoFar(db, id, 'motor_kv', '2050');
+  saveTypedSoFar(db, id, 'motor_kv', '2050.');
+  saveTypedSoFar(db, id, 'motor_kv', '');
+  expect(values()?.motor_kv).toBe('2050');
+  expect(changes()).toBe(before);
 });
 
 it('steps counts, starting an empty cell count at 3S', () => {
