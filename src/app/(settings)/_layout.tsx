@@ -45,16 +45,6 @@ export default function SettingsLayout() {
         }}
       />
       <Stack.Screen
-        name="volts"
-        options={{
-          title: 'Volts per cell',
-          headerLargeTitle: false,
-          presentation: 'formSheet',
-          sheetAllowedDetents: [0.5],
-          sheetExpandsWhenScrolledToEdge: false,
-        }}
-      />
-      <Stack.Screen
         name="share"
         options={{
           title: 'Share this garage',

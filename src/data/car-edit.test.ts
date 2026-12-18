@@ -91,11 +91,36 @@ it('steps counts, starting an empty cell count at 3S', () => {
   expect(values()?.pinion).toBeUndefined();
 });
 
+it('types and steps volts per cell, starting an empty one at 3.75 V', () => {
+  const { db, id, values } = setup();
+
+  stepField(db, id, 'volts_per_cell', 1);
+  expect(values()?.volts_per_cell).toBe('3.8');
+  stepField(db, id, 'volts_per_cell', -1);
+  stepField(db, id, 'volts_per_cell', -1);
+  expect(values()?.volts_per_cell).toBe('3.7');
+
+  expect(saveFieldInput(db, id, 'volts_per_cell', '4.35')).toBe('4.35');
+  stepField(db, id, 'volts_per_cell', 1);
+  expect(values()?.volts_per_cell).toBe('4.35');
+
+  // A typo like 37 isn't saved.
+  saveFieldInput(db, id, 'volts_per_cell', '37');
+  expect(values()?.volts_per_cell).toBe('4.35');
+});
+
 it('splits a car into sections', () => {
   const { db, id } = setup();
 
   expect(hasDetails(getCar(db, id)!)).toBe(false);
-  expect(carSections(getCar(db, id)!, false).map((section) => section.key)).toEqual(['maintenance']);
+  // Volts per cell is always on the screen, so Electronics shows even on an empty car.
+  expect(carSections(getCar(db, id)!, false).map((section) => section.key)).toEqual([
+    'maintenance',
+    'electronics',
+  ]);
+  expect(carSections(getCar(db, id)!, false)[1].rows).toEqual([
+    { key: 'volts_per_cell', filled: false },
+  ]);
 
   setCarField(db, id, 'pinion', '10');
   setCarField(db, id, 'spur', '20');

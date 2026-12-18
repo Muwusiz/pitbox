@@ -4,7 +4,7 @@
  *
  *   FDR        = (spur ÷ pinion) × transmission ratio
  *   Rollout    = π × tire OD (mm) ÷ FDR, the distance per motor turn
- *   Voltage    = cell count × volts per cell
+ *   Voltage    = cell count × the car's volts per cell
  *   Motor rpm  = kV × voltage
  *   Wheel rpm  = motor rpm ÷ FDR
  *   km/h       = wheel rpm × π × tire OD (mm) × 60 ÷ 1,000,000
@@ -12,7 +12,19 @@
  */
 import { parseNumber } from './fields';
 
-export const DEFAULT_VOLTS_PER_CELL = 3.7;
+/** Used for a car that has no volts per cell of its own. */
+export const DEFAULT_VOLTS_PER_CELL = 3.75;
+export const MIN_VOLTS_PER_CELL = 1;
+export const MAX_VOLTS_PER_CELL = 10;
+
+/** A car's own volts per cell, or the default when it has none or it can't be used. */
+export function carVoltsPerCell(values: Record<string, string | undefined> | null | undefined): number {
+  const volts = parseNumber(values?.volts_per_cell);
+
+  return volts !== null && volts >= MIN_VOLTS_PER_CELL && volts <= MAX_VOLTS_PER_CELL
+    ? volts
+    : DEFAULT_VOLTS_PER_CELL;
+}
 
 export const KM_PER_MPH = 1.609344;
 
@@ -139,12 +151,12 @@ export interface CarCalculation {
 }
 
 /**
- * Work out everything the car screen shows from stored field values. The
- * Settings' volts-per-cell value is passed in; 3.7 V is the app default.
+ * Work out everything the car screen shows from stored field values, with the
+ * car's own volts per cell.
  */
 export function calcForCar(
   values: Record<string, string | undefined> | null | undefined,
-  voltsPerCell: number = DEFAULT_VOLTS_PER_CELL
+  voltsPerCell: number = carVoltsPerCell(values)
 ): CarCalculation {
   const fields = values ?? {};
 

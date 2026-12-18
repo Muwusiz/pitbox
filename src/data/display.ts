@@ -2,15 +2,15 @@
  * How stored field values look on screen.
  *
  * The database stores canonical units (weight in g, speed in km/h, length in
- * mm), but screens show the units chosen in Settings (`DISPLAY_UNITS`) and use
- * the volts-per-cell setting for voltages and top speed.
+ * mm), but screens show the units chosen in Settings (`DISPLAY_UNITS`). Voltages
+ * and top speeds use each car's own volts per cell.
  */
 import { formatDay } from './dates';
-import { DEFAULT_VOLTS_PER_CELL, calcForCar } from './calc';
+import { DEFAULT_VOLTS_PER_CELL, calcForCar, carVoltsPerCell } from './calc';
 import { customInfo, getField, isCustomKey, parseNumber } from './fields';
 import type { CalculatedKey } from './layout';
 import type { ServoRating } from './servos';
-import { DISPLAY_UNITS, activeSettings, activeVoltsPerCell, type GarageStat } from './settings';
+import { DISPLAY_UNITS, activeSettings, type GarageStat } from './settings';
 import {
   formatCells,
   lengthFromMm,
@@ -51,6 +51,7 @@ const FIELD_LABELS: Record<string, string> = {
   esc_id: 'ESC',
   battery_mah: 'Battery capacity',
   cells: 'Cell count',
+  volts_per_cell: 'Volts per cell',
   receiver: 'Receiver',
   servo_id: 'Steering servo',
   pinion: 'Pinion',
@@ -114,6 +115,21 @@ export function fieldLabel(fieldKey: string): string {
   );
 }
 
+/** Rows that are always on the car screen, with the value used while they're empty. */
+const ALWAYS_SHOWN: Record<string, string> = {
+  volts_per_cell: String(DEFAULT_VOLTS_PER_CELL),
+};
+
+/** Whether the row shows even when it's empty and the car isn't being edited. */
+export function alwaysShown(fieldKey: string): boolean {
+  return fieldKey in ALWAYS_SHOWN;
+}
+
+/** What an empty value's row shows: the default it uses, or undefined for "Not set". */
+export function emptyValueText(fieldKey: string): string | undefined {
+  return ALWAYS_SHOWN[fieldKey];
+}
+
 /** A short hint for fields that aren't obvious, or undefined. */
 export function fieldHint(fieldKey: string): string | undefined {
   return FIELD_HINTS[fieldKey];
@@ -121,11 +137,13 @@ export function fieldHint(fieldKey: string): string | undefined {
 
 /**
  * Turn one stored value into what the screen shows, converted to the display
- * units. Values that can't be parsed are shown as they were stored.
+ * units. Values that can't be parsed are shown as they were stored. The car's
+ * other values give a cell count its voltage.
  */
 export function formatFieldValue(
   fieldKey: string,
-  storedValue: string | null | undefined
+  storedValue: string | null | undefined,
+  carValues?: Record<string, string | undefined> | null
 ): FormattedFieldValue {
   const raw = (storedValue ?? '').trim();
 
@@ -151,7 +169,7 @@ export function formatFieldValue(
         return { value: raw };
       }
 
-      const formatted = formatCells(cells, activeVoltsPerCell());
+      const formatted = formatCells(cells, carVoltsPerCell(carValues));
 
       return formatted.voltage
         ? { value: formatted.label, detail: formatted.voltage }
@@ -179,6 +197,11 @@ export function formatFieldValue(
       return speed === null
         ? { value: raw }
         : { value: withDecimals(speed, 1), unit: DISPLAY_UNITS.speed };
+    }
+    case 'volts_per_cell': {
+      const volts = parseNumber(raw);
+
+      return volts === null ? { value: raw } : { value: trimmed(volts, 2), unit: 'V' };
     }
     case 'motor_kv': {
       const kv = parseNumber(raw);
@@ -211,7 +234,7 @@ export function formatFieldValue(
 export function calculatedRows(
   values: Record<string, string | undefined> | null | undefined
 ): CalculatedRow[] {
-  const calculation = calcForCar(values, activeVoltsPerCell());
+  const calculation = calcForCar(values);
   const rows: CalculatedRow[] = [];
 
   if (calculation.fdr !== null) {
@@ -257,7 +280,7 @@ export interface CarStat {
 
 /** The calculated top speed, if the car has every value it needs. */
 export function topSpeedStat(values: Record<string, string | undefined>): CarStat | null {
-  const { topSpeedKmh } = calcForCar(values, activeVoltsPerCell());
+  const { topSpeedKmh } = calcForCar(values);
   const speed = speedFromKmh(topSpeedKmh, DISPLAY_UNITS.speed);
 
   return speed === null
@@ -279,7 +302,7 @@ export function carStats(
 ): CarStat[] {
   const source = values ?? {};
   const stats: CarStat[] = [];
-  const calculation = calcForCar(source, activeVoltsPerCell());
+  const calculation = calcForCar(source);
 
   for (const stat of activeSettings.garageStats) {
     switch (stat) {
@@ -292,7 +315,7 @@ export function carStats(
         break;
       }
       case 'voltage': {
-        const formatted = formatCells(parseNumber(source.cells), activeVoltsPerCell());
+        const formatted = formatCells(parseNumber(source.cells), carVoltsPerCell(source));
 
         // The pack voltage sits under the cell count, so it needs no other label.
         if (formatted.label !== '') {

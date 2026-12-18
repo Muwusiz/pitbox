@@ -4,7 +4,7 @@
  *
  * `activeSettings` holds the values screens use right now. The store refreshes
  * it from the database when the app opens and after every change, so display
- * code can read it (through `DISPLAY_UNITS` and `activeVoltsPerCell()`) without
+ * code can read it (through `DISPLAY_UNITS`) without
  * each screen passing settings around.
  */
 import { allCustomFields, type CustomField } from './custom-fields';
@@ -49,7 +49,6 @@ export interface Units {
 
 export interface AppSettings {
   units: Units;
-  voltsPerCell: number;
   /** A system color name from ACCENT_COLORS. */
   accentColor: string;
   /** The car screen's sections and the rows in each. */
@@ -120,33 +119,8 @@ export const GARAGE_STAT_SUMMARY_LABELS: Record<GarageStat, string> = {
   weight: 'Weight',
 };
 
-export const MIN_VOLTS_PER_CELL = 1;
-export const MAX_VOLTS_PER_CELL = 10;
-
-/** Parse a typed volts-per-cell value; null when it is not a number from 1 to 10. */
-export function parseVoltsPerCellInput(input: string): number | null {
-  const trimmed = input.trim();
-
-  if (trimmed === '') {
-    return null;
-  }
-
-  const value = Number(trimmed);
-
-  if (
-    !Number.isFinite(value) ||
-    value < MIN_VOLTS_PER_CELL ||
-    value > MAX_VOLTS_PER_CELL
-  ) {
-    return null;
-  }
-
-  return value;
-}
-
 export const DEFAULT_SETTINGS: AppSettings = {
   units: { speed: 'mph', weight: 'lb', torque: 'oz-in', length: 'mm' },
-  voltsPerCell: 3.7,
   accentColor: 'blue',
   carLayout: completeLayout(null),
   customFields: [],
@@ -190,7 +164,6 @@ function pickList<T extends string>(
 
 /** Every setting, from prefs with defaults filled in. Bad stored values fall back. */
 export function readSettings(db: Db): AppSettings {
-  const volts = Number(getPref(db, 'volts_per_cell'));
   const customFields = allCustomFields(db);
 
   return {
@@ -200,10 +173,6 @@ export function readSettings(db: Db): AppSettings {
       torque: pick(getPref(db, 'unit_torque'), TORQUE_UNITS, DEFAULT_SETTINGS.units.torque),
       length: pick(getPref(db, 'unit_length'), LENGTH_UNITS, DEFAULT_SETTINGS.units.length),
     },
-    voltsPerCell:
-      getPref(db, 'volts_per_cell') !== null && Number.isFinite(volts) && volts > 0 && volts <= 10
-        ? volts
-        : DEFAULT_SETTINGS.voltsPerCell,
     accentColor: pick(
       getPref(db, 'accent_color'),
       ACCENT_COLORS.map((color) => color.name),
@@ -247,7 +216,6 @@ export const DISPLAY_UNITS: Units = activeSettings.units;
 /** Copy `next` into `activeSettings` in place, so `DISPLAY_UNITS` stays the same object. */
 export function applySettings(next: AppSettings): void {
   Object.assign(activeSettings.units, next.units);
-  activeSettings.voltsPerCell = next.voltsPerCell;
   activeSettings.accentColor = next.accentColor;
   activeSettings.carLayout = next.carLayout;
   activeSettings.customFields = next.customFields;
@@ -255,10 +223,6 @@ export function applySettings(next: AppSettings): void {
   activeSettings.garageStats = [...next.garageStats];
   activeSettings.coverPhoto = next.coverPhoto;
   activeSettings.photoQuality = next.photoQuality;
-}
-
-export function activeVoltsPerCell(): number {
-  return activeSettings.voltsPerCell;
 }
 
 /** The accent color's hex value. */

@@ -46,7 +46,8 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | Electronics | Motor kV | Number |
 | Electronics | ESC | Picked from the ESC library |
 | Electronics | Battery capacity | Number (mAh) |
-| Electronics | Cell count | − / + buttons (1S–12S, LiPo only). Shown as "6S", with the voltage under it in secondary text ("22.2 V") |
+| Electronics | Cell count | − / + buttons (1S–12S, LiPo only). Shown as "6S", with the voltage under it in secondary text ("22.5 V") |
+| Electronics | Volts per cell | Typed, or − / + in 0.05 V steps (3.00–4.35 V). Always on the car screen; empty means 3.75 V |
 | Electronics | Receiver | Text |
 | Servo | Steering servo | Picked from the servo library, or from another car's servo |
 | Gearing | Pinion | Number (teeth) |
@@ -62,7 +63,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 | (top right) | Notes | Free text, as long as you like, separate from the to-dos. A button beside the … menu opens it in a sheet; its icon shows whether there are any. |
 | Maintenance | To-do list | List of items, each with text, done/not done, date added. Ticked items move to a collapsed "Done" group. Hold and drag to rearrange; new items go last. |
 
-**Battery:** one battery spec per car: total cell count and mAh. When two packs run in series (2×3S), you enter the combined total (6S). Voltage is always cell count × the volts-per-cell setting.
+**Battery:** one battery spec per car: total cell count and mAh. When two packs run in series (2×3S), you enter the combined total (6S). Voltage is always cell count × the car's volts per cell (3.75 V unless the car has its own).
 
 **One motor, one ESC and one steering servo** per car. (Dual-motor builds just record one.)
 
@@ -99,7 +100,6 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - **Photo quality:** Smaller (1280 px), Standard (2048 px, default) or Best (4096 px). Applies to new photos. Originals stay in the Photos library.
 - **Free up space:** permanently removes deleted photos older than 30 days. Until then, deleted photos stay so their deletion can be undone.
 - Settings are personal preferences for that phone and are not part of revision history.
-- **Volts per cell** for the top speed calculation: 3.7 V by default, set to any value you want (for example 4.2 for a full charge).
 - **Export data / Import data** (below).
 
 ### Import and export
@@ -112,7 +112,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 ```
 Final drive ratio (FDR) = (spur ÷ pinion) × transmission ratio
 Rollout                 = π × tire OD ÷ FDR (distance per motor turn)
-Voltage                 = cell count × volts per cell (LiPo; 3.7 V default, adjustable in Settings)
+Voltage                 = cell count × volts per cell (set on each car; 3.75 V when empty)
 Motor rpm               = kV × voltage
 Wheel rpm               = motor rpm ÷ FDR
 Top speed (mph)         = wheel rpm × π × tire OD (mm) × 60 ÷ 1,609,344
@@ -144,7 +144,7 @@ servo_ratings   servo_id, voltage, speed_s60, torque_oz_in
 escs            id, brand, model, builtin, created_at
 meta            schema_version, last_export_at
 ```
-Device preferences (not in the database): car screen layout, list stats, units, volts per cell.
+Device preferences (not in the database): car screen layout, list stats, units.
 The garage list order is part of the car data (`sort_order`), so it survives export and import.
 
 ## 5. Later versions
@@ -166,7 +166,7 @@ Dual motors / second ESC, tutorial or walkthrough screens, backup reminders, pur
 4. **Pick servo / Pick ESC** — searchable native list, "Add new" at the top.
 5. **Library** — its own tab between To-dos and Settings, with a switch between ESCs and servos.
 6. **History** — a car's changes, newest first, each with Undo. Deleted cars are listed in a "Recently deleted" area to restore.
-7. **Settings** — in this order: appearance (accent color, list stats, car screen layout), units, volts per cell, photos (cover photo mode, quality, free up space), data (export, import, Recently Deleted), shared garage, version.
+7. **Settings** — in this order: appearance (accent color, list stats, car screen layout), units, photos (cover photo mode, quality, free up space), data (export, import, Recently Deleted), shared garage, version.
 
 First launch shows an empty garage ("No cars yet" + "Add car"). No tutorial screens: clear empty states, plain labels and field hints do the explaining.
 

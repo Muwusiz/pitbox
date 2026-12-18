@@ -44,7 +44,13 @@ import { useState, type ReactNode } from 'react';
 
 import { setCarField, stepField } from '@/data/car-edit';
 import type { CarRow } from '@/data/car-sections';
-import { fieldHint, fieldLabel, formatFieldValue, type CalculatedRow } from '@/data/display';
+import {
+  emptyValueText,
+  fieldHint,
+  fieldLabel,
+  formatFieldValue,
+  type CalculatedRow,
+} from '@/data/display';
 import {
   CUSTOM_PITCH,
   DEFAULT_CELLS,
@@ -162,7 +168,7 @@ export function FieldRow({ car, fieldKey, filled, partName, onTyping }: FieldRow
   }
 
   if (kind === 'cells') {
-    const shown = formatFieldValue(fieldKey, stored);
+    const shown = formatFieldValue(fieldKey, stored, car.values);
 
     return clearable(
       <HStack spacing={8} alignment="center">
@@ -344,7 +350,7 @@ function ValueField({
     <TextField
       ref={onField}
       text={text}
-      placeholder={NOT_SET}
+      placeholder={emptyValueText(fieldKey) ?? NOT_SET}
       onTextChange={onTextChange}
       onFocusChange={(focused) => {
         if (!focused) {

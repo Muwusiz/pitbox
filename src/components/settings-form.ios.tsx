@@ -8,17 +8,14 @@ import {
   Picker,
   Section,
   Spacer,
-  Stepper,
   Text,
 } from '@expo/ui/swift-ui';
 import {
-  accessibilityLabel,
   buttonStyle,
   contentShape,
   font,
   foregroundStyle,
   frame,
-  labelsHidden,
   monospacedDigit,
   multilineTextAlignment,
   pickerStyle,
@@ -237,8 +234,6 @@ export function SettingsForm() {
       .map((stat) => GARAGE_STAT_SUMMARY_LABELS[stat])
       .filter((label) => label !== undefined)
       .join(', ') || 'None';
-  const stepperValue = Math.min(435, Math.max(300, Math.round(settings.voltsPerCell * 100)));
-
   const saveSetting = (key: PrefKey, value: string | number | string[] | null) => {
     mutate((current) => writeSetting(current, key, value));
   };
@@ -426,42 +421,6 @@ export function SettingsForm() {
             options={LENGTH_OPTIONS}
             onChange={(value) => saveSetting('unit_length', value)}
           />
-        </Section>
-        <Section
-          title="Battery"
-          footer={
-            <Text modifiers={footerStyle}>
-              Used for pack voltage, motor RPM and calculated top speed. 3.7 V is nominal; 4.2 V is a full
-              charge.
-            </Text>
-          }>
-          <HStack spacing={8} alignment="center">
-            <Button onPress={() => router.push('/volts')} modifiers={[buttonStyle('plain')]}>
-              <HStack spacing={8} modifiers={[contentShape(shapes.rectangle())]}>
-                <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(primary)]}>
-                  Volts per cell
-                </Text>
-                <Spacer />
-                <Text
-                  modifiers={[
-                    font({ textStyle: 'body' }),
-                    foregroundStyle(secondary),
-                    monospacedDigit(),
-                  ]}>
-                  {`${String(settings.voltsPerCell)} V`}
-                </Text>
-              </HStack>
-            </Button>
-            <Stepper
-              label=""
-              value={stepperValue}
-              min={300}
-              max={435}
-              step={5}
-              onValueChange={(next) => saveSetting('volts_per_cell', Math.round(next) / 100)}
-              modifiers={[labelsHidden(), accessibilityLabel('Volts per cell')]}
-            />
-          </HStack>
         </Section>
         <Section
           title="Photos"

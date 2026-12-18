@@ -32,6 +32,7 @@ export type FieldUnit =
   | 'ratio'
   | 'teeth'
   | 'S'
+  | 'V'
   | 'date';
 
 export interface FieldDef {
@@ -49,6 +50,7 @@ export const FIELDS = [
   { key: 'esc_id', section: 'electronics', kind: 'ref' },
   { key: 'battery_mah', section: 'electronics', kind: 'number', unit: 'mAh' },
   { key: 'cells', section: 'electronics', kind: 'cells', unit: 'S' },
+  { key: 'volts_per_cell', section: 'electronics', kind: 'number', unit: 'V' },
   { key: 'receiver', section: 'electronics', kind: 'text' },
   { key: 'servo_id', section: 'servo', kind: 'ref' },
   { key: 'pinion', section: 'gearing', kind: 'integer', unit: 'teeth' },

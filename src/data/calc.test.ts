@@ -154,8 +154,13 @@ describe('calcForCar', () => {
     expect(calculation.topSpeedKmh).toBeCloseTo(146.6, 1);
   });
 
-  it('uses 3.7 V per cell by default', () => {
-    expect(calcForCar(values)).toEqual(calcForCar(values, 3.7));
+  it('uses 3.75 V per cell when the car has no value of its own', () => {
+    expect(calcForCar(values)).toEqual(calcForCar(values, 3.75));
+    expect(calcForCar({ ...values, volts_per_cell: '50' })).toEqual(calcForCar(values, 3.75));
+  });
+
+  it("uses the car's own volts per cell", () => {
+    expect(calcForCar({ ...values, volts_per_cell: '4.2' })).toEqual(calcForCar(values, 4.2));
   });
 
   it('returns nulls for missing or blank values', () => {
@@ -179,7 +184,7 @@ describe('calcForCar', () => {
     const calculation = calcForCar({ spur: '46', pinion: '16', trans_ratio: '2.85', cells: '6' });
 
     expect(calculation.fdr).toBeCloseTo(8.19375, 6);
-    expect(calculation.voltage).toBeCloseTo(22.2, 10);
+    expect(calculation.voltage).toBeCloseTo(22.5, 10);
     expect(calculation.topSpeedKmh).toBeNull();
   });
 });

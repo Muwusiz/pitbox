@@ -169,20 +169,8 @@ export function SettingsForm() {
       .map((stat) => GARAGE_STAT_SUMMARY_LABELS[stat])
       .filter((label) => label !== undefined)
       .join(', ') || 'None';
-  const clampVolts = Math.min(4.35, Math.max(3, settings.voltsPerCell));
-
   const saveSetting = (key: PrefKey, value: string | number | string[] | null) => {
     mutate((current) => writeSetting(current, key, value));
-  };
-
-  const stepVolts = (delta: number) => {
-    const next = Math.min(4.35, Math.max(3, Math.round((clampVolts + delta) * 100) / 100));
-
-    if (next === settings.voltsPerCell) {
-      return;
-    }
-
-    saveSetting('volts_per_cell', next);
   };
 
   const freeUpSpace = () => {
@@ -340,53 +328,6 @@ export function SettingsForm() {
             onChange={(value) => saveSetting('unit_length', value)}
           />
         </View>
-      </View>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Battery</Text>
-        <View style={styles.group}>
-          <View style={styles.row}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/volts')}
-              hitSlop={8}>
-              <Text style={styles.label}>Volts per cell</Text>
-            </Pressable>
-            <View style={styles.trailing}>
-              <Text style={styles.value}>{`${String(settings.voltsPerCell)} V`}</Text>
-              <View style={styles.stepper}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Decrease volts per cell"
-                  accessibilityState={{ disabled: clampVolts <= 3 }}
-                  disabled={clampVolts <= 3}
-                  onPress={() => stepVolts(-0.05)}
-                  style={({ pressed }) => [
-                    styles.stepButton,
-                    clampVolts <= 3 && styles.disabled,
-                    pressed && styles.pressed,
-                  ]}>
-                  <Text style={styles.stepLabel}>−</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Increase volts per cell"
-                  accessibilityState={{ disabled: clampVolts >= 4.35 }}
-                  disabled={clampVolts >= 4.35}
-                  onPress={() => stepVolts(0.05)}
-                  style={({ pressed }) => [
-                    styles.stepButton,
-                    clampVolts >= 4.35 && styles.disabled,
-                    pressed && styles.pressed,
-                  ]}>
-                  <Text style={styles.stepLabel}>+</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        </View>
-        <Text style={styles.footer}>
-          Used for pack voltage, motor RPM and calculated top speed. 3.7 V is nominal; 4.2 V is a full charge.
-        </Text>
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Photos</Text>
@@ -565,25 +506,6 @@ const styles = StyleSheet.create({
   chevron: {
     fontSize: 20,
     color: systemColors.secondaryLabel,
-  },
-  stepper: {
-    flexDirection: 'row',
-    gap: 4,
-  },
-  stepButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    backgroundColor: 'rgba(118, 118, 128, 0.24)',
-  },
-  stepLabel: {
-    fontSize: 22,
-    color: systemColors.label,
-  },
-  disabled: {
-    opacity: 0.4,
   },
   separator: {
     height: StyleSheet.hairlineWidth,

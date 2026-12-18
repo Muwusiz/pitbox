@@ -57,6 +57,9 @@ export interface CustomItem {
 
 const CUSTOM_KEY = /^custom-[\w-]+$/;
 
+/** Values added after layouts could be changed, and the value each one goes after. */
+const ADDED_AFTER: readonly (readonly [LayoutItem, LayoutItem])[] = [['volts_per_cell', 'cells']];
+
 export const DEFAULT_LAYOUT: readonly (LayoutSection & { key: BuiltInSectionKey })[] = [
   { key: 'maintenance', items: [] },
   { key: 'car', items: itemsFor('car') },
@@ -132,6 +135,17 @@ export function completeLayout(
   }
 
   const restoreAll = !keepRemoved || !layout.some(holdsValues);
+
+  // A value added in a later version goes right after the one it follows,
+  // wherever that one was moved.
+  for (const [item, before] of ADDED_AFTER) {
+    const holder = layout.find((entry) => entry.items.includes(before));
+
+    if (!placed.has(item) && holder) {
+      holder.items.splice(holder.items.indexOf(before) + 1, 0, item);
+      placed.add(item);
+    }
+  }
 
   for (const section of DEFAULT_LAYOUT) {
     const missing = section.items.filter((item) => !placed.has(item));

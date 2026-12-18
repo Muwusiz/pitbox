@@ -48,6 +48,22 @@ describe('completeLayout', () => {
     expect(layout[5].items).toEqual(['best_speed_kmh', 'fdr', 'rollout', 'motor_rpm', 'top_speed']);
   });
 
+  it('puts volts per cell under the cell count, wherever that was moved', () => {
+    const layout = completeLayout(
+      [
+        { key: 'car', items: ['cells', 'weight_g'] },
+        { key: 'electronics', items: ['motor', 'motor_kv', 'esc_id', 'battery_mah', 'receiver'] },
+      ],
+      true
+    );
+
+    expect(layout.find((section) => section.key === 'car')?.items).toEqual([
+      'cells',
+      'volts_per_cell',
+      'weight_g',
+    ]);
+  });
+
   it('reads a stored layout, an older section order, or nothing usable', () => {
     const usual = completeLayout(null);
 

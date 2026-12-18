@@ -4,7 +4,13 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { saveFieldInput, setCarField, stepField } from '@/data/car-edit';
 import type { CarRow } from '@/data/car-sections';
-import { fieldHint, fieldLabel, formatFieldValue, type CalculatedRow } from '@/data/display';
+import {
+  emptyValueText,
+  fieldHint,
+  fieldLabel,
+  formatFieldValue,
+  type CalculatedRow,
+} from '@/data/display';
 import { initialFieldInput, stepFieldInfo, unitForField } from '@/data/edit';
 import { getField } from '@/data/fields';
 import type { CarWithValues } from '@/data/repo';
@@ -55,7 +61,7 @@ export function FieldRow({
   );
 
   const step = (delta: number) => mutate((db) => stepField(db, car.id, fieldKey, delta));
-  const shown = formatFieldValue(fieldKey, stored);
+  const shown = formatFieldValue(fieldKey, stored, car.values);
 
   return (
     <>
@@ -86,6 +92,7 @@ export function FieldRow({
         ) : (
           <ValueInput
             label={name}
+            placeholder={emptyValueText(fieldKey)}
             shown={initialFieldInput(fieldKey, stored)}
             onSave={(text) => mutate((db) => saveFieldInput(db, car.id, fieldKey, text))}
           />
@@ -121,10 +128,12 @@ export function FieldRow({
 
 function ValueInput({
   label,
+  placeholder = 'Not set',
   shown,
   onSave,
 }: {
   label: string;
+  placeholder?: string;
   shown: string;
   onSave: (text: string) => void;
 }) {
@@ -135,7 +144,7 @@ function ValueInput({
     <TextInput
       accessibilityLabel={label}
       value={text ?? shown}
-      placeholder="Not set"
+      placeholder={placeholder}
       placeholderTextColor={systemColors.secondaryLabel}
       onChangeText={setText}
       onBlur={() => {

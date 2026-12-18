@@ -8,6 +8,11 @@
  */
 import { DISPLAY_UNITS } from './display';
 import {
+  DEFAULT_VOLTS_PER_CELL,
+  MAX_VOLTS_PER_CELL,
+  MIN_VOLTS_PER_CELL,
+} from './calc';
+import {
   MAX_NOTES_LENGTH,
   customInfo,
   getField,
@@ -45,6 +50,11 @@ export const DEFAULT_CELLS = 3;
 export const TEETH_MIN = 1;
 export const TEETH_MAX = 200;
 
+/** The volts per cell stepper goes 0.05 V at a time, from 3.00 to 4.35 V. */
+const VOLTS_STEPS_PER_VOLT = 20;
+const VOLTS_STEP_MIN = 60;
+const VOLTS_STEP_MAX = 87;
+
 /** The date sits on its own row under the best measured speed. */
 export const BEST_SPEED_DATE_KEY = 'best_speed_date';
 
@@ -57,6 +67,8 @@ export function unitForField(fieldKey: string): string | undefined {
       return 'kV';
     case 'battery_mah':
       return 'mAh';
+    case 'volts_per_cell':
+      return 'V';
     case 'pinion':
     case 'spur':
       return 'T';
@@ -216,6 +228,8 @@ function formatStoredForDisplay(fieldKey: string, raw: string): string {
       return trimmed(value, 0);
     case 'trans_ratio':
       return trimmed(value, 3);
+    case 'volts_per_cell':
+      return trimmed(value, 2);
     default:
       return raw;
   }
@@ -308,6 +322,10 @@ export function parseFieldInput(fieldKey: string, input: string): string | null 
 
           return mm === null ? null : trimmed(mm, 2);
         }
+        case 'volts_per_cell':
+          return value < MIN_VOLTS_PER_CELL || value > MAX_VOLTS_PER_CELL
+            ? null
+            : trimmed(value, 2);
         default:
           return trimmed(value, 4);
       }
@@ -401,6 +419,18 @@ export function stepFieldInfo(
       : { value, min: CELLS_MIN, max: CELLS_MAX };
   }
 
+  if (fieldKey === 'volts_per_cell') {
+    // Counted in steps, so the stepper can move 0.05 V. A car without a value starts at the default.
+    const volts = parsePositiveDecimal((stored ?? '').trim()) ?? DEFAULT_VOLTS_PER_CELL;
+    const steps = Math.round(volts * VOLTS_STEPS_PER_VOLT);
+
+    return {
+      value: Math.min(VOLTS_STEP_MAX, Math.max(VOLTS_STEP_MIN, steps)),
+      min: VOLTS_STEP_MIN,
+      max: VOLTS_STEP_MAX,
+    };
+  }
+
   if (fieldKey === 'pinion' || fieldKey === 'spur') {
     const value = parsePositiveInteger((stored ?? '').trim());
 
@@ -438,7 +468,10 @@ export function stepFieldValue(
     return null;
   }
 
-  return parseFieldInput(fieldKey, String(next));
+  return parseFieldInput(
+    fieldKey,
+    fieldKey === 'volts_per_cell' ? (next / VOLTS_STEPS_PER_VOLT).toFixed(2) : String(next)
+  );
 }
 
 /* -------------------------------------------------------------------------- */

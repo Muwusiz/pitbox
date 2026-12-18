@@ -1,5 +1,5 @@
 /** What each section of the car screen shows, from the layout and the car's values. */
-import { calculatedRows, type CalculatedRow } from './display';
+import { alwaysShown, calculatedRows, type CalculatedRow } from './display';
 import { holdsValues, isCalculated, sectionTitle, type LayoutItem, type LayoutSectionKey } from './layout';
 import type { CarWithValues } from './repo';
 import { activeSettings } from './settings';
@@ -23,7 +23,7 @@ export function hasDetails(car: CarWithValues): boolean {
 
 /**
  * The sections in their chosen order, without the ones that have nothing to show.
- * Rows without a value are only there while editing.
+ * Rows without a value are only there while editing, except the ones that are always shown.
  */
 export function carSections(car: CarWithValues, editing: boolean): CarSection[] {
   const calculated = new Map(calculatedRows(car.values).map((row) => [row.key, row]));
@@ -33,7 +33,7 @@ export function carSections(car: CarWithValues, editing: boolean): CarSection[] 
       if (!isCalculated(item)) {
         const filled = (car.values[item] ?? '').trim() !== '';
 
-        return filled || editing ? [{ key: item, filled }] : [];
+        return filled || editing || alwaysShown(item) ? [{ key: item, filled }] : [];
       }
 
       const row = calculated.get(item);

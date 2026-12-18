@@ -30,7 +30,7 @@ describe('formatFieldValue', () => {
   });
 
   it('shows the cell count with the pack voltage underneath', () => {
-    expect(formatFieldValue('cells', '6')).toEqual({ value: '6S', detail: '22.2 V' });
+    expect(formatFieldValue('cells', '6')).toEqual({ value: '6S', detail: '22.5 V' });
   });
 
   it('converts grams to pounds with one decimal', () => {
@@ -142,8 +142,8 @@ describe('calculatedRows', () => {
     expect(calculatedRows(full)).toEqual([
       { key: 'fdr', label: 'Final drive ratio', value: '6.706' },
       { key: 'rollout', label: 'Rollout', value: '53.9', unit: 'mm' },
-      { key: 'motor_rpm', label: 'Motor RPM', value: '45,510' },
-      { key: 'top_speed', label: 'Top speed', value: '91.4', unit: 'mph' },
+      { key: 'motor_rpm', label: 'Motor RPM', value: '46,125' },
+      { key: 'top_speed', label: 'Top speed', value: '92.6', unit: 'mph' },
     ]);
   });
 
@@ -156,8 +156,8 @@ describe('calculatedRows', () => {
     try {
       expect(calculatedRows(full).slice(1)).toEqual([
         { key: 'rollout', label: 'Rollout', value: '2.12', unit: 'in' },
-        { key: 'motor_rpm', label: 'Motor RPM', value: '45,510' },
-        { key: 'top_speed', label: 'Top speed', value: '147.1', unit: 'km/h' },
+        { key: 'motor_rpm', label: 'Motor RPM', value: '46,125' },
+        { key: 'top_speed', label: 'Top speed', value: '149.1', unit: 'km/h' },
       ]);
     } finally {
       applySettings(DEFAULT_SETTINGS);
@@ -178,11 +178,11 @@ describe('calculatedRows', () => {
     expect(keys).toEqual(['fdr', 'motor_rpm']);
   });
 
-  it('shows motor RPM from kV and cells alone, at the chosen volts per cell', () => {
-    applySettings({ ...DEFAULT_SETTINGS, voltsPerCell: 4.2, garageStats: ['motor_rpm'] });
+  it("shows motor RPM from kV and cells alone, at the car's volts per cell", () => {
+    applySettings({ ...DEFAULT_SETTINGS, garageStats: ['motor_rpm'] });
 
     try {
-      const values = { motor_kv: '2050', cells: '6' };
+      const values = { motor_kv: '2050', cells: '6', volts_per_cell: '4.2' };
 
       expect(calculatedRows(values)).toEqual([
         { key: 'motor_rpm', label: 'Motor RPM', value: '51,660' },
@@ -208,8 +208,8 @@ describe('carStats', () => {
 
   it('shows the four default stats', () => {
     expect(carStats(full)).toEqual([
-      { key: 'top_speed', label: 'Calc. speed', value: '91.4', unit: 'mph' },
-      { key: 'voltage', label: '22.2 V', value: '6S' },
+      { key: 'top_speed', label: 'Calc. speed', value: '92.6', unit: 'mph' },
+      { key: 'voltage', label: '22.5 V', value: '6S' },
       { key: 'motor_kv', label: 'Motor', value: '2050', unit: 'kV' },
       { key: 'fdr', label: 'Final drive', value: '6.71' },
     ]);
@@ -236,15 +236,14 @@ describe('carStats', () => {
     expect(carStats({ motor_kv: '2050' }).map((stat) => stat.key)).toEqual(['motor_kv']);
   });
 
-  it('uses the chosen units and volts per cell', () => {
+  it("uses the chosen units and the car's volts per cell", () => {
     applySettings({
       ...DEFAULT_SETTINGS,
       units: { ...DEFAULT_SETTINGS.units, speed: 'km/h', length: 'in' },
-      voltsPerCell: 4.2,
       garageStats: ['top_speed', 'voltage', 'rollout'],
     });
 
-    expect(carStats(full)).toEqual([
+    expect(carStats({ ...full, volts_per_cell: '4.2' })).toEqual([
       { key: 'top_speed', label: 'Calc. speed', value: '167.0', unit: 'km/h' },
       { key: 'voltage', label: '25.2 V', value: '6S' },
       { key: 'rollout', label: 'Rollout', value: '2.12', unit: 'in' },

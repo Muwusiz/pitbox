@@ -32,7 +32,6 @@ describe('settings', () => {
     const db = setup();
 
     writeSetting(db, 'unit_speed', 'km/h');
-    writeSetting(db, 'volts_per_cell', 4.2);
     writeSetting(db, 'garage_stats', ['best_speed', 'nonsense', 'motor_kv']);
     writeSetting(db, 'section_order', ['gearing', 'car']);
     setPref(db, 'unit_weight', 'stone');
@@ -41,7 +40,6 @@ describe('settings', () => {
     const settings = readSettings(db);
 
     expect(settings.units).toEqual({ speed: 'km/h', weight: 'lb', torque: 'oz-in', length: 'mm' });
-    expect(settings.voltsPerCell).toBe(4.2);
     expect(settings.garageStats).toEqual(['best_speed', 'motor_kv']);
     expect(settings.carLayout.map((section) => section.key)).toEqual([
       'gearing',
@@ -53,13 +51,11 @@ describe('settings', () => {
     ]);
     expect(settings.accentColor).toBe('orange');
 
-    setPref(db, 'volts_per_cell', '-1');
     // 'todos' was a choice in 0.2.0; the card now always shows it.
     setPref(db, 'garage_stats', '["voltage","todos"]');
     expect(readSettings(db).garageStats).toEqual(['voltage']);
     setPref(db, 'garage_stats', 'not json');
 
-    expect(readSettings(db).voltsPerCell).toBe(3.7);
     expect(readSettings(db).garageStats).toEqual(DEFAULT_SETTINGS.garageStats);
   });
 
