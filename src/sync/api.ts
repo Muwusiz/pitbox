@@ -8,6 +8,7 @@ import type {
   RecoverRequest,
   RecoverResponse,
   RecoveryCodeResponse,
+  Report,
 } from './protocol';
 
 export const SERVER_URL =
@@ -32,6 +33,7 @@ const MESSAGES: Record<string, string> = {
   'not-member': "You're not in this garage any more.",
   full: 'That garage is full.',
   'recovery-code': "That recovery code isn't right.",
+  'too-many-reports': 'Too many were sent today. Try again tomorrow.',
   'other-garage': 'That code is for a different garage. Leave this one first.',
 };
 
@@ -177,6 +179,11 @@ export async function makeRecoveryCode(who: Credentials): Promise<string> {
 
 export function makeInvite(who: Credentials): Promise<InviteResponse> {
   return request('POST', `${garageUrl(who.garageId)}/invites`, { headers: authHeader(who) });
+}
+
+/** A problem or an idea, for whoever makes Pitbox. */
+export async function sendReport(report: Report): Promise<void> {
+  await request('POST', `${SERVER_URL}/reports`, { body: report });
 }
 
 /** Null for every garage but the one that can use test versions. */

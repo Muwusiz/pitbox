@@ -72,8 +72,12 @@ describe('saveFieldInput', () => {
     expect(values()).toMatchObject({ best_speed_kmh: '87.23', best_speed_date: todayDateString() });
 
     setCarField(db, id, 'best_speed_kmh', '90', '2026-05-01');
-    saveFieldInput(db, id, 'best_speed_kmh', '60');
+    saveFieldInput(db, id, 'best_speed_kmh', '50');
     expect(values()?.best_speed_date).toBe('2026-05-01');
+
+    // A faster run was set today.
+    saveFieldInput(db, id, 'best_speed_kmh', '60');
+    expect(values()?.best_speed_date).toBe(todayDateString());
 
     saveFieldInput(db, id, 'best_speed_kmh', '');
     expect(values()).toEqual({});

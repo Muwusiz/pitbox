@@ -8,13 +8,13 @@ import {
   stepFieldValue,
   todayDateString,
 } from './edit';
-import type { FieldKey } from './fields';
+import { parseNumber, type FieldKey } from './fields';
 import { getCar, setValue } from './repo';
 
 /**
  * Save what's being typed so far, while the keyboard is still open, so the
  * calculated values and other phones follow along. Text that isn't a value yet,
- * such as "4." or an empty field, waits for the keyboard to close.
+ * such as "." or an empty field, waits for the keyboard to close.
  */
 export function saveTypedSoFar(db: Db, carId: string, fieldKey: FieldKey, input: string): void {
   const car = getCar(db, carId);
@@ -32,7 +32,7 @@ export function saveTypedSoFar(db: Db, carId: string, fieldKey: FieldKey, input:
 
 /**
  * Set or clear one value. The best speed's date goes with the speed: a first
- * speed gets today's, and clearing the speed clears it.
+ * or faster speed gets today's, and clearing the speed clears it.
  */
 export function setCarField(
   db: Db,
@@ -41,13 +41,16 @@ export function setCarField(
   value: string | null,
   date?: string
 ): void {
+  const before = getCar(db, carId)?.values;
+
   setValue(db, carId, fieldKey, value);
 
   if (fieldKey !== 'best_speed_kmh') {
     return;
   }
 
-  const current = getCar(db, carId)?.values[BEST_SPEED_DATE_KEY];
+  const faster = (parseNumber(value) ?? 0) > (parseNumber(before?.best_speed_kmh) ?? 0);
+  const current = faster ? undefined : before?.[BEST_SPEED_DATE_KEY];
 
   setValue(
     db,

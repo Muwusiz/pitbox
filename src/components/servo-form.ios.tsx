@@ -3,7 +3,6 @@ import {
   Form,
   HStack,
   Host,
-  LabeledContent,
   Picker,
   Section,
   SwipeActions,
@@ -30,6 +29,7 @@ import { useRef, useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
 import { PartNameFields } from '@/components/part-name-fields';
+import { UsedBy } from '@/components/used-by';
 import { DISPLAY_UNITS } from '@/data/display';
 import {
   addServo,
@@ -43,7 +43,9 @@ import {
 import { SERVO_SIZES } from '@/data/servo-size';
 import { accentHex } from '@/data/settings';
 import { useCars, useMutate, useServo, useServos } from '@/data/store';
+import { typedNumber } from '@/data/typed-number';
 import { torqueFromKgCm, torqueToKgCm } from '@/data/units';
+import { useOpenCar } from '@/lib/use-open-car';
 
 const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const RED = '#FF453A';
@@ -137,9 +139,7 @@ function parseInputNumber(text: string): ParsedNumber {
     return null;
   }
 
-  const parsed = Number(value);
-
-  return Number.isFinite(parsed) ? parsed : 'invalid';
+  return typedNumber(value) ?? 'invalid';
 }
 
 function sameOptionalNumber(a: number | null, b: number | null): boolean {
@@ -377,6 +377,7 @@ export function ServoForm({
   const servos = useServos();
   const cars = useCars();
   const mutate = useMutate();
+  const openCar = useOpenCar();
   const [initial] = useState(() => buildInitialState(existing));
   const [brand, setBrand] = useState(initial.brand);
   const [model, setModel] = useState(initial.model);
@@ -387,8 +388,7 @@ export function ServoForm({
   const usedBy = servoId
     ? cars
         .filter((car) => car.values.servo_id === servoId)
-        .map((car) => car.name)
-        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
     : [];
 
   const input = buildInput(brand, model, size, ratings);
@@ -492,15 +492,7 @@ export function ServoForm({
               ))}
             </Picker>
           </Section>
-          {servoId && usedBy.length > 0 ? (
-            <Section>
-              <LabeledContent label="Used by">
-                <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(secondary)]}>
-                  {usedBy.join(', ')}
-                </Text>
-              </LabeledContent>
-            </Section>
-          ) : null}
+          {servoId ? <UsedBy cars={usedBy} onOpen={openCar} /> : null}
           <Section
             title="Ratings"
             // Always here, empty or not: adding or removing a footer makes

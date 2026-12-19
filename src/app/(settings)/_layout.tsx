@@ -96,6 +96,16 @@ export default function SettingsLayout() {
       />
       <Stack.Screen name="people" options={{ title: 'People' }} />
       <Stack.Screen name="deleted" options={{ title: 'Recently Deleted' }} />
+      <Stack.Screen
+        name="report/[kind]"
+        options={{
+          title: '',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
     </Stack>
   );
 }

@@ -164,16 +164,6 @@ export function EscLibrary({ onSwitch }: LibraryProps) {
             {section.items.map((esc) => {
               const label = rowLabel(esc);
 
-              if (esc.builtin) {
-                return (
-                  <View key={esc.id} style={styles.row}>
-                    <View style={styles.open}>
-                      <Text style={styles.rowLabel}>{label}</Text>
-                    </View>
-                  </View>
-                );
-              }
-
               return (
                 <View key={esc.id} style={styles.row}>
                   <Pressable
@@ -182,14 +172,16 @@ export function EscLibrary({ onSwitch }: LibraryProps) {
                     style={({ pressed }) => [styles.open, pressed && styles.pressed]}>
                     <Text style={styles.rowLabel}>{label}</Text>
                   </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Delete ${escLabel(esc)}`}
-                    onPress={() => remove(esc)}
-                    hitSlop={8}
-                    style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}>
-                    <Text style={styles.deleteLabel}>Delete</Text>
-                  </Pressable>
+                  {esc.builtin ? null : (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Delete ${escLabel(esc)}`}
+                      onPress={() => remove(esc)}
+                      hitSlop={8}
+                      style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}>
+                      <Text style={styles.deleteLabel}>Delete</Text>
+                    </Pressable>
+                  )}
                 </View>
               );
             })}

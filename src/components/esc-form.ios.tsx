@@ -2,7 +2,6 @@ import {
   Button,
   Form,
   Host,
-  LabeledContent,
   Section,
   Text,
 } from '@expo/ui/swift-ui';
@@ -17,6 +16,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
 import { PartNameFields } from '@/components/part-name-fields';
+import { UsedBy } from '@/components/used-by';
 import {
   addEsc,
   deleteEsc,
@@ -26,10 +26,12 @@ import {
   type EscInput,
 } from '@/data/escs';
 import { useCars, useEsc, useEscs, useMutate } from '@/data/store';
+import { useOpenCar } from '@/lib/use-open-car';
 
-const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 const RED = '#FF453A';
 const errorStyle = [font({ textStyle: 'footnote' }), foregroundStyle(RED)];
+
+const BUILT_IN = "This ESC comes with Pitbox, so its name can't be changed.";
 
 function previewEsc(
   input: EscInput,
@@ -75,6 +77,7 @@ export function EscForm({
   const escs = useEscs();
   const cars = useCars();
   const mutate = useMutate();
+  const openCar = useOpenCar();
   const [initial] = useState(() => ({
     brand: existing?.brand ?? '',
     model: existing?.model ?? '',
@@ -88,14 +91,11 @@ export function EscForm({
   const usedBy = escId
     ? cars
         .filter((car) => car.values.esc_id === escId)
-        .map((car) => car.name)
-        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
     : [];
 
   const input: EscInput = { brand: brand.trim(), model: model.trim() };
-  const live = readOnly
-    ? ({ ok: false, error: "Built-in ESCs can't be edited." } as const)
-    : previewEsc(input, escs, escId);
+  const live = readOnly ? ({ ok: true } as const) : previewEsc(input, escs, escId);
   const changed =
     input.brand !== initial.brand.trim() || input.model !== initial.model.trim();
   const canSave = !readOnly && live.ok && changed;
@@ -165,12 +165,14 @@ export function EscForm({
 
   return (
     <>
-      <Stack.Screen options={{ title: escId ? 'Edit ESC' : 'New ESC' }} />
+      <Stack.Screen options={{ title: readOnly ? 'ESC' : escId ? 'Edit ESC' : 'New ESC' }} />
       <Stack.Toolbar placement="left">
-        <Stack.Toolbar.Button onPress={() => onDone(null)}>Cancel</Stack.Toolbar.Button>
+        <Stack.Toolbar.Button onPress={() => onDone(null)}>
+          {readOnly ? 'Close' : 'Cancel'}
+        </Stack.Toolbar.Button>
       </Stack.Toolbar>
       <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button disabled={!canSave} onPress={save}>
+        <Stack.Toolbar.Button hidden={readOnly} disabled={!canSave} onPress={save}>
           Save
         </Stack.Toolbar.Button>
       </Stack.Toolbar>
@@ -179,7 +181,11 @@ export function EscForm({
           <Section
             footer={
               // Always here: a footer that comes and goes closes the keyboard.
-              <Text modifiers={errorStyle}>{error ?? ''}</Text>
+              readOnly ? (
+                <Text>{BUILT_IN}</Text>
+              ) : (
+                <Text modifiers={errorStyle}>{error ?? ''}</Text>
+              )
             }>
             <PartNameFields
               kind="esc"
@@ -192,15 +198,7 @@ export function EscForm({
               readOnly={readOnly}
             />
           </Section>
-          {escId && !readOnly && usedBy.length > 0 ? (
-            <Section>
-              <LabeledContent label="Used by">
-                <Text modifiers={[font({ textStyle: 'body' }), foregroundStyle(secondary)]}>
-                  {usedBy.join(', ')}
-                </Text>
-              </LabeledContent>
-            </Section>
-          ) : null}
+          {escId ? <UsedBy cars={usedBy} onOpen={openCar} /> : null}
           {escId && !readOnly ? (
             <Section>
               <Button

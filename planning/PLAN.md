@@ -22,11 +22,12 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 ## 2. Version 1 features
 
 ### Garage list (home screen)
-- Scrolling list of cards, one per car: a large photo, with the name, up to 4 key stats (two to a row) and the pending maintenance count beside it.
+- Scrolling list of cards, one per car: a large photo, with the name, up to 4 key stats (two to a row) and the number of open to-dos beside it. A car without a photo has an Add photo button in its place. An empty garage has an Add car button.
 - New cars go at the top by default. Drag and drop to arrange the list however you like; the order is kept.
-- Native iOS search field (Liquid Glass) to find a car by name, motor or ESC.
+- **Search:** one native search field (Liquid Glass) for everything. Words are found in a car's name, motor, ESC, servo, receiver, pitch, notes, to-dos and added values, and each card says what matched. ESCs and servos in the library are listed below the cars. Values work too, alone or together: "6S", "2400 kV", "17T", "pinion 17", "over 60 mph", "50-70 mph", "mod 1", "no photo", "has notes".
+- **Sort:** My order (hold and drag), name, calculated speed, measured speed or number of to-dos. Kept on this phone.
 - Cover photo: the car's first photo, or a different one of its photos each day (a Settings choice).
-- The pending maintenance count always shows when there is any.
+- The number of open to-dos always shows when there are any.
 - Which stats show on the cards is chosen in Settings (calculated top speed, voltage, best measured speed, kV, final drive ratio, rollout, motor RPM, weight).
 - A plus button in the accent color at the top right adds a car, beside Edit.
 
@@ -80,10 +81,15 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 
 ### ESC library
 - Pre-filled with Castle Creations and Hobbywing surface ESCs (brand + model). You can add your own.
+- Opening an ESC or a servo lists the cars that use it. Tapping one opens the car. The ESCs that come with Pitbox open too, but can't be changed.
 - Building this list is a research task (M3). It will be close to complete but needs occasional updates; models we miss can be added by hand.
 
 ### Copy from another car
-- Every field except the cell count has a small link icon next to its name when another car has a value for it. It shows which other cars have a value for that field (for example "Talion: 2050 kV") and copies the one you tap.
+- Every field except the cell count has a small copy icon next to its name when another car has a value for it. It shows which other cars have a value for that field (for example "Talion: 2050 kV") and copies the one you tap.
+
+### Gearing calculator
+- In a car's … menu. It starts with the car's pinion, spur, transmission ratio, tire diameter, kV, cell count and volts per cell. Changing them shows the new speed and leaves the car as it is.
+- Below the results, lists the speed with each pinion and each spur near the car's own. Tapping one tries it.
 
 ### Revision history
 - Everything in the app's data is covered: car fields, photos, maintenance items, garage order, and the servo and ESC libraries. A library edit shows in the history of every car that uses that part.
@@ -103,6 +109,7 @@ UI rules live in [STYLE.md](STYLE.md): minimal, native, real iOS 26 Liquid Glass
 - **Photo quality:** Smaller (1280 px), Standard (2048 px, default) or Best (4096 px). Applies to new photos. Originals stay in the Photos library.
 - **Free up space:** permanently removes deleted photos older than 30 days. Until then, deleted photos stay so their deletion can be undone.
 - Settings are personal preferences for that phone and are not part of revision history.
+- **Report a problem / Suggest a change:** a short text sent to the sync server, with the Pitbox and iOS versions and nothing about who sent it. `npm run reports` in `server` prints them.
 - **Export data / Import data** (below).
 
 ### Import and export
@@ -169,7 +176,7 @@ Dual motors / second ESC, tutorial or walkthrough screens, backup reminders, pur
 4. **Pick servo / Pick ESC** — searchable native list, "Add new" at the top.
 5. **Library** — its own tab between To-dos and Settings, with a switch between ESCs and servos.
 6. **History** — a car's changes, newest first, each with Undo. Deleted cars are listed in a "Recently deleted" area to restore.
-7. **Settings** — in this order: appearance (accent color, list stats, car screen layout), units, photos (cover photo mode, quality, free up space), data (export, import, Recently Deleted), shared garage, version.
+7. **Settings** — in this order: appearance (accent color, list stats, car screen layout), units, photos (cover photo mode, quality, free up space), data (export, import, Recently Deleted), shared garage, feedback, version.
 
 First launch shows an empty garage ("No cars yet" + "Add car"). No tutorial screens: clear empty states, plain labels and field hints do the explaining.
 
@@ -234,7 +241,7 @@ Answered:
 - Both repos are on the **Muwusiz** GitHub account: private `Muwusiz/pitbox` and public `Muwusiz/pitbox-releases`. Bundle ID: `com.muwusiz.pitbox`, never changed.
 - The app is called **Pitbox**.
 - Code lives in a **private** repo. Builds are published to a separate **public releases-only repo** (`pitbox-releases`) that holds the `.ipa` files and `source.json`, nothing else.
-- Top speed uses 3.7 V per cell by default, adjustable in Settings.
+- Top speed uses 3.75 V per cell by default, adjustable on each car.
 - LiPo only for now; maybe Li-ion later.
 - A car doesn't record its servo's operating voltage.
 - Import asks each time whether to replace or merge.

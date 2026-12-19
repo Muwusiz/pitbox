@@ -17,6 +17,7 @@ import {
   todayDateString,
   unitForField,
 } from './edit';
+import { DEFAULT_SETTINGS, applySettings } from './settings';
 
 it('names the units shown next to an input', () => {
   expect(unitForField('weight_g')).toBe('lb');
@@ -103,7 +104,7 @@ describe('validation', () => {
   });
 
   it('rejects zero, negatives, letters and comma decimals', () => {
-    for (const input of ['0', '0.0', '-5', '-0.5', 'abc', '5a', '3,5', '1e3', '+5']) {
+    for (const input of ['0', '0.0', '-5', '-0.5', 'abc', '5a', '1e3', '+5']) {
       expect(parseFieldInput('weight_g', input)).toBeNull();
       expect(parseFieldInput('motor_kv', input)).toBeNull();
       expect(parseFieldInput('best_speed_kmh', input)).toBeNull();
@@ -243,4 +244,16 @@ describe('evaluation and change detection', () => {
       value: 'Kraton',
     });
   });
+});
+
+it('keeps two decimals for pounds, kilograms and inches', () => {
+  const { units } = DEFAULT_SETTINGS;
+
+  applySettings({ ...DEFAULT_SETTINGS, units: { ...units, weight: 'lb', length: 'in' } });
+  expect(initialFieldInput('weight_g', parseFieldInput('weight_g', '0.45'))).toBe('0.45');
+  expect(initialFieldInput('tire_od_mm', parseFieldInput('tire_od_mm', '2,25'))).toBe('2.25');
+
+  applySettings({ ...DEFAULT_SETTINGS, units: { ...units, weight: 'g' } });
+  expect(initialFieldInput('weight_g', '1650')).toBe('1650');
+  applySettings(DEFAULT_SETTINGS);
 });

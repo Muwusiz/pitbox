@@ -2,13 +2,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 
-import { filterCars } from '@/data/garage-search';
-import { useCars } from '@/data/store';
+import { searchGarage } from '@/data/search';
+import { useCars, useDb } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
 
 /** Picking the car a new to-do is for, in the web preview. */
 export function TodoCarPicker() {
   const router = useRouter();
+  const db = useDb();
   const cars = useCars();
   const [query, setQuery] = useState('');
 
@@ -25,7 +26,7 @@ export function TodoCarPicker() {
         onChangeText={setQuery}
         style={styles.input}
       />
-      {filterCars(cars, query, () => null).map((car) => (
+      {searchGarage(db, cars, query).cars.map(({ car }) => (
         <Pressable
           key={car.id}
           accessibilityRole="button"

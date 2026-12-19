@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { PartNameFields } from '@/components/part-name-fields';
+import { UsedBy } from '@/components/used-by';
 import { DISPLAY_UNITS } from '@/data/display';
 import {
   addServo,
@@ -15,8 +16,10 @@ import {
 } from '@/data/servos';
 import { SERVO_SIZES } from '@/data/servo-size';
 import { useCars, useMutate, useServo, useServos } from '@/data/store';
+import { typedNumber } from '@/data/typed-number';
 import { torqueFromKgCm, torqueToKgCm } from '@/data/units';
 import { systemColors } from '@/lib/system-colors';
+import { useOpenCar } from '@/lib/use-open-car';
 
 const RED = '#FF453A';
 
@@ -101,9 +104,7 @@ function parseInputNumber(text: string): ParsedNumber {
     return null;
   }
 
-  const parsed = Number(value);
-
-  return Number.isFinite(parsed) ? parsed : 'invalid';
+  return typedNumber(value) ?? 'invalid';
 }
 
 function sameOptionalNumber(a: number | null, b: number | null): boolean {
@@ -261,6 +262,7 @@ export function ServoForm({
   const servos = useServos();
   const cars = useCars();
   const mutate = useMutate();
+  const openCar = useOpenCar();
   const [initial] = useState(() => buildInitialState(existing));
   const [brand, setBrand] = useState(initial.brand);
   const [model, setModel] = useState(initial.model);
@@ -271,8 +273,7 @@ export function ServoForm({
   const usedBy = servoId
     ? cars
         .filter((car) => car.values.servo_id === servoId)
-        .map((car) => car.name)
-        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
     : [];
 
   const input = buildInput(brand, model, size, ratings);
@@ -388,12 +389,7 @@ export function ServoForm({
           ))}
         </View>
       </View>
-      {servoId && usedBy.length > 0 ? (
-        <View style={styles.usedByRow}>
-          <Text style={styles.usedByLabel}>Used by</Text>
-          <Text style={styles.usedByValue}>{usedBy.join(', ')}</Text>
-        </View>
-      ) : null}
+      {servoId ? <UsedBy cars={usedBy} onOpen={openCar} /> : null}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Ratings</Text>
         {ratings.map((rating) => (
@@ -510,21 +506,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 16,
     paddingHorizontal: 16,
-  },
-  usedByRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-  },
-  usedByLabel: {
-    fontSize: 15,
-    color: systemColors.secondaryLabel,
-  },
-  usedByValue: {
-    flex: 1,
-    fontSize: 15,
-    color: systemColors.label,
   },
   ratingCard: {
     gap: 8,

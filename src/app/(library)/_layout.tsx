@@ -58,7 +58,7 @@ export default function LibraryLayout() {
           title: 'Edit ESC',
           headerLargeTitle: false,
           presentation: 'formSheet',
-          sheetAllowedDetents: [0.5],
+          sheetAllowedDetents: [0.5, 1.0],
           sheetExpandsWhenScrolledToEdge: false,
         }}
       />

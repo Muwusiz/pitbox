@@ -4,10 +4,13 @@ import { useContext, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddCarButton } from '@/components/add-car-button';
 import { GarageList } from '@/components/garage-list';
 import { GarageToolbar } from '@/components/garage-toolbar';
-import { escLabel, getEsc } from '@/data/escs';
-import { filterCars } from '@/data/garage-search';
+import { sortCars } from '@/data/garage-sort';
+import { listTodos } from '@/data/repo';
+import { searchGarage } from '@/data/search';
+import { DISPLAY_UNITS, activeSettings } from '@/data/settings';
 import { useCars, useDb } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
 
@@ -20,18 +23,23 @@ export default function GarageScreen() {
   const [editing, setEditing] = useState(false);
 
   const searching = query.trim() !== '';
-  const visibleCars = filterCars(cars, query, (escId) => {
-    const esc = getEsc(db, escId);
+  const sort = activeSettings.garageSort;
+  const sorted = sortCars(
+    cars,
+    sort,
+    (carId) => listTodos(db, carId).filter((todo) => !todo.done).length
+  );
+  const found = searchGarage(db, sorted, query);
 
-    return esc ? escLabel(esc) : null;
-  });
-
-  const canEdit = !searching && cars.length > 1;
+  // Dragging only makes sense in the order cars are dragged into.
+  const canReorder = !searching && sort === 'own';
+  const canEdit = canReorder && cars.length > 1;
 
   return (
     <View style={styles.screen}>
       <GarageToolbar
         canEdit={canEdit}
+        canSort={cars.length > 1}
         editing={editing && canEdit}
         onToggleEditing={() => setEditing(!editing)}
       />
@@ -60,8 +68,9 @@ export default function GarageScreen() {
           ]}>
           <Text style={styles.emptyTitle}>No cars yet</Text>
           <Text style={styles.emptyBody}>Cars you add will show up here.</Text>
+          <AddCarButton />
         </ScrollView>
-      ) : searching && visibleCars.length === 0 ? (
+      ) : searching && found.cars.length + found.parts.length === 0 ? (
         <ScrollView
           style={styles.emptyScroll}
           contentInsetAdjustmentBehavior="automatic"
@@ -69,10 +78,13 @@ export default function GarageScreen() {
             styles.emptyState,
             { paddingBottom: headerHeight ?? insets.top + 44 },
           ]}>
-          <Text style={styles.emptyBody}>No cars match</Text>
+          <Text style={styles.emptyTitle}>Nothing found</Text>
+          <Text style={styles.emptyBody}>
+            {`Look for a name, part, note or to-do, or a value such as “6S”, “over 60 ${DISPLAY_UNITS.speed}” or “no photo”.`}
+          </Text>
         </ScrollView>
       ) : (
-        <GarageList cars={visibleCars} canReorder={!searching} editing={editing} />
+        <GarageList found={found} canReorder={canReorder} editing={editing} />
       )}
     </View>
   );

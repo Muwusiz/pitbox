@@ -13,6 +13,7 @@ export type PrefKey =
   | 'section_order'
   | 'car_layout'
   | 'garage_stats'
+  | 'garage_sort'
   | 'unit_speed'
   | 'unit_weight'
   | 'unit_torque'
@@ -27,6 +28,7 @@ const SETTING_KEYS: readonly PrefKey[] = [
   'section_order',
   'car_layout',
   'garage_stats',
+  'garage_sort',
   'unit_speed',
   'unit_weight',
   'unit_torque',

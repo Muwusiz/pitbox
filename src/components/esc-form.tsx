@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PartNameFields } from '@/components/part-name-fields';
+import { UsedBy } from '@/components/used-by';
 import {
   addEsc,
   deleteEsc,
@@ -13,6 +14,7 @@ import {
 } from '@/data/escs';
 import { useCars, useEsc, useEscs, useMutate } from '@/data/store';
 import { systemColors } from '@/lib/system-colors';
+import { useOpenCar } from '@/lib/use-open-car';
 
 const RED = '#FF453A';
 
@@ -54,6 +56,7 @@ export function EscForm({
   const escs = useEscs();
   const cars = useCars();
   const mutate = useMutate();
+  const openCar = useOpenCar();
   const [initial] = useState(() => ({
     brand: existing?.brand ?? '',
     model: existing?.model ?? '',
@@ -67,14 +70,11 @@ export function EscForm({
   const usedBy = escId
     ? cars
         .filter((car) => car.values.esc_id === escId)
-        .map((car) => car.name)
-        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
     : [];
 
   const input: EscInput = { brand: brand.trim(), model: model.trim() };
-  const live = readOnly
-    ? ({ ok: false, error: "Built-in ESCs can't be edited." } as const)
-    : previewEsc(input, escs, escId);
+  const live = readOnly ? ({ ok: true } as const) : previewEsc(input, escs, escId);
   const changed =
     input.brand !== initial.brand.trim() || input.model !== initial.model.trim();
   const canSave = !readOnly && live.ok && changed;
@@ -150,7 +150,7 @@ export function EscForm({
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: escId ? 'Edit ESC' : 'New ESC' }} />
+      <Stack.Screen options={{ title: readOnly ? 'ESC' : escId ? 'Edit ESC' : 'New ESC' }} />
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" onPress={() => onDone(null)} hitSlop={8}>
           <Text style={styles.action}>Cancel</Text>
@@ -177,11 +177,11 @@ export function EscForm({
           readOnly={readOnly}
         />
       </View>
-      {escId && !readOnly && usedBy.length > 0 ? (
-        <View style={styles.usedByRow}>
-          <Text style={styles.usedByLabel}>Used by</Text>
-          <Text style={styles.usedByValue}>{usedBy.join(', ')}</Text>
-        </View>
+      {escId ? <UsedBy cars={usedBy} onOpen={openCar} /> : null}
+      {readOnly ? (
+        <Text style={styles.sectionTitle}>
+          {"This ESC comes with Pitbox, so its name can't be changed."}
+        </Text>
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {escId && !readOnly ? (
@@ -224,21 +224,6 @@ const styles = StyleSheet.create({
     marginLeft: 16,
     fontSize: 13,
     color: systemColors.secondaryLabel,
-  },
-  usedByRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-  },
-  usedByLabel: {
-    fontSize: 15,
-    color: systemColors.secondaryLabel,
-  },
-  usedByValue: {
-    flex: 1,
-    fontSize: 15,
-    color: systemColors.label,
   },
   error: {
     fontSize: 15,

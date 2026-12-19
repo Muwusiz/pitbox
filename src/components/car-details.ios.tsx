@@ -1,7 +1,6 @@
 import {
   Button,
   Form,
-  HStack,
   Host,
   LabeledContent,
   RNHostView,
@@ -14,21 +13,17 @@ import {
   ZStack,
 } from '@expo/ui/swift-ui';
 import {
-  accessibilityAddTraits,
   accessibilityLabel,
   buttonStyle,
   clipShape,
   contentShape,
   controlSize,
-  fixedSize,
   font,
   foregroundStyle,
   frame,
-  lineLimit,
   listRowBackground,
   listRowInsets,
   listRowSeparator,
-  minimumScaleFactor,
   monospacedDigit,
   padding,
   scrollDismissesKeyboard,
@@ -40,10 +35,11 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 
+import { CarTitle } from '@/components/car-title';
 import { CalculatedFieldRow, FieldRow } from '@/components/field-row';
 import { TodoSection } from '@/components/todo-section';
 import { carSections, hasDetails } from '@/data/car-sections';
-import { servoSpecs, topSpeedStat } from '@/data/display';
+import { servoSpecs } from '@/data/display';
 import { escLabel } from '@/data/escs';
 import { deleteCar, duplicateCar, type CarWithValues } from '@/data/repo';
 import { servoLabel } from '@/data/servos';
@@ -55,7 +51,6 @@ import { addPhotoFromCamera, addPhotosFromLibrary } from '@/lib/photo-picker';
 import { photoSource } from '@/lib/photo-files';
 import { systemColors } from '@/lib/system-colors';
 
-const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 
 // The name is drawn above the form, so the speed can sit next to it and both stay
 // in view while scrolling. The bar keeps the title, hidden: the screens above this
@@ -159,6 +154,11 @@ export function CarDetails({ car }: { car: CarWithValues }) {
           <Stack.Toolbar.MenuAction icon="plus.square.on.square" onPress={requestDuplicate}>
             Duplicate
           </Stack.Toolbar.MenuAction>
+          <Stack.Toolbar.MenuAction
+            icon="gauge.with.dots.needle.67percent"
+            onPress={() => router.push(`/car/${car.id}/gearing`)}>
+            Gearing calculator
+          </Stack.Toolbar.MenuAction>
           <Stack.Toolbar.MenuAction icon="clock.arrow.circlepath" onPress={openHistory}>
             History
           </Stack.Toolbar.MenuAction>
@@ -170,7 +170,7 @@ export function CarDetails({ car }: { car: CarWithValues }) {
       <Host style={styles.host} useViewportSizeMeasurement>
         <ZStack alignment="bottomTrailing">
           <VStack spacing={0}>
-            <CarTitle car={car} />
+            <CarTitle name={car.name} values={car.values} />
             <Form modifiers={[scrollDismissesKeyboard('interactively')]}>
               {photos.length > 0 ? (
                 <Section
@@ -283,44 +283,6 @@ export function CarDetails({ car }: { car: CarWithValues }) {
         </ZStack>
       </Host>
     </>
-  );
-}
-
-/** The name in the large title style, with the calculated speed beside it. It stays put while the values scroll. */
-function CarTitle({ car }: { car: CarWithValues }) {
-  const speed = topSpeedStat(car.values);
-
-  return (
-    <HStack
-      spacing={12}
-      alignment="firstTextBaseline"
-      modifiers={[padding({ top: 2, leading: 20, bottom: 10, trailing: 20 })]}>
-      <Text
-        modifiers={[
-          font({ textStyle: 'largeTitle', weight: 'bold' }),
-          lineLimit(2),
-          minimumScaleFactor(0.7),
-          frame({ maxWidth: Infinity, alignment: 'leading' }),
-          accessibilityAddTraits(['isHeader']),
-        ]}>
-        {car.name}
-      </Text>
-      {speed ? (
-        <VStack alignment="trailing" spacing={0} modifiers={[fixedSize()]}>
-          <HStack spacing={3} alignment="firstTextBaseline">
-            <Text modifiers={[font({ textStyle: 'title2', weight: 'semibold' }), monospacedDigit()]}>
-              {speed.value}
-            </Text>
-            <Text modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(secondary)]}>
-              {speed.unit ?? ''}
-            </Text>
-          </HStack>
-          <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(secondary)]}>
-            {speed.label}
-          </Text>
-        </VStack>
-      ) : null}
-    </HStack>
   );
 }
 

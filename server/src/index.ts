@@ -2,13 +2,15 @@
  * The Pitbox sync server. This Worker only finds the garage a request is for;
  * each garage is one Durable Object (garage.ts). See planning/SHARED-GARAGE.md.
  */
-import type { GarageList } from '../../src/sync/protocol';
+import type { GarageList, ReportList } from '../../src/sync/protocol';
 import { joinPage } from './join-page';
+import { parseReport } from './reports';
 import { testVersion } from './test-routes';
 import { actionOf, failure, hashRecoveryCode, isRecord, readJson, sameText } from './util';
 
 export { Directory } from './directory';
 export { Garage } from './garage';
+export { Reports } from './reports';
 export { TestVersion } from './test-version';
 
 const GARAGE_PATH = /^\/garage\/([0-9a-f-]{36})(?:\/|$)/;
@@ -61,6 +63,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     return recover(request, env);
   }
 
+  if (pathname === '/reports' || pathname === '/reports/read') {
+    return reports(request, env);
+  }
+
   if (pathname === '/test-version' || pathname.startsWith('/test-version/')) {
     return testVersion(request, env);
   }
@@ -88,6 +94,48 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   return env.GARAGE.getByName(garageId).fetch(request);
+}
+
+/** Anyone can send a report. Reading them needs the setup code. */
+async function reports(request: Request, env: Env): Promise<Response> {
+  const { pathname, searchParams } = new URL(request.url);
+  const store = env.REPORTS.getByName('all');
+
+  if (request.method === 'POST' && pathname === '/reports') {
+    const report = parseReport(await readJson(request, 10_000));
+
+    if (!report) {
+      return failure(400, 'bad-request');
+    }
+
+    return (await store.add(report, request.headers.get('CF-Connecting-IP') ?? ''))
+      ? Response.json({})
+      : failure(429, 'too-many-reports');
+  }
+
+  if (!(await hasSetupCode(request, env))) {
+    return failure(403, 'setup-code');
+  }
+
+  if (request.method === 'GET' && pathname === '/reports') {
+    return Response.json({
+      reports: await store.list(searchParams.has('all')),
+    } satisfies ReportList);
+  }
+
+  if (request.method === 'POST' && pathname === '/reports/read') {
+    const body = await readJson(request, 1000);
+
+    if (!isRecord(body) || !Number.isSafeInteger(body.through)) {
+      return failure(400, 'bad-request');
+    }
+
+    await store.markRead(body.through as number);
+
+    return Response.json({});
+  }
+
+  return failure(404, 'not-found');
 }
 
 /** Recovery codes open one garage each, so nothing else has to be asked. */

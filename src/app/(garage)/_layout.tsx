@@ -27,7 +27,21 @@ export default function GarageLayout() {
           sheetExpandsWhenScrolledToEdge: false,
         }}
       />
+      <Stack.Screen
+        name="part/[kind]/[id]"
+        options={{
+          title: '',
+          headerLargeTitle: false,
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1.0],
+          sheetExpandsWhenScrolledToEdge: false,
+        }}
+      />
       <Stack.Screen name="car/[id]" />
+      <Stack.Screen
+        name="car/[id]/gearing"
+        options={{ title: 'Gearing calculator', headerLargeTitle: false }}
+      />
       <Stack.Screen name="car/[id]/history" options={{ title: 'History' }} />
       <Stack.Screen
         name="car/[id]/copy/[field]"

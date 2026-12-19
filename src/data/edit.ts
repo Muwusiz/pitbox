@@ -18,7 +18,10 @@ import {
   getField,
   parseNumber,
 } from './fields';
+import { typedNumber } from './typed-number';
 import {
+  LENGTH_PLACES,
+  formatWeight,
   lengthFromMm,
   lengthToMm,
   speedFromKmh,
@@ -88,19 +91,12 @@ export function unitForField(fieldKey: string): string | undefined {
 /* Number helpers                                                             */
 /* -------------------------------------------------------------------------- */
 
-const DECIMAL_INPUT = /^\d+(?:\.\d+)?$/;
 const INTEGER_INPUT = /^\d+$/;
 
 function parsePositiveDecimal(input: string): number | null {
-  const text = input.trim();
+  const value = typedNumber(input);
 
-  if (!DECIMAL_INPUT.test(text)) {
-    return null;
-  }
-
-  const value = Number(text);
-
-  return Number.isFinite(value) && value > 0 ? value : null;
+  return value !== null && Number.isFinite(value) && value > 0 ? value : null;
 }
 
 function parsePositiveInteger(input: string): number | null {
@@ -212,7 +208,7 @@ function formatStoredForDisplay(fieldKey: string, raw: string): string {
   switch (fieldKey) {
     case 'weight_g': {
       const display = weightFromGrams(value, DISPLAY_UNITS.weight);
-      return display === null ? raw : display.toFixed(1);
+      return display === null ? raw : formatWeight(display, DISPLAY_UNITS.weight);
     }
     case 'best_speed_kmh': {
       const display = speedFromKmh(value, DISPLAY_UNITS.speed);
@@ -220,7 +216,7 @@ function formatStoredForDisplay(fieldKey: string, raw: string): string {
     }
     case 'tire_od_mm': {
       const display = lengthFromMm(value, DISPLAY_UNITS.length);
-      return display === null ? raw : trimmed(display, 1);
+      return display === null ? raw : trimmed(display, LENGTH_PLACES);
     }
     case 'motor_kv':
     case 'battery_mah':
@@ -276,7 +272,7 @@ export function initialFieldInput(fieldKey: string, stored: string | null | unde
 /**
  * Parse one field's display text into its canonical stored string, or null when
  * the input is empty or invalid. Number fields use the display units; numbers
- * must be positive, and `3,5` is rejected rather than guessed.
+ * must be positive, with a point or a comma as the decimal sign.
  */
 export function parseFieldInput(fieldKey: string, input: string): string | null {
   const field = getField(fieldKey);

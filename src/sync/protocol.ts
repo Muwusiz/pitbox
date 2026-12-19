@@ -132,3 +132,20 @@ export const CLOSE = {
   ended: 4004,
   tooFast: 4008,
 } as const;
+
+/** Sent from Settings. It doesn't say who sent it or what garage they're in. */
+export interface Report {
+  /** Made by the phone, so sending again after a lost answer doesn't repeat it. */
+  id: string;
+  kind: 'problem' | 'idea';
+  text: string;
+  /** The Pitbox version, such as "0.2.8 (11)". */
+  app: string;
+  /** Such as "iOS 26.1". */
+  system: string;
+}
+
+/** For whoever runs the server. */
+export interface ReportList {
+  reports: (Report & { number: number; sent_at: string })[];
+}

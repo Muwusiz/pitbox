@@ -12,7 +12,9 @@ import type { CalculatedKey } from './layout';
 import type { ServoRating } from './servos';
 import { DISPLAY_UNITS, activeSettings, type GarageStat } from './settings';
 import {
+  LENGTH_PLACES,
   formatCells,
+  formatWeight,
   lengthFromMm,
   speedFromKmh,
   torqueFromKgCm,
@@ -201,14 +203,14 @@ export function formatFieldValue(
 
       return pounds === null
         ? { value: raw }
-        : { value: withDecimals(pounds, 1), unit: DISPLAY_UNITS.weight };
+        : { value: formatWeight(pounds, DISPLAY_UNITS.weight), unit: DISPLAY_UNITS.weight };
     }
     case 'tire_od_mm': {
       const length = lengthFromMm(parseNumber(raw), DISPLAY_UNITS.length);
 
       return length === null
         ? { value: raw }
-        : { value: trimmed(length, 1), unit: DISPLAY_UNITS.length };
+        : { value: trimmed(length, LENGTH_PLACES), unit: DISPLAY_UNITS.length };
     }
     case 'best_speed_kmh': {
       const speed = speedFromKmh(parseNumber(raw), DISPLAY_UNITS.speed);
@@ -415,7 +417,7 @@ export function carStats(
           stats.push({
             key: stat,
             label: 'Weight',
-            value: withDecimals(weight, 1),
+            value: formatWeight(weight, DISPLAY_UNITS.weight),
             unit: DISPLAY_UNITS.weight,
           });
         }

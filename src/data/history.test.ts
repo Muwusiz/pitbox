@@ -89,7 +89,7 @@ describe('describeEntry', () => {
 
     setValue(db, car.id, 'weight_g', '2000');
     setValue(db, car.id, 'weight_g', '2100');
-    expect(describeLast(db)).toEqual({ title: 'Weight', detail: '4.4 → 4.6 lb' });
+    expect(describeLast(db)).toEqual({ title: 'Weight', detail: '4.41 → 4.63 lb' });
   });
 
   it('resolves ESC and servo ids to labels', () => {

@@ -53,7 +53,7 @@ const KNOWN_BRANDS: Record<PartKind, readonly string[]> = {
 const MAX_SUGGESTIONS = 3;
 
 /** Case, accents and spacing don't matter: "savöx" finds "Savox". */
-function simplify(text: string): string {
+export function simplify(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

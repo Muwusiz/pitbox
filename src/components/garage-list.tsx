@@ -4,20 +4,23 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { carStats } from '@/data/display';
 import { deleteCar, listTodos, type CarWithValues } from '@/data/repo';
+import type { SearchResults } from '@/data/search';
 import { useCoverPhotos, useDb, useMutate } from '@/data/store';
+import { todoCount } from '@/data/todos';
 import { confirmDeleteCar } from '@/lib/confirm-delete';
 import { hasPhotoFile, photoUri } from '@/lib/photo-files';
+import { addPhotosFromLibrary } from '@/lib/photo-picker';
 import { systemColors } from '@/lib/system-colors';
 
 interface GarageListProps {
-  cars: CarWithValues[];
+  found: SearchResults;
   /** Reorder is phone-only; the web preview gets search only. */
   canReorder?: boolean;
   editing?: boolean;
 }
 
 /** The garage in the web preview. iOS gets the native SwiftUI list instead. */
-export function GarageList({ cars }: GarageListProps) {
+export function GarageList({ found }: GarageListProps) {
   const db = useDb();
   const covers = useCoverPhotos();
   const mutate = useMutate();
@@ -38,33 +41,46 @@ export function GarageList({ cars }: GarageListProps) {
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}>
-      {cars.map((car) => {
+      {found.cars.map(({ car, reasons }) => {
         const openTodos = listTodos(db, car.id).filter((todo) => !todo.done).length;
         const stats = carStats(car.values);
         const cover = covers.get(car.id);
+        const hasCover = cover !== undefined && hasPhotoFile(cover);
 
         return (
           <View key={car.id} style={styles.row}>
+            {hasCover ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Add a photo of ${car.name}`}
+                onPress={() => void addPhotosFromLibrary(mutate, car.id)}
+                style={styles.placeholder}>
+                <Text style={styles.small}>Add photo</Text>
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               onPress={() => openCar(car)}
               style={({ pressed }) => [styles.open, pressed && styles.pressed]}>
               <View style={styles.top}>
-                {cover && hasPhotoFile(cover) ? (
+                {hasCover ? (
                   <Image
                     source={photoUri(cover)}
                     style={styles.cover}
                     contentFit="cover"
                     transition={150}
                   />
-                ) : (
-                  <View style={styles.placeholder} />
-                )}
+                ) : null}
                 <View style={styles.text}>
                   <Text style={styles.name} numberOfLines={2}>
                     {car.name}
                   </Text>
-                  {stats.length === 0 ? null : (
+                  {reasons.map((reason) => (
+                    <Text key={reason} style={styles.small}>
+                      {reason}
+                    </Text>
+                  ))}
+                  {stats.length === 0 || reasons.length > 0 ? null : (
                     <View style={styles.stats}>
                       {stats.map((stat) => (
                         <View key={stat.key} style={styles.stat}>
@@ -80,9 +96,7 @@ export function GarageList({ cars }: GarageListProps) {
                     </View>
                   )}
                   {openTodos === 0 ? null : (
-                    <Text style={styles.small}>
-                      {openTodos} pending maintenance
-                    </Text>
+                    <Text style={styles.small}>{todoCount(openTodos)}</Text>
                   )}
                 </View>
               </View>
@@ -98,6 +112,17 @@ export function GarageList({ cars }: GarageListProps) {
           </View>
         );
       })}
+      {found.parts.length > 0 ? <Text style={styles.small}>Library</Text> : null}
+      {found.parts.map((part) => (
+        <Pressable
+          key={part.id}
+          accessibilityRole="button"
+          onPress={() => router.push(`/part/${part.kind}/${part.id}`, { withAnchor: true })}
+          style={styles.row}>
+          <Text style={styles.value}>{part.label}</Text>
+          <Text style={styles.small}>{part.kind === 'esc' ? 'ESC' : 'Servo'}</Text>
+        </Pressable>
+      ))}
     </ScrollView>
   );
 }
@@ -133,6 +158,8 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   placeholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
     width: 144,
     height: 128,
     borderRadius: 16,

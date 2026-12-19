@@ -38,6 +38,17 @@ export type GarageStat =
   | 'power_to_weight'
   | 'weight';
 
+/** How the garage list is ordered. `own` is the order cars are dragged into. */
+export type GarageSort = 'own' | 'name' | 'top_speed' | 'best_speed' | 'todos';
+
+export const GARAGE_SORTS: readonly GarageSort[] = [
+  'own',
+  'name',
+  'top_speed',
+  'best_speed',
+  'todos',
+];
+
 /** How many stats fit across one garage card. */
 export const MAX_GARAGE_STATS = 4;
 
@@ -58,6 +69,7 @@ export interface AppSettings {
   customFields: CustomField[];
   /** Up to MAX_GARAGE_STATS stats shown on each garage card, in order. */
   garageStats: GarageStat[];
+  garageSort: GarageSort;
   coverPhoto: CoverPhotoMode;
   photoQuality: PhotoQuality;
 }
@@ -129,6 +141,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   carLayout: completeLayout(null),
   customFields: [],
   garageStats: ['top_speed', 'voltage', 'motor_kv', 'fdr'],
+  garageSort: 'own',
   coverPhoto: 'first',
   photoQuality: 'standard',
 };
@@ -191,6 +204,7 @@ export function readSettings(db: Db): AppSettings {
     ),
     customFields,
     garageStats: pickList(getPref(db, 'garage_stats'), GARAGE_STATS, DEFAULT_SETTINGS.garageStats),
+    garageSort: pick(getPref(db, 'garage_sort'), GARAGE_SORTS, DEFAULT_SETTINGS.garageSort),
     coverPhoto: pick(getPref(db, 'cover_photo'), ['first', 'daily'], DEFAULT_SETTINGS.coverPhoto),
     photoQuality: pick(
       getPref(db, 'photo_quality'),
@@ -225,6 +239,7 @@ export function applySettings(next: AppSettings): void {
   activeSettings.customFields = next.customFields;
   setCustomFields(next.customFields);
   activeSettings.garageStats = [...next.garageStats];
+  activeSettings.garageSort = next.garageSort;
   activeSettings.coverPhoto = next.coverPhoto;
   activeSettings.photoQuality = next.photoQuality;
 }

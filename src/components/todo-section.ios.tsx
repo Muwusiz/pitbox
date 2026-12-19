@@ -22,7 +22,7 @@ import {
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
-import { moveTarget } from '@/data/garage-search';
+import { moveTarget } from '@/data/move-target';
 import { deleteTodo, moveTodo, setTodoDone, type CarWithValues, type Todo } from '@/data/repo';
 import { accentHex } from '@/data/settings';
 import { useMutate, useTodos } from '@/data/store';

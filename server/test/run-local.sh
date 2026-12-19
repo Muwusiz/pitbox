@@ -22,6 +22,7 @@ timeout 150 node test/server.mjs http://127.0.0.1:8787 http://127.0.0.1:9911
 result=$?
 [ $result -ne 0 ] ||
   timeout 60 node test/test-version.mjs http://127.0.0.1:8787 "$dev_garage" "$upload_key" || result=$?
+[ $result -ne 0 ] || timeout 60 node test/reports.mjs http://127.0.0.1:8787 || result=$?
 if [ -r "/proc/$server/winpid" ]; then
   # On Windows the server runs in child processes that outlive a plain kill.
   MSYS_NO_PATHCONV=1 taskkill /T /F /PID "$(cat "/proc/$server/winpid")" > /dev/null

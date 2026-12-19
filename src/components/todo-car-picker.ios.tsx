@@ -10,14 +10,15 @@ import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { filterCars } from '@/data/garage-search';
-import { useCars } from '@/data/store';
+import { searchGarage } from '@/data/search';
+import { useCars, useDb } from '@/data/store';
 
 const primary = { type: 'hierarchical', style: 'primary' } as const;
 
 /** Picking the car a new to-do is for, from the To-dos tab. */
 export function TodoCarPicker() {
   const router = useRouter();
+  const db = useDb();
   const cars = useCars();
   const [query, setQuery] = useState('');
 
@@ -38,7 +39,7 @@ export function TodoCarPicker() {
       <Host style={styles.host} useViewportSizeMeasurement>
         <List>
           <Section>
-            {filterCars(cars, query, () => null).map((car) => (
+            {searchGarage(db, cars, query).cars.map(({ car }) => (
               <Button
                 key={car.id}
                 onPress={() => router.push(`/todo/new?car=${car.id}`)}

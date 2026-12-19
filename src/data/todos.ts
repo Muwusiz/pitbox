@@ -28,6 +28,11 @@ export function groupTodos(todos: Todo[]): TodoGroups {
   return { open, done };
 }
 
+/** The number of open ones on a garage card. */
+export function todoCount(open: number): string {
+  return open === 1 ? '1 to-do' : `${open} to-dos`;
+}
+
 /** Header for the collapsed group of ticked items. */
 export function doneGroupLabel(doneCount: number): string {
   return `Done (${doneCount})`;

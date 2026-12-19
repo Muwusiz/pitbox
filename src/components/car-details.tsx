@@ -144,6 +144,12 @@ export function CarDetails({ car }: { car: CarWithValues }) {
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            onPress={() => router.push(`/car/${car.id}/gearing`)}
+            style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
+            <Text style={styles.actionLabel}>Gearing calculator</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             onPress={openHistory}
             style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}>
             <Text style={styles.actionLabel}>History</Text>

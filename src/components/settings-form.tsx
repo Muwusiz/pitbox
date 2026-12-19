@@ -233,7 +233,7 @@ export function SettingsForm() {
     const date = formatBackupDate(backup.exportedAt);
     const count = backup.tables.cars.length;
     const merge = window.confirm(
-      `Import backup?\n\nFrom ${date}: ${count} cars.\n\nPress OK to merge with this phone, or Cancel to choose replace.`
+      `Import backup?\n\nFrom ${date}: ${count === 1 ? '1 car' : `${count} cars`}.\n\nPress OK to merge with this phone, or Cancel to choose replace.`
     );
 
     if (merge) {
@@ -254,7 +254,10 @@ export function SettingsForm() {
     try {
       const backup = mutate((current) => buildExport(current, readPhotoBase64));
 
-      await exportBackup(JSON.stringify(backup));
+      if (!(await exportBackup(JSON.stringify(backup)))) {
+        return;
+      }
+
       mutate((current) => {
         setPref(current, 'last_export_at', new Date().toISOString());
       });
@@ -419,6 +422,23 @@ export function SettingsForm() {
           ))}
         </View>
         {garage ? <Text style={styles.footer}>{garageFooter(status, isOwner)}</Text> : null}
+      </View>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Feedback</Text>
+        <View style={styles.group}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/report/problem')}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Text style={styles.label}>Report a problem</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/report/idea')}
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Text style={styles.label}>Suggest a change</Text>
+          </Pressable>
+        </View>
       </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>About</Text>

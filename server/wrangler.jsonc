@@ -10,13 +10,15 @@
     "bindings": [
       { "name": "GARAGE", "class_name": "Garage" },
       { "name": "DIRECTORY", "class_name": "Directory" },
-      { "name": "TEST_VERSION", "class_name": "TestVersion" }
+      { "name": "TEST_VERSION", "class_name": "TestVersion" },
+      { "name": "REPORTS", "class_name": "Reports" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Garage"] },
     { "tag": "v2", "new_sqlite_classes": ["Directory"] },
-    { "tag": "v3", "new_sqlite_classes": ["TestVersion"] }
+    { "tag": "v3", "new_sqlite_classes": ["TestVersion"] },
+    { "tag": "v4", "new_sqlite_classes": ["Reports"] }
   ]
   // Optional: add the PHOTOS bucket here to keep photos in R2. See README.md.
 }

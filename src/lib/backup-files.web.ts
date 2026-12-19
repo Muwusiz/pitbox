@@ -8,7 +8,7 @@ function backupFileName(date: Date): string {
 }
 
 /** Download the backup JSON through a temporary blob link. */
-export async function exportBackup(json: string): Promise<void> {
+export async function exportBackup(json: string): Promise<boolean> {
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -21,6 +21,8 @@ export async function exportBackup(json: string): Promise<void> {
   link.remove();
 
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
+
+  return true;
 }
 
 /** Open a file input and return the chosen file's text, or null when cancelled. */

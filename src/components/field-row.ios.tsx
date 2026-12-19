@@ -101,7 +101,7 @@ export function CalculatedFieldRow({ row }: { row: CalculatedRow }) {
 
 /**
  * One value on the car screen. Text and numbers are typed right in the row,
- * counts have a stepper, and parts open their picker. The link next to the name
+ * counts have a stepper, and parts open their picker. The button next to the name
  * copies the value from another car.
  */
 export function FieldRow({ car, fieldKey, filled, partName, onTyping }: FieldRowProps) {
@@ -282,7 +282,7 @@ export function FieldRow({ car, fieldKey, filled, partName, onTyping }: FieldRow
   );
 }
 
-/** The name, the copy link when another car has a value, and a hint while empty. */
+/** The name, the copy button when another car has a value, and a hint while empty. */
 function RowLabel({
   car,
   fieldKey,
@@ -312,7 +312,7 @@ function RowLabel({
               accessibilityLabel(`Copy ${name} from another car`),
             ]}>
             <Image
-              systemName="link"
+              systemName="doc.on.doc"
               size={13}
               modifiers={[
                 foregroundStyle(secondary),

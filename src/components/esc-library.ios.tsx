@@ -138,33 +138,31 @@ export function EscLibrary({ query, onSwitch }: LibraryProps) {
               {section.items.map((esc) => {
                 const label = rowLabel(esc);
 
-                if (esc.builtin) {
-                  return (
+                const open = (
+                  <Button
+                    key={esc.id}
+                    onPress={() => router.push(`/esc/${esc.id}`)}
+                    modifiers={[buttonStyle('plain')]}>
                     <HStack
-                      key={esc.id}
                       spacing={8}
                       alignment="center"
-                      modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
+                      modifiers={[
+                        frame({ maxWidth: Infinity, alignment: 'leading' }),
+                        contentShape(shapes.rectangle()),
+                      ]}>
                       <Text modifiers={[font({ textStyle: 'body' })]}>{label}</Text>
                     </HStack>
-                  );
+                  </Button>
+                );
+
+                // The ones that come with Pitbox can't be deleted.
+                if (esc.builtin) {
+                  return open;
                 }
 
                 return (
                   <SwipeActions key={esc.id}>
-                    <Button
-                      onPress={() => router.push(`/esc/${esc.id}`)}
-                      modifiers={[buttonStyle('plain')]}>
-                      <HStack
-                        spacing={8}
-                        alignment="center"
-                        modifiers={[
-                          frame({ maxWidth: Infinity, alignment: 'leading' }),
-                          contentShape(shapes.rectangle()),
-                        ]}>
-                        <Text modifiers={[font({ textStyle: 'body' })]}>{label}</Text>
-                      </HStack>
-                    </Button>
+                    {open}
                     <SwipeActions.Actions edge="trailing">
                       <Button label="Delete" modifiers={[tint('red')]} onPress={() => remove(esc)} />
                     </SwipeActions.Actions>

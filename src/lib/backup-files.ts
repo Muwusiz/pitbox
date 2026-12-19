@@ -12,8 +12,8 @@ function backupFileName(date: Date): string {
   return `Pitbox ${year}-${month}-${day}.json`;
 }
 
-/** Write the backup JSON to the cache folder and open the share sheet. */
-export async function exportBackup(json: string): Promise<void> {
+/** Write the backup JSON to the cache folder and open the share sheet. False when it's closed without saving. */
+export async function exportBackup(json: string): Promise<boolean> {
   const file = new File(Paths.cache, backupFileName(new Date()));
 
   if (!file.exists) {
@@ -21,7 +21,10 @@ export async function exportBackup(json: string): Promise<void> {
   }
 
   await file.write(json);
-  await Share.share({ url: file.uri });
+
+  const { action } = await Share.share({ url: file.uri });
+
+  return action !== Share.dismissedAction;
 }
 
 /** Pick a JSON file and return its text, or null when the picker is cancelled. */

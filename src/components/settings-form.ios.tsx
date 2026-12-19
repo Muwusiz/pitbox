@@ -320,7 +320,7 @@ export function SettingsForm() {
     const date = formatBackupDate(backup.exportedAt);
     const count = backup.tables.cars.length;
 
-    Alert.alert('Import backup?', `From ${date}: ${count} cars.`, [
+    Alert.alert('Import backup?', `From ${date}: ${count === 1 ? '1 car' : `${count} cars`}.`, [
       { text: 'Merge', onPress: () => applyImport(backup, 'merge') },
       { text: 'Replace…', onPress: () => confirmReplace(backup) },
       { text: 'Cancel', style: 'cancel' },
@@ -331,7 +331,10 @@ export function SettingsForm() {
     try {
       const backup = mutate((current) => buildExport(current, readPhotoBase64));
 
-      await exportBackup(JSON.stringify(backup));
+      if (!(await exportBackup(JSON.stringify(backup)))) {
+        return;
+      }
+
       mutate((current) => {
         setPref(current, 'last_export_at', new Date().toISOString());
       });
@@ -508,6 +511,10 @@ export function SettingsForm() {
             ) : null}
           </Section>
         )}
+        <Section title="Feedback">
+          <LinkRow label="Report a problem" onPress={() => router.push('/report/problem')} />
+          <LinkRow label="Suggest a change" onPress={() => router.push('/report/idea')} />
+        </Section>
         <AboutSection />
       </Form>
     </Host>

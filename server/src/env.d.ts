@@ -3,6 +3,7 @@ interface Env {
   GARAGE: DurableObjectNamespace<import('./garage').Garage>;
   DIRECTORY: DurableObjectNamespace<import('./directory').Directory>;
   TEST_VERSION: DurableObjectNamespace<import('./test-version').TestVersion>;
+  REPORTS: DurableObjectNamespace<import('./reports').Reports>;
   /** Needed to start or recover a garage. At least 16 characters. */
   SETUP_CODE?: string;
   /** Optional. Starts garages too, but can't recover them. At least 16 characters. */

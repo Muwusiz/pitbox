@@ -41,6 +41,16 @@ The signing key (`private-key.pem`) belongs to the certificate in `certs/`. Pitb
 
 To turn this off, run `npx wrangler secret delete DEV_GARAGE`.
 
+## Reading reports
+
+Settings > Report a problem and Suggest a change send a short text here, with the Pitbox and iOS versions and nothing about who sent it. Anyone with the app can send them, 20 a day each.
+
+- `npm run reports` prints the new ones.
+- `npm run reports -- --done 12` marks everything up to number 12 as read.
+- `npm run reports -- --all` prints every one, read or not.
+
+It uses the server password in `.dev.vars`.
+
 ## Photos in R2 (optional)
 
 Without R2, photos are stored with the garage, which has room for about 850 MB. At around 0.6 MB a photo, that's roughly 1,400 photos. R2 has 10 GB free and may ask for a card.

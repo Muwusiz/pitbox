@@ -105,6 +105,21 @@ export function lengthFromMm(value: number | null | undefined, unit: LengthUnit)
   return amount === null ? null : amount / MM_PER_UNIT[unit];
 }
 
+/** Decimals a length is shown with, at most. */
+export const LENGTH_PLACES = 2;
+
+/** A weight to two decimals in pounds and kilograms ("0.45", "5.0"), and in whole grams. */
+export function formatWeight(value: number, unit: WeightUnit): string {
+  switch (unit) {
+    case 'g':
+      return value.toFixed(0);
+    case 'oz':
+      return value.toFixed(1);
+    default:
+      return value.toFixed(2).replace(/0$/, '');
+  }
+}
+
 export interface CellsLabel {
   /** e.g. "6S" */
   label: string;
